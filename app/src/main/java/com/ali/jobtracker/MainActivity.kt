@@ -106,7 +106,7 @@ class MainActivity : Activity() {
     private fun field(label: String, value: String = ""): EditText {
         content.addView(TextView(this).apply { text = label; textSize = 13f; setTextColor(ink); setPadding(2, 8, 2, 4) })
         val e = EditText(this).apply {
-            setText(value); textSize = 15f; singleLine = true
+            setText(value); textSize = 15f; isSingleLine = true
             setPadding(12, 8, 12, 8)
             setBackgroundColor(Color.WHITE)
         }
