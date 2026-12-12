@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "216806166625",
+    "project_id": "ali-job-tracker",
+    "storage_bucket": "ali-job-tracker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:216806166625:android:5b84edb93aef30a0dada20",
+        "android_client_info": {
+          "package_name": "com.ali.jobtracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDd6Fc1wEz2KsBga4TKM5kJoyzS3IJqhy0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
