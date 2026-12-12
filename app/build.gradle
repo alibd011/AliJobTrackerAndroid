@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace 'com.ali.jobtracker'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId 'com.ali.jobtracker'
         minSdk 23
-        targetSdk 35
+        targetSdk 34
         versionCode 1
         versionName '1.0'
     }
