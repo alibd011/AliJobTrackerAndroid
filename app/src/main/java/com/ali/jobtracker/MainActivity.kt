@@ -14,11 +14,11 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.webkit.*
 import android.widget.*
-import android.text.InputType
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -45,7 +45,6 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
 
     private var web: WebView? = null
-    private var selectedProfile = 0
 
     private val navy = Color.rgb(13, 27, 52)
     private val navyLight = Color.rgb(25, 45, 75)
@@ -58,16 +57,53 @@ class MainActivity : Activity() {
     private val today: String
         get() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
+    private data class EducationForm(
+        val panel: LinearLayout,
+        val degree: Spinner,
+        val customDegree: EditText,
+        val institute: EditText,
+        val board: EditText,
+        val subject: EditText,
+        val year: EditText,
+        val result: EditText,
+        val roll: EditText
+    )
+
+    private val educationStages = listOf(
+        "JSC / সমমান",
+        "SSC / সমমান",
+        "HSC / সমমান",
+        "Diploma / সমমান",
+        "Honours / সমমান",
+        "Masters / সমমান",
+        "PhD / সমমান",
+        "Other / Custom"
+    )
+
     // --------------------------------------------------
     // LOCAL DATA
     // --------------------------------------------------
 
-    private fun profiles(): JSONArray =
-        try {
-            JSONArray(prefs.getString("profiles", "[]"))
+    // One profile only: old multiple profiles are reduced to the first.
+    private fun profiles(): JSONArray {
+        return try {
+            val saved = JSONArray(prefs.getString("profiles", "[]"))
+            val result = JSONArray()
+
+            if (saved.length() > 0) {
+                val first = saved.optJSONObject(0)
+                if (first != null) result.put(first)
+            }
+
+            if (saved.length() > 1) {
+                prefs.edit().putString("profiles", result.toString()).apply()
+            }
+
+            result
         } catch (_: Exception) {
             JSONArray()
         }
+    }
 
     private fun applications(): JSONArray =
         try {
@@ -84,7 +120,12 @@ class MainActivity : Activity() {
         }
 
     private fun saveProfiles(array: JSONArray) {
-        prefs.edit().putString("profiles", array.toString()).apply()
+        val single = JSONArray()
+        if (array.length() > 0) {
+            array.optJSONObject(0)?.let { single.put(it) }
+        }
+
+        prefs.edit().putString("profiles", single.toString()).apply()
         saveCloudData()
     }
 
@@ -99,28 +140,69 @@ class MainActivity : Activity() {
     }
 
     // --------------------------------------------------
-    // FIREBASE CLOUD
+    // FIREBASE CLOUD DATA CONVERSION
     // --------------------------------------------------
 
-    private fun cloudDocument() =
-        db.collection("users")
-            .document(auth.currentUser!!.uid)
-            .collection("private")
-            .document("data")
+    private fun jsonToFirebase(value: Any?): Any? {
+        return when (value) {
+            null, JSONObject.NULL -> null
 
-    private fun jsonToList(array: JSONArray): List<Map<String, Any>> {
-        val result = mutableListOf<Map<String, Any>>()
+            is JSONObject -> {
+                val map = mutableMapOf<String, Any?>()
+                val keys = value.keys()
+
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    map[key] = jsonToFirebase(value.opt(key))
+                }
+                map
+            }
+
+            is JSONArray -> {
+                val list = mutableListOf<Any?>()
+                for (i in 0 until value.length()) {
+                    list.add(jsonToFirebase(value.opt(i)))
+                }
+                list
+            }
+
+            is String, is Number, is Boolean -> value
+            else -> value.toString()
+        }
+    }
+
+    private fun firebaseToJson(value: Any?): Any? {
+        return when (value) {
+            null -> JSONObject.NULL
+
+            is Map<*, *> -> {
+                val obj = JSONObject()
+                for ((key, item) in value) {
+                    if (key != null) {
+                        obj.put(key.toString(), firebaseToJson(item))
+                    }
+                }
+                obj
+            }
+
+            is List<*> -> {
+                val arr = JSONArray()
+                value.forEach { arr.put(firebaseToJson(it)) }
+                arr
+            }
+
+            else -> value
+        }
+    }
+
+    private fun jsonToList(array: JSONArray): List<Map<String, Any?>> {
+        val result = mutableListOf<Map<String, Any?>>()
 
         for (i in 0 until array.length()) {
             val obj = array.optJSONObject(i) ?: continue
-            val map = mutableMapOf<String, Any>()
-
-            val keys = obj.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                map[key] = obj.optString(key)
-            }
-
+            val converted = jsonToFirebase(obj)
+            @Suppress("UNCHECKED_CAST")
+            val map = converted as? Map<String, Any?> ?: continue
             result.add(map)
         }
 
@@ -132,20 +214,17 @@ class MainActivity : Activity() {
         val list = value as? List<*> ?: return result
 
         for (item in list) {
-            val map = item as? Map<*, *> ?: continue
-            val obj = JSONObject()
-
-            for ((key, v) in map) {
-                if (key != null) {
-                    obj.put(key.toString(), v?.toString() ?: "")
-                }
-            }
-
-            result.put(obj)
+            result.put(firebaseToJson(item))
         }
 
         return result
     }
+
+    private fun cloudDocument() =
+        db.collection("users")
+            .document(auth.currentUser!!.uid)
+            .collection("private")
+            .document("data")
 
     private fun saveCloudData() {
         val user = auth.currentUser ?: return
@@ -187,27 +266,32 @@ class MainActivity : Activity() {
                     val cloudApplications = listToJson(document.get("applications"))
                     val cloudNotices = listToJson(document.get("notifications"))
 
-                    // Do not replace existing local data with empty cloud data.
                     val editor = prefs.edit()
 
                     if (cloudProfiles.length() > 0 ||
                         profiles().length() == 0) {
-                        editor.putString("profiles", cloudProfiles.toString())
+                        val single = JSONArray()
+                        cloudProfiles.optJSONObject(0)?.let { single.put(it) }
+                        editor.putString("profiles", single.toString())
                     }
 
                     if (cloudApplications.length() > 0 ||
                         applications().length() == 0) {
-                        editor.putString("applications", cloudApplications.toString())
+                        editor.putString(
+                            "applications",
+                            cloudApplications.toString()
+                        )
                     }
 
                     if (cloudNotices.length() > 0 ||
                         notices().length() == 0) {
-                        editor.putString("notifications", cloudNotices.toString())
+                        editor.putString(
+                            "notifications",
+                            cloudNotices.toString()
+                        )
                     }
 
                     editor.apply()
-                    selectedProfile = 0
-
                 } else {
                     saveCloudData()
                 }
@@ -244,10 +328,7 @@ class MainActivity : Activity() {
 
         if (user == null) {
             showLogin()
-        } else if (
-            !user.isAnonymous &&
-            !user.isEmailVerified
-        ) {
+        } else if (!user.isAnonymous && !user.isEmailVerified) {
             showVerification()
         } else {
             loadCloudData {
@@ -258,8 +339,7 @@ class MainActivity : Activity() {
     }
 
     private fun scheduleMonitoring() {
-        // NoticeWorker will be added in the next step.
-        // Default periodic background interval: 15 minutes.
+        // WorkManager periodic background minimum is 15 minutes.
         NoticeWorker.schedule(this, 15)
     }
 
@@ -306,13 +386,9 @@ class MainActivity : Activity() {
     ) {
         val arr = notices()
 
-        // Prevent duplicate notification entries.
         for (i in 0 until arr.length()) {
             val old = arr.optJSONObject(i) ?: continue
-            if (
-                old.optString("url") == url &&
-                url.isNotBlank()
-            ) return
+            if (old.optString("url") == url && url.isNotBlank()) return
         }
 
         val item = JSONObject().apply {
@@ -388,9 +464,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
 
         val url = intent.getStringExtra("notice_url")
-        if (!url.isNullOrBlank()) {
-            openExternal(url)
-        }
+        if (!url.isNullOrBlank()) openExternal(url)
     }
 
     // --------------------------------------------------
@@ -457,7 +531,6 @@ class MainActivity : Activity() {
 
         header.addView(label("ALI JOB TRACKER", 12f, teal, true))
         header.addView(label(title, 23f, white, true))
-
         root.addView(header)
 
         val scroll = ScrollView(this).apply {
@@ -755,9 +828,7 @@ class MainActivity : Activity() {
         action("I Have Verified - Refresh") {
             auth.currentUser?.reload()
                 ?.addOnSuccessListener {
-                    val user = auth.currentUser
-
-                    if (user?.isEmailVerified == true) {
+                    if (auth.currentUser?.isEmailVerified == true) {
                         loadCloudData {
                             showHome()
                             scheduleMonitoring()
@@ -871,7 +942,7 @@ class MainActivity : Activity() {
 
         val oldContent = content
         content = stats
-        statCard("Profiles", p.toString(), teal)
+        statCard("Profile", p.toString(), teal)
         statCard("Applications", a.toString(), navy)
         content = oldContent
 
@@ -888,8 +959,8 @@ class MainActivity : Activity() {
 
         heading("Quick Access")
 
-        action("＋  নতুন প্রোফাইল যোগ করুন") {
-            showAddProfile()
+        action("♙  My Profile / Education") {
+            showProfiles()
         }
 
         secondaryAction("＋  নতুন চাকরির আবেদন") {
@@ -992,69 +1063,417 @@ class MainActivity : Activity() {
     }
 
     // --------------------------------------------------
-    // PROFILES
+    // SINGLE PROFILE
     // --------------------------------------------------
 
     private fun showProfiles() {
-        base("My Profiles")
+        base("My Profile")
 
         val arr = profiles()
 
         if (arr.length() == 0) {
-            card("কোনো প্রোফাইল নেই", "আপনার ব্যক্তিগত তথ্য যোগ করুন।")
-        }
-
-        for (i in 0 until arr.length()) {
-            val p = arr.getJSONObject(i)
-
             card(
-                p.optString("name", "নাম নেই"),
-                "মোবাইল: ${p.optString("mobile")}\n" +
-                        "জন্ম তারিখ: ${p.optString("dob")}\n" +
-                        "ইমেইল: ${p.optString("email")}"
+                "আপনার Profile তৈরি হয়নি",
+                "একটি Profile তৈরি করুন। এই Profile সব Job Application ও Auto Fill-এ ব্যবহার হবে।"
             )
 
-            secondaryAction(
-                if (selectedProfile == i) "✓ Selected Profile"
-                else "Select This Profile"
-            ) {
-                selectedProfile = i
-                showProfiles()
+            action("＋ Create My Profile") {
+                showAddProfile()
+            }
+            return
+        }
+
+        val p = arr.optJSONObject(0) ?: JSONObject()
+
+        card(
+            p.optString("name", "নাম নেই"),
+            "মোবাইল: ${p.optString("mobile")}\n" +
+                    "জন্ম তারিখ: ${p.optString("dob")}\n" +
+                    "ইমেইল: ${p.optString("email")}"
+        )
+
+        val education = p.optJSONArray("education") ?: JSONArray()
+
+        heading("Education Records")
+
+        if (education.length() == 0) {
+            card("Education নেই", "Edit Profile থেকে Education যোগ করুন।")
+        } else {
+            for (i in 0 until education.length()) {
+                val item = education.optJSONObject(i) ?: continue
+
+                card(
+                    item.optString("degree", "Education"),
+                    "প্রতিষ্ঠান: ${item.optString("institute")}\n" +
+                            "Board: ${item.optString("board")}\n" +
+                            "Subject/Group: ${item.optString("subject")}\n" +
+                            "Passing Year: ${item.optString("year")}\n" +
+                            "Result: ${item.optString("result")}\n" +
+                            "Roll/Registration: ${item.optString("roll")}"
+                )
             }
         }
 
-        action("＋  নতুন প্রোফাইল যোগ করুন") {
+        action("✎ Edit Profile & Education") {
             showAddProfile()
         }
     }
 
+    // --------------------------------------------------
+    // EDUCATION FORM HELPERS
+    // --------------------------------------------------
+
+    private fun educationField(
+        parent: LinearLayout,
+        title: String,
+        value: String = ""
+    ): EditText {
+        val t = label(title, 12f, ink, true)
+        t.setPadding(dp(2), dp(7), dp(2), dp(4))
+        parent.addView(t)
+
+        val e = EditText(this).apply {
+            setText(value)
+            textSize = 14f
+            isSingleLine = true
+            setTextColor(ink)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = shape(white, 10)
+        }
+
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = dp(4)
+        parent.addView(e, lp)
+        return e
+    }
+
+    private fun addEducationForm(
+        area: LinearLayout,
+        existing: JSONObject?,
+        index: Int,
+        onRemove: (LinearLayout) -> Unit
+    ): EducationForm {
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = shape(Color.rgb(232, 241, 248), 14)
+        }
+
+        val panelLp = LinearLayout.LayoutParams(-1, -2)
+        panelLp.bottomMargin = dp(12)
+        area.addView(panel, panelLp)
+
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        titleRow.addView(
+            label("Education ${index + 1}", 15f, navy, true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+
+        val remove = TextView(this).apply {
+            text = "✕ Remove"
+            textSize = 12f
+            setTextColor(Color.RED)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setOnClickListener { onRemove(panel) }
+        }
+
+        titleRow.addView(remove)
+        panel.addView(titleRow)
+
+        val degreeSpinner = Spinner(this)
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            educationStages
+        )
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        degreeSpinner.adapter = adapter
+
+        val savedDegree = existing?.optString("degree") ?: ""
+        val stageIndex = educationStages.indexOf(savedDegree)
+        val customValue = if (stageIndex < 0) savedDegree else ""
+
+        degreeSpinner.setSelection(
+            if (stageIndex >= 0) stageIndex else educationStages.lastIndex
+        )
+
+        panel.addView(label("Education Level", 12f, ink, true))
+        panel.addView(degreeSpinner)
+
+        val customDegree = educationField(
+            panel,
+            "Custom Education Name",
+            customValue
+        )
+
+        fun updateCustomVisibility() {
+            customDegree.visibility =
+                if (degreeSpinner.selectedItemPosition == educationStages.lastIndex) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
+        }
+
+        degreeSpinner.onItemSelectedListener =
+            object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(
+                    parent: android.widget.AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long
+                ) {
+                    updateCustomVisibility()
+                }
+            }
+
+        updateCustomVisibility()
+
+        val institute = educationField(
+            panel,
+            "Institute / University",
+            existing?.optString("institute") ?: ""
+        )
+
+        val board = educationField(
+            panel,
+            "Board",
+            existing?.optString("board") ?: ""
+        )
+
+        val subject = educationField(
+            panel,
+            "Subject / Group",
+            existing?.optString("subject") ?: ""
+        )
+
+        val year = educationField(
+            panel,
+            "Passing Year",
+            existing?.optString("year") ?: ""
+        )
+
+        val result = educationField(
+            panel,
+            "Result / GPA / CGPA",
+            existing?.optString("result") ?: ""
+        )
+
+        val roll = educationField(
+            panel,
+            "Roll / Registration Number",
+            existing?.optString("roll") ?: ""
+        )
+
+        return EducationForm(
+            panel,
+            degreeSpinner,
+            customDegree,
+            institute,
+            board,
+            subject,
+            year,
+            result,
+            roll
+        )
+    }
+
+    // --------------------------------------------------
+    // ADD / EDIT SINGLE PROFILE
+    // --------------------------------------------------
+
     private fun showAddProfile() {
-        base("Add Profile", false)
+        base("My Profile & Education", false)
 
-        val name = field("Applicant Name (English)")
-        val bangla = field("আবেদনকারীর নাম (বাংলা)")
-        val father = field("Father's Name")
-        val mother = field("Mother's Name")
-        val dob = field("Date of Birth (DD-MM-YYYY)")
-        val mobile = field("Mobile Number")
-        val email = field("Email")
-        val nid = field("NID / Birth Registration")
-        val address = field("Present Address")
-        val permanent = field("Permanent Address")
+        val oldArray = profiles()
+        val old = oldArray.optJSONObject(0) ?: JSONObject()
 
-        heading("SSC Information")
+        card(
+            "Personal Information",
+            "আপনার একটি Profile থাকবে। সব Job Application এবং Teletalk Auto Fill এই তথ্য ব্যবহার করবে।"
+        )
 
-        val sscRoll = field("SSC Roll")
-        val sscBoard = field("SSC Board")
-        val sscYear = field("SSC Passing Year")
-        val sscGpa = field("SSC GPA")
+        val name = field(
+            "Applicant Name (English)",
+            old.optString("name")
+        )
+        val bangla = field(
+            "আবেদনকারীর নাম (বাংলা)",
+            old.optString("bangla")
+        )
+        val father = field(
+            "Father's Name",
+            old.optString("father")
+        )
+        val mother = field(
+            "Mother's Name",
+            old.optString("mother")
+        )
+        val dob = field(
+            "Date of Birth (DD-MM-YYYY)",
+            old.optString("dob")
+        )
+        val mobile = field(
+            "Mobile Number",
+            old.optString("mobile"),
+            InputType.TYPE_CLASS_PHONE
+        )
+        val email = field(
+            "Email",
+            old.optString("email")
+        )
+        val nid = field(
+            "NID / Birth Registration",
+            old.optString("nid")
+        )
+        val address = field(
+            "Present Address",
+            old.optString("address")
+        )
+        val permanent = field(
+            "Permanent Address",
+            old.optString("permanent")
+        )
 
-        heading("HSC Information")
+        heading("Education Information")
 
-        val hscRoll = field("HSC Roll")
-        val hscBoard = field("HSC Board")
-        val hscYear = field("HSC Passing Year")
-        val hscGpa = field("HSC GPA")
+        card(
+            "Add Your Education",
+            "প্রথমে JSC / সমমান থাকবে। এরপর + Add Education দিয়ে পরবর্তী যোগ করুন। যেটি আপনার নেই সেটি Remove করতে পারবেন।"
+        )
+
+        val educationArea = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(educationArea)
+
+        val educationForms = mutableListOf<EducationForm>()
+
+        val savedEducation = old.optJSONArray("education")
+
+        if (savedEducation != null && savedEducation.length() > 0) {
+            for (i in 0 until savedEducation.length()) {
+                val item = savedEducation.optJSONObject(i) ?: continue
+
+                val form = addEducationForm(
+                    educationArea,
+                    item,
+                    educationForms.size
+                ) { panel ->
+                    educationArea.removeView(panel)
+                    educationForms.removeAll { it.panel == panel }
+                    refreshEducationTitles(educationForms)
+                }
+
+                educationForms.add(form)
+            }
+        } else {
+            // Migrate legacy SSC/HSC data without losing it.
+            val legacySsc = listOf(
+                old.optString("sscRoll"),
+                old.optString("sscBoard"),
+                old.optString("sscYear"),
+                old.optString("sscGpa")
+            )
+
+            val legacyHsc = listOf(
+                old.optString("hscRoll"),
+                old.optString("hscBoard"),
+                old.optString("hscYear"),
+                old.optString("hscGpa")
+            )
+
+            val hasSsc = legacySsc.any { it.isNotBlank() }
+            val hasHsc = legacyHsc.any { it.isNotBlank() }
+
+            if (hasSsc) {
+                val item = JSONObject().apply {
+                    put("degree", "SSC / সমমান")
+                    put("roll", legacySsc[0])
+                    put("board", legacySsc[1])
+                    put("year", legacySsc[2])
+                    put("result", legacySsc[3])
+                }
+
+                educationForms.add(
+                    addEducationForm(
+                        educationArea,
+                        item,
+                        educationForms.size
+                    ) { panel ->
+                        educationArea.removeView(panel)
+                        educationForms.removeAll { it.panel == panel }
+                        refreshEducationTitles(educationForms)
+                    }
+                )
+            }
+
+            if (hasHsc) {
+                val item = JSONObject().apply {
+                    put("degree", "HSC / সমমান")
+                    put("roll", legacyHsc[0])
+                    put("board", legacyHsc[1])
+                    put("year", legacyHsc[2])
+                    put("result", legacyHsc[3])
+                }
+
+                educationForms.add(
+                    addEducationForm(
+                        educationArea,
+                        item,
+                        educationForms.size
+                    ) { panel ->
+                        educationArea.removeView(panel)
+                        educationForms.removeAll { it.panel == panel }
+                        refreshEducationTitles(educationForms)
+                    }
+                )
+            }
+
+            if (educationForms.isEmpty()) {
+                educationForms.add(
+                    addEducationForm(
+                        educationArea,
+                        JSONObject().put("degree", "JSC / সমমান"),
+                        0
+                    ) { panel ->
+                        educationArea.removeView(panel)
+                        educationForms.removeAll { it.panel == panel }
+                        refreshEducationTitles(educationForms)
+                    }
+                )
+            }
+        }
+
+        action("＋ Add Education") {
+            val nextIndex = educationForms.size.coerceAtMost(
+                educationStages.lastIndex
+            )
+
+            val defaultItem = JSONObject().put(
+                "degree",
+                educationStages[nextIndex]
+            )
+
+            val form = addEducationForm(
+                educationArea,
+                defaultItem,
+                educationForms.size
+            ) { panel ->
+                educationArea.removeView(panel)
+                educationForms.removeAll { it.panel == panel }
+                refreshEducationTitles(educationForms)
+            }
+
+            educationForms.add(form)
+            refreshEducationTitles(educationForms)
+        }
 
         action("Save Profile") {
             if (name.text.isBlank() || mobile.text.isBlank()) {
@@ -1062,38 +1481,62 @@ class MainActivity : Activity() {
                 return@action
             }
 
-            val obj = JSONObject().apply {
-                put("name", name.text.toString())
-                put("bangla", bangla.text.toString())
-                put("father", father.text.toString())
-                put("mother", mother.text.toString())
-                put("dob", dob.text.toString())
-                put("mobile", mobile.text.toString())
-                put("email", email.text.toString())
-                put("nid", nid.text.toString())
-                put("address", address.text.toString())
-                put("permanent", permanent.text.toString())
-                put("sscRoll", sscRoll.text.toString())
-                put("sscBoard", sscBoard.text.toString())
-                put("sscYear", sscYear.text.toString())
-                put("sscGpa", sscGpa.text.toString())
-                put("hscRoll", hscRoll.text.toString())
-                put("hscBoard", hscBoard.text.toString())
-                put("hscYear", hscYear.text.toString())
-                put("hscGpa", hscGpa.text.toString())
+            val educationArray = JSONArray()
+
+            educationForms.forEach { form ->
+                val degree =
+                    if (form.degree.selectedItemPosition == educationStages.lastIndex) {
+                        form.customDegree.text.toString().trim()
+                            .ifBlank { "Other / Custom" }
+                    } else {
+                        educationStages[form.degree.selectedItemPosition]
+                    }
+
+                val item = JSONObject().apply {
+                    put("degree", degree)
+                    put("institute", form.institute.text.toString().trim())
+                    put("board", form.board.text.toString().trim())
+                    put("subject", form.subject.text.toString().trim())
+                    put("year", form.year.text.toString().trim())
+                    put("result", form.result.text.toString().trim())
+                    put("roll", form.roll.text.toString().trim())
+                }
+
+                educationArray.put(item)
             }
 
-            val arr = profiles()
-            arr.put(obj)
-            saveProfiles(arr)
-            selectedProfile = arr.length() - 1
+            val obj = JSONObject().apply {
+                put("name", name.text.toString().trim())
+                put("bangla", bangla.text.toString().trim())
+                put("father", father.text.toString().trim())
+                put("mother", mother.text.toString().trim())
+                put("dob", dob.text.toString().trim())
+                put("mobile", mobile.text.toString().trim())
+                put("email", email.text.toString().trim())
+                put("nid", nid.text.toString().trim())
+                put("address", address.text.toString().trim())
+                put("permanent", permanent.text.toString().trim())
+                put("education", educationArray)
+            }
 
-            toast("প্রোফাইল সংরক্ষণ করা হয়েছে")
+            // Always save exactly one profile.
+            val oneProfile = JSONArray().put(obj)
+            saveProfiles(oneProfile)
+
+            toast("Profile ও Education সংরক্ষণ করা হয়েছে")
             showProfiles()
         }
 
         secondaryAction("Cancel") {
             showProfiles()
+        }
+    }
+
+    private fun refreshEducationTitles(forms: List<EducationForm>) {
+        forms.forEachIndexed { index, form ->
+            val titleRow = form.panel.getChildAt(0) as? LinearLayout
+            val title = titleRow?.getChildAt(0) as? TextView
+            title?.text = "Education ${index + 1}"
         }
     }
 
@@ -1183,9 +1626,9 @@ class MainActivity : Activity() {
                 put("status", status.text.toString().trim())
             }
 
-            val arr = applications()
-            arr.put(obj)
-            saveApplications(arr)
+            val updated = applications()
+            updated.put(obj)
+            saveApplications(updated)
 
             toast("আবেদন সংরক্ষণ করা হয়েছে")
             showApplications()
@@ -1237,10 +1680,7 @@ class MainActivity : Activity() {
                 else -> title
             }
 
-            card(
-                displayTitle,
-                "$message\n\nতারিখ: $date"
-            )
+            card(displayTitle, "$message\n\nতারিখ: $date")
 
             if (url.startsWith("https://")) {
                 secondaryAction("Open Official Notice / Result") {
@@ -1368,6 +1808,10 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    // --------------------------------------------------
+    // DYNAMIC EDUCATION AUTO FILL
+    // --------------------------------------------------
+
     private fun injectProfile() {
         val arr = profiles()
 
@@ -1376,8 +1820,30 @@ class MainActivity : Activity() {
             return
         }
 
-        val idx = selectedProfile.coerceIn(0, arr.length() - 1)
-        val p = arr.getJSONObject(idx)
+        val p = arr.optJSONObject(0) ?: run {
+            toast("Profile পাওয়া যায়নি")
+            return
+        }
+
+        val education = p.optJSONArray("education") ?: JSONArray()
+
+        val educationData = JSONArray()
+
+        for (i in 0 until education.length()) {
+            val item = education.optJSONObject(i) ?: continue
+
+            educationData.put(
+                JSONObject().apply {
+                    put("degree", item.optString("degree"))
+                    put("institute", item.optString("institute"))
+                    put("board", item.optString("board"))
+                    put("subject", item.optString("subject"))
+                    put("year", item.optString("year"))
+                    put("result", item.optString("result"))
+                    put("roll", item.optString("roll"))
+                }
+            )
+        }
 
         val data = JSONObject().apply {
             put("name", p.optString("name"))
@@ -1390,14 +1856,7 @@ class MainActivity : Activity() {
             put("nid", p.optString("nid"))
             put("address", p.optString("address"))
             put("permanent", p.optString("permanent"))
-            put("sscRoll", p.optString("sscRoll"))
-            put("sscBoard", p.optString("sscBoard"))
-            put("sscYear", p.optString("sscYear"))
-            put("sscGpa", p.optString("sscGpa"))
-            put("hscRoll", p.optString("hscRoll"))
-            put("hscBoard", p.optString("hscBoard"))
-            put("hscYear", p.optString("hscYear"))
-            put("hscGpa", p.optString("hscGpa"))
+            put("education", educationData)
         }
 
         val js = """
@@ -1405,6 +1864,7 @@ class MainActivity : Activity() {
               const d = $data;
               const rules = [
                 [/applicant.?name|candidate.?name|full.?name/i, d.name],
+                [/bangla.?name/i, d.bangla],
                 [/father.?name/i, d.father],
                 [/mother.?name/i, d.mother],
                 [/date.?of.?birth|birth.?date|dob/i, d.dob],
@@ -1412,45 +1872,76 @@ class MainActivity : Activity() {
                 [/e.?mail/i, d.email],
                 [/nid|national.?id/i, d.nid],
                 [/present.?address/i, d.address],
-                [/permanent.?address/i, d.permanent],
-                [/ssc.?roll/i, d.sscRoll],
-                [/ssc.?board/i, d.sscBoard],
-                [/ssc.?year/i, d.sscYear],
-                [/ssc.?gpa/i, d.sscGpa],
-                [/hsc.?roll/i, d.hscRoll],
-                [/hsc.?board/i, d.hscBoard],
-                [/hsc.?year/i, d.hscYear],
-                [/hsc.?gpa/i, d.hscGpa]
+                [/permanent.?address/i, d.permanent]
               ];
 
               let count = 0;
 
+              function setValue(el, val) {
+                if (!val || !el || el.disabled || el.type === 'file') return false;
+
+                if (el.tagName === 'SELECT') {
+                  const option = [...el.options].find(o =>
+                    o.text.toLowerCase().includes(String(val).toLowerCase()) ||
+                    o.value.toLowerCase() === String(val).toLowerCase()
+                  );
+                  if (!option) return false;
+                  el.value = option.value;
+                } else {
+                  el.value = val;
+                }
+
+                el.dispatchEvent(new Event('input', {bubbles:true}));
+                el.dispatchEvent(new Event('change', {bubbles:true}));
+                return true;
+              }
+
               document.querySelectorAll('input,textarea,select').forEach(el => {
                 const hint = [
                   el.name, el.id, el.placeholder,
-                  el.getAttribute('aria-label')
+                  el.getAttribute('aria-label'),
+                  el.getAttribute('autocomplete')
                 ].join(' ');
 
                 for (const [re,val] of rules) {
-                  if (val && re.test(hint) &&
-                      !el.disabled && el.type !== 'file') {
-
-                    if (el.tagName === 'SELECT') {
-                      const opt = [...el.options].find(o =>
-                        o.text.toLowerCase().includes(val.toLowerCase()) ||
-                        o.value.toLowerCase() === val.toLowerCase()
-                      );
-                      if (opt) el.value = opt.value;
-                    } else {
-                      el.value = val;
-                    }
-
-                    el.dispatchEvent(new Event('input',{bubbles:true}));
-                    el.dispatchEvent(new Event('change',{bubbles:true}));
+                  if (val && re.test(hint) && setValue(el,val)) {
                     count++;
                     break;
                   }
                 }
+              });
+
+              const edu = d.education || [];
+
+              edu.forEach(item => {
+                const degree = item.degree || '';
+                const prefix = degree
+                  .replace('/ সমমান','')
+                  .replace('/ সমমান','')
+                  .trim();
+
+                const eduRules = [
+                  [new RegExp(prefix + '.?roll|roll.?number', 'i'), item.roll],
+                  [new RegExp(prefix + '.?board|board', 'i'), item.board],
+                  [new RegExp(prefix + '.?year|passing.?year', 'i'), item.year],
+                  [new RegExp(prefix + '.?gpa|result|cgpa', 'i'), item.result],
+                  [/institute|school|college|university/i, item.institute],
+                  [/subject|group|department/i, item.subject]
+                ];
+
+                document.querySelectorAll('input,textarea,select').forEach(el => {
+                  const hint = [
+                    el.name, el.id, el.placeholder,
+                    el.getAttribute('aria-label')
+                  ].join(' ');
+
+                  for (const [re,val] of eduRules) {
+                    if (val && re.test(hint) && setValue(el,val)) {
+                      count++;
+                      break;
+                    }
+                  }
+                });
               });
 
               return count;
