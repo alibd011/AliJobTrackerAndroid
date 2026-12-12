@@ -1,23 +1,36 @@
 
 package com.ali.jobtracker
 
+import android.Manifest
 import android.app.Activity
-import android.os.Bundle
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.webkit.*
 import android.widget.*
 import android.text.InputType
-import org.json.JSONArray
-import org.json.JSONObject
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -30,6 +43,7 @@ class MainActivity : Activity() {
 
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
+
     private var web: WebView? = null
     private var selectedProfile = 0
 
@@ -41,7 +55,12 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(110, 125, 145)
     private val white = Color.WHITE
 
+    private val today: String
+        get() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    // --------------------------------------------------
     // LOCAL DATA
+    // --------------------------------------------------
 
     private fun profiles(): JSONArray =
         try {
@@ -57,17 +76,31 @@ class MainActivity : Activity() {
             JSONArray()
         }
 
-    private fun saveProfiles(a: JSONArray) {
-        prefs.edit().putString("profiles", a.toString()).apply()
+    private fun notices(): JSONArray =
+        try {
+            JSONArray(prefs.getString("notifications", "[]"))
+        } catch (_: Exception) {
+            JSONArray()
+        }
+
+    private fun saveProfiles(array: JSONArray) {
+        prefs.edit().putString("profiles", array.toString()).apply()
         saveCloudData()
     }
 
-    private fun saveApplications(a: JSONArray) {
-        prefs.edit().putString("applications", a.toString()).apply()
+    private fun saveApplications(array: JSONArray) {
+        prefs.edit().putString("applications", array.toString()).apply()
         saveCloudData()
     }
 
+    private fun saveNotices(array: JSONArray) {
+        prefs.edit().putString("notifications", array.toString()).apply()
+        saveCloudData()
+    }
+
+    // --------------------------------------------------
     // FIREBASE CLOUD
+    // --------------------------------------------------
 
     private fun cloudDocument() =
         db.collection("users")
@@ -119,7 +152,8 @@ class MainActivity : Activity() {
 
         val data = hashMapOf(
             "profiles" to jsonToList(profiles()),
-            "applications" to jsonToList(applications())
+            "applications" to jsonToList(applications()),
+            "notifications" to jsonToList(notices())
         )
 
         db.collection("users")
@@ -151,22 +185,30 @@ class MainActivity : Activity() {
                 if (document.exists()) {
                     val cloudProfiles = listToJson(document.get("profiles"))
                     val cloudApplications = listToJson(document.get("applications"))
+                    val cloudNotices = listToJson(document.get("notifications"))
 
-                    prefs.edit()
-                        .putString("profiles", cloudProfiles.toString())
-                        .putString("applications", cloudApplications.toString())
-                        .apply()
+                    // Do not replace existing local data with empty cloud data.
+                    val editor = prefs.edit()
 
+                    if (cloudProfiles.length() > 0 ||
+                        profiles().length() == 0) {
+                        editor.putString("profiles", cloudProfiles.toString())
+                    }
+
+                    if (cloudApplications.length() > 0 ||
+                        applications().length() == 0) {
+                        editor.putString("applications", cloudApplications.toString())
+                    }
+
+                    if (cloudNotices.length() > 0 ||
+                        notices().length() == 0) {
+                        editor.putString("notifications", cloudNotices.toString())
+                    }
+
+                    editor.apply()
                     selectedProfile = 0
 
-                    Toast.makeText(
-                        this,
-                        "Cloud Data Loaded",
-                        Toast.LENGTH_SHORT
-                    ).show()
-
                 } else {
-                    // First login: upload existing local data
                     saveCloudData()
                 }
 
@@ -178,12 +220,13 @@ class MainActivity : Activity() {
                     "Cloud Load Failed: ${it.message}",
                     Toast.LENGTH_LONG
                 ).show()
-
                 onComplete()
             }
     }
 
-    // ACTIVITY
+    // --------------------------------------------------
+    // STARTUP
+    // --------------------------------------------------
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -194,16 +237,165 @@ class MainActivity : Activity() {
         window.statusBarColor = navy
         window.navigationBarColor = bg
 
-        if (auth.currentUser != null) {
+        createNotificationChannel()
+        requestNotificationPermission()
+
+        val user = auth.currentUser
+
+        if (user == null) {
+            showLogin()
+        } else if (
+            !user.isAnonymous &&
+            !user.isEmailVerified
+        ) {
+            showVerification()
+        } else {
             loadCloudData {
                 showHome()
+                scheduleMonitoring()
             }
-        } else {
-            showLogin()
         }
     }
 
+    private fun scheduleMonitoring() {
+        // NoticeWorker will be added in the next step.
+        // Default periodic background interval: 15 minutes.
+        NoticeWorker.schedule(this, 15)
+    }
+
+    // --------------------------------------------------
+    // NOTIFICATIONS
+    // --------------------------------------------------
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "ali_job_notices",
+                "Job Notices & Results",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Job examination and result alerts"
+            }
+
+            getSystemService(NotificationManager::class.java)
+                .createNotificationChannel(channel)
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (
+            Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                100
+            )
+        }
+    }
+
+    private fun addNotice(
+        title: String,
+        message: String,
+        url: String,
+        type: String = "NOTICE"
+    ) {
+        val arr = notices()
+
+        // Prevent duplicate notification entries.
+        for (i in 0 until arr.length()) {
+            val old = arr.optJSONObject(i) ?: continue
+            if (
+                old.optString("url") == url &&
+                url.isNotBlank()
+            ) return
+        }
+
+        val item = JSONObject().apply {
+            put("title", title)
+            put("message", message)
+            put("url", url)
+            put("type", type)
+            put("date", today)
+            put("read", "false")
+        }
+
+        val updated = JSONArray()
+        updated.put(item)
+
+        for (i in 0 until arr.length()) {
+            updated.put(arr.getJSONObject(i))
+        }
+
+        saveNotices(updated)
+        sendSystemNotification(title, message, url)
+    }
+
+    private fun sendSystemNotification(
+        title: String,
+        message: String,
+        url: String
+    ) {
+        if (
+            Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("notice_url", url)
+        }
+
+        val pendingIntent = android.app.PendingIntent.getActivity(
+            this,
+            (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+            intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                    android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(
+            this,
+            "ali_job_notices"
+        )
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+
+        val manager =
+            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        manager.notify(
+            (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+            notification
+        )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+
+        val url = intent.getStringExtra("notice_url")
+        if (!url.isNullOrBlank()) {
+            openExternal(url)
+        }
+    }
+
+    // --------------------------------------------------
     // DESIGN HELPERS
+    // --------------------------------------------------
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -264,10 +456,7 @@ class MainActivity : Activity() {
         }
 
         header.addView(label("ALI JOB TRACKER", 12f, teal, true))
-
-        val titleView = label(title, 23f, white, true)
-        titleView.setPadding(0, dp(7), 0, 0)
-        header.addView(titleView)
+        header.addView(label(title, 23f, white, true))
 
         root.addView(header)
 
@@ -296,7 +485,7 @@ class MainActivity : Activity() {
                 "⌂\nHome",
                 "♙\nProfile",
                 "▤\nJobs",
-                "◎\nTeletalk"
+                "◎\nNotices"
             ).forEach { item ->
 
                 val b = TextView(this).apply {
@@ -311,7 +500,7 @@ class MainActivity : Activity() {
                             "⌂\nHome" -> showHome()
                             "♙\nProfile" -> showProfiles()
                             "▤\nJobs" -> showApplications()
-                            else -> showTeletalk()
+                            else -> showNoticeCenter()
                         }
                     }
                 }
@@ -394,7 +583,11 @@ class MainActivity : Activity() {
         content.addView(b, lp)
     }
 
-    private fun field(title: String, value: String = ""): EditText {
+    private fun field(
+        title: String,
+        value: String = "",
+        inputType: Int = InputType.TYPE_CLASS_TEXT
+    ): EditText {
         val t = label(title, 13f, ink, true)
         t.setPadding(dp(2), dp(9), dp(2), dp(5))
         content.addView(t)
@@ -403,6 +596,7 @@ class MainActivity : Activity() {
             setText(value)
             textSize = 14f
             isSingleLine = true
+            this.inputType = inputType
             setTextColor(ink)
             setPadding(dp(13), dp(10), dp(13), dp(10))
             background = shape(white, 12)
@@ -414,22 +608,24 @@ class MainActivity : Activity() {
         return e
     }
 
-    private fun passwordField(title: String): EditText {
-        val e = field(title)
-        e.inputType =
+    private fun passwordField(title: String): EditText =
+        field(
+            title,
+            "",
             InputType.TYPE_CLASS_TEXT or
-            InputType.TYPE_TEXT_VARIATION_PASSWORD
-        return e
-    }
+                    InputType.TYPE_TEXT_VARIATION_PASSWORD
+        )
 
-    // LOGIN
+    // --------------------------------------------------
+    // LOGIN & GUEST
+    // --------------------------------------------------
 
     private fun showLogin() {
         base("Welcome", false)
 
         card(
-            "ALI JOB TRACKER",
-            "আপনার চাকরির তথ্য নিরাপদে সংরক্ষণ করুন।"
+            "Your Career Companion",
+            "চাকরির আবেদন, পরীক্ষা ও ফলাফল ট্র্যাক করুন।"
         )
 
         heading("Account Login")
@@ -442,47 +638,61 @@ class MainActivity : Activity() {
             val p = password.text.toString()
 
             if (e.isBlank() || p.isBlank()) {
-                Toast.makeText(
-                    this,
-                    "Email ও Password দিন",
-                    Toast.LENGTH_SHORT
-                ).show()
+                toast("Email ও Password দিন")
                 return@action
             }
 
             auth.signInWithEmailAndPassword(e, p)
                 .addOnSuccessListener {
-                    loadCloudData {
-                        Toast.makeText(
-                            this,
-                            "Login Successful",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        showHome()
+                    val user = auth.currentUser
+
+                    if (user != null && !user.isEmailVerified) {
+                        showVerification()
+                    } else {
+                        loadCloudData {
+                            showHome()
+                            scheduleMonitoring()
+                        }
                     }
                 }
                 .addOnFailureListener {
-                    Toast.makeText(
-                        this,
-                        it.message ?: "Login Failed",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    toast(it.message ?: "Login Failed")
                 }
         }
 
         secondaryAction("Create New Account") {
             showSignup()
         }
+
+        secondaryAction("Continue as Guest") {
+            auth.signInAnonymously()
+                .addOnSuccessListener {
+                    loadCloudData {
+                        showHome()
+                        scheduleMonitoring()
+                    }
+                }
+                .addOnFailureListener {
+                    toast(it.message ?: "Guest Login Failed")
+                }
+        }
+
+        card(
+            "Guest Mode",
+            "Guest হিসেবে ব্যবহার করতে পারবেন। পরে Email Account যুক্ত করে তথ্য ধরে রাখতে পারবেন।"
+        )
     }
 
-    // SIGNUP
+    // --------------------------------------------------
+    // EMAIL SIGNUP & VERIFICATION
+    // --------------------------------------------------
 
     private fun showSignup() {
         base("Create Account", false)
 
         card(
-            "Join Ali Job Tracker",
-            "একটি অ্যাকাউন্ট তৈরি করে আপনার তথ্য Cloud-এ সংরক্ষণ করুন।"
+            "Create Your Account",
+            "অ্যাকাউন্ট তৈরির পর আপনার ইমেইল যাচাই করতে হবে।"
         )
 
         val email = field("Email Address")
@@ -495,50 +705,34 @@ class MainActivity : Activity() {
             val c = confirm.text.toString()
 
             if (e.isBlank() || p.isBlank() || c.isBlank()) {
-                Toast.makeText(
-                    this,
-                    "সব তথ্য পূরণ করুন",
-                    Toast.LENGTH_SHORT
-                ).show()
+                toast("সব তথ্য পূরণ করুন")
                 return@action
             }
 
             if (p.length < 6) {
-                Toast.makeText(
-                    this,
-                    "Password কমপক্ষে ৬ অক্ষরের হতে হবে",
-                    Toast.LENGTH_SHORT
-                ).show()
+                toast("Password কমপক্ষে ৬ অক্ষরের হতে হবে")
                 return@action
             }
 
             if (p != c) {
-                Toast.makeText(
-                    this,
-                    "Password মিলছে না",
-                    Toast.LENGTH_SHORT
-                ).show()
+                toast("Password মিলছে না")
                 return@action
             }
 
             auth.createUserWithEmailAndPassword(e, p)
                 .addOnSuccessListener {
-                    saveCloudData()
-
-                    Toast.makeText(
-                        this,
-                        "Account Created Successfully",
-                        Toast.LENGTH_SHORT
-                    ).show()
-
-                    showHome()
+                    auth.currentUser?.sendEmailVerification()
+                        ?.addOnSuccessListener {
+                            showVerification()
+                            toast("Verification Email পাঠানো হয়েছে")
+                        }
+                        ?.addOnFailureListener {
+                            toast("Email পাঠানো যায়নি: ${it.message}")
+                            showVerification()
+                        }
                 }
                 .addOnFailureListener {
-                    Toast.makeText(
-                        this,
-                        it.message ?: "Account Creation Failed",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    toast(it.message ?: "Account Creation Failed")
                 }
         }
 
@@ -547,20 +741,127 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showVerification() {
+        base("Verify Email", false)
+
+        val email = auth.currentUser?.email ?: ""
+
+        card(
+            "Email Verification Required",
+            "আপনার Email Address:\n$email\n\n" +
+                    "ইমেইলের Inbox অথবা Spam Folder-এ গিয়ে Verification Link খুলুন।"
+        )
+
+        action("I Have Verified - Refresh") {
+            auth.currentUser?.reload()
+                ?.addOnSuccessListener {
+                    val user = auth.currentUser
+
+                    if (user?.isEmailVerified == true) {
+                        loadCloudData {
+                            showHome()
+                            scheduleMonitoring()
+                        }
+                    } else {
+                        toast("এখনো Email Verify হয়নি")
+                    }
+                }
+                ?.addOnFailureListener {
+                    toast(it.message ?: "Refresh Failed")
+                }
+        }
+
+        secondaryAction("Resend Verification Email") {
+            auth.currentUser?.sendEmailVerification()
+                ?.addOnSuccessListener {
+                    toast("Verification Email আবার পাঠানো হয়েছে")
+                }
+                ?.addOnFailureListener {
+                    toast(it.message ?: "Email পাঠানো যায়নি")
+                }
+        }
+
+        secondaryAction("Logout") {
+            auth.signOut()
+            showLogin()
+        }
+    }
+
+    // --------------------------------------------------
+    // LINK GUEST ACCOUNT TO EMAIL
+    // --------------------------------------------------
+
+    private fun showLinkAccount() {
+        val user = auth.currentUser ?: return
+
+        if (!user.isAnonymous) {
+            toast("আপনার Email Account আগে থেকেই যুক্ত আছে")
+            return
+        }
+
+        base("Save Guest Account")
+
+        card(
+            "Keep Your Guest Data",
+            "Email যুক্ত করলে বর্তমান Guest UID ও Cloud Data একই থাকবে।"
+        )
+
+        val email = field("Email Address")
+        val password = passwordField("Password (Minimum 6 Characters)")
+
+        action("Link Email Account") {
+            val e = email.text.toString().trim()
+            val p = password.text.toString()
+
+            if (e.isBlank() || p.length < 6) {
+                toast("সঠিক Email ও কমপক্ষে ৬ অক্ষরের Password দিন")
+                return@action
+            }
+
+            val credential = EmailAuthProvider.getCredential(e, p)
+
+            user.linkWithCredential(credential)
+                .addOnSuccessListener {
+                    auth.currentUser?.sendEmailVerification()
+                        ?.addOnSuccessListener {
+                            showVerification()
+                            toast("Email যুক্ত হয়েছে। এখন Verify করুন।")
+                        }
+                        ?.addOnFailureListener {
+                            toast("Verification Email পাঠানো যায়নি: ${it.message}")
+                            showVerification()
+                        }
+                }
+                .addOnFailureListener {
+                    toast(
+                        "Account Link Failed: ${it.message}\n" +
+                                "এই Email আগে ব্যবহৃত হলে আলাদা Account হতে পারে।"
+                    )
+                }
+        }
+
+        secondaryAction("Back") {
+            showHome()
+        }
+    }
+
+    // --------------------------------------------------
     // HOME
+    // --------------------------------------------------
 
     private fun showHome() {
         base("Dashboard")
 
         val p = profiles().length()
         val a = applications().length()
+        val n = notices().length()
 
         card(
             "স্বাগতম 👋",
             "আপনার চাকরির আবেদন, পরীক্ষার তারিখ ও প্রয়োজনীয় তথ্য এক জায়গায় রাখুন।"
         )
 
-        heading("আপনার Dashboard")
+        heading("Your Overview")
 
         val stats = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -575,6 +876,16 @@ class MainActivity : Activity() {
         content = oldContent
 
         space(12)
+
+        card(
+            "Notice Center",
+            "$n টি Notification সংরক্ষিত আছে। নতুন চাকরির নোটিশ ও ফলাফল এখানে দেখুন।"
+        )
+
+        action("🔔  Open Notice Center") {
+            showNoticeCenter()
+        }
+
         heading("Quick Access")
 
         action("＋  নতুন প্রোফাইল যোগ করুন") {
@@ -589,19 +900,11 @@ class MainActivity : Activity() {
             showTeletalk()
         }
 
-        space(8)
-        heading("AI Assistant")
-
-        card(
-            "AI Assistant",
-            "ChatGPT, Gemini, Claude, DeepSeek এবং অন্যান্য AI ব্যবহার করুন।"
-        )
-
-        action("✦  Open AI Assistant") {
+        secondaryAction("✦  AI Assistant") {
             showAI()
         }
 
-        heading("Job Tracking")
+        heading("Job Applications")
 
         val arr = applications()
 
@@ -617,16 +920,30 @@ class MainActivity : Activity() {
                 card(
                     item.optString("organization", "প্রতিষ্ঠান"),
                     "পদ: ${item.optString("post")}\n" +
-                    "পরীক্ষা: ${item.optString("examDate")}\n" +
-                    "Status: ${item.optString("status")}"
+                            "আবেদনের তারিখ: ${item.optString("applicationDate")}\n" +
+                            "পরীক্ষা: ${item.optString("examDate")}\n" +
+                            "Status: ${item.optString("status")}"
                 )
             }
         }
 
-        card(
-            "Cloud Sync",
-            "আপনার তথ্য Firebase Cloud-এ সংরক্ষিত হচ্ছে।"
-        )
+        heading("Account")
+
+        if (auth.currentUser?.isAnonymous == true) {
+            card(
+                "Guest Account",
+                "আপনি Guest Mode ব্যবহার করছেন। Email যুক্ত করলে Account আরও সহজে পুনরুদ্ধার করতে পারবেন।"
+            )
+
+            action("Save Guest Account with Email") {
+                showLinkAccount()
+            }
+        } else {
+            card(
+                "Verified Account",
+                auth.currentUser?.email ?: "Email Account"
+            )
+        }
 
         secondaryAction("Logout") {
             auth.signOut()
@@ -634,54 +951,49 @@ class MainActivity : Activity() {
         }
     }
 
-    // AI
+    // --------------------------------------------------
+    // AI ASSISTANT
+    // --------------------------------------------------
 
     private fun showAI() {
         base("AI Assistant")
 
         card(
             "Choose Your AI",
-            "আপনার পছন্দের AI নির্বাচন করুন। API Key প্রয়োজন নেই।"
+            "API Key প্রয়োজন নেই। AI-এর নিজস্ব ওয়েবসাইট খুলবে।"
         )
-
-        heading("AI Providers")
 
         val providers = listOf(
-            Triple("ChatGPT", "OpenAI", "https://chatgpt.com/"),
-            Triple("Gemini", "Google", "https://gemini.google.com/"),
-            Triple("Claude", "Anthropic", "https://claude.ai/"),
-            Triple("DeepSeek", "DeepSeek", "https://chat.deepseek.com/"),
-            Triple("Microsoft Copilot", "Microsoft", "https://copilot.microsoft.com/"),
-            Triple("Perplexity", "AI Search", "https://www.perplexity.ai/")
+            "ChatGPT" to "https://chatgpt.com/",
+            "Gemini" to "https://gemini.google.com/",
+            "Claude" to "https://claude.ai/",
+            "DeepSeek" to "https://chat.deepseek.com/",
+            "Microsoft Copilot" to "https://copilot.microsoft.com/",
+            "Perplexity" to "https://www.perplexity.ai/"
         )
 
-        providers.forEach { provider ->
-            secondaryAction(
-                "✦  ${provider.first}\n     ${provider.second}"
-            ) {
-                openExternal(provider.third)
+        providers.forEach {
+            secondaryAction("✦  ${it.first}") {
+                openExternal(it.second)
             }
         }
-
-        card(
-            "নোট",
-            "AI ব্যবহারের জন্য ইন্টারনেট প্রয়োজন। প্রতিটি AI-এর নিজস্ব অ্যাকাউন্ট বা লগইন প্রয়োজন হতে পারে।"
-        )
     }
 
     private fun openExternal(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            Toast.makeText(
-                this,
-                "লিংক খোলা যাচ্ছে না",
-                Toast.LENGTH_SHORT
-            ).show()
+            toast("লিংক খোলা যাচ্ছে না")
         }
     }
 
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    // --------------------------------------------------
     // PROFILES
+    // --------------------------------------------------
 
     private fun showProfiles() {
         base("My Profiles")
@@ -689,10 +1001,7 @@ class MainActivity : Activity() {
         val arr = profiles()
 
         if (arr.length() == 0) {
-            card(
-                "কোনো প্রোফাইল নেই",
-                "প্রথমে আপনার ব্যক্তিগত তথ্য যোগ করুন।"
-            )
+            card("কোনো প্রোফাইল নেই", "আপনার ব্যক্তিগত তথ্য যোগ করুন।")
         }
 
         for (i in 0 until arr.length()) {
@@ -701,23 +1010,15 @@ class MainActivity : Activity() {
             card(
                 p.optString("name", "নাম নেই"),
                 "মোবাইল: ${p.optString("mobile")}\n" +
-                "জন্ম তারিখ: ${p.optString("dob")}\n" +
-                "ইমেইল: ${p.optString("email")}"
+                        "জন্ম তারিখ: ${p.optString("dob")}\n" +
+                        "ইমেইল: ${p.optString("email")}"
             )
 
             secondaryAction(
-                if (selectedProfile == i) {
-                    "✓ Selected Profile"
-                } else {
-                    "Select This Profile"
-                }
+                if (selectedProfile == i) "✓ Selected Profile"
+                else "Select This Profile"
             ) {
                 selectedProfile = i
-                Toast.makeText(
-                    this,
-                    "প্রোফাইল নির্বাচন করা হয়েছে",
-                    Toast.LENGTH_SHORT
-                ).show()
                 showProfiles()
             }
         }
@@ -729,11 +1030,6 @@ class MainActivity : Activity() {
 
     private fun showAddProfile() {
         base("Add Profile", false)
-
-        card(
-            "Personal Information",
-            "আপনার সঠিক তথ্য লিখুন।"
-        )
 
         val name = field("Applicant Name (English)")
         val bangla = field("আবেদনকারীর নাম (বাংলা)")
@@ -762,11 +1058,7 @@ class MainActivity : Activity() {
 
         action("Save Profile") {
             if (name.text.isBlank() || mobile.text.isBlank()) {
-                Toast.makeText(
-                    this,
-                    "নাম ও মোবাইল নম্বর দিন",
-                    Toast.LENGTH_LONG
-                ).show()
+                toast("নাম ও মোবাইল নম্বর দিন")
                 return@action
             }
 
@@ -794,15 +1086,9 @@ class MainActivity : Activity() {
             val arr = profiles()
             arr.put(obj)
             saveProfiles(arr)
-
             selectedProfile = arr.length() - 1
 
-            Toast.makeText(
-                this,
-                "প্রোফাইল সংরক্ষণ করা হয়েছে",
-                Toast.LENGTH_SHORT
-            ).show()
-
+            toast("প্রোফাইল সংরক্ষণ করা হয়েছে")
             showProfiles()
         }
 
@@ -811,7 +1097,9 @@ class MainActivity : Activity() {
         }
     }
 
+    // --------------------------------------------------
     // APPLICATIONS
+    // --------------------------------------------------
 
     private fun showApplications() {
         base("My Applications")
@@ -819,10 +1107,7 @@ class MainActivity : Activity() {
         val arr = applications()
 
         if (arr.length() == 0) {
-            card(
-                "কোনো আবেদন নেই",
-                "চাকরির আবেদন যোগ করে তথ্য সংরক্ষণ করুন।"
-            )
+            card("কোনো আবেদন নেই", "চাকরির আবেদন যোগ করুন।")
         }
 
         for (i in 0 until arr.length()) {
@@ -831,15 +1116,24 @@ class MainActivity : Activity() {
             card(
                 a.optString("organization", "প্রতিষ্ঠান"),
                 "পদ: ${a.optString("post")}\n" +
-                "Roll: ${a.optString("roll")}\n" +
-                "User ID: ${a.optString("userId")}\n" +
-                "পরীক্ষা: ${a.optString("examDate")}\n" +
-                "Status: ${a.optString("status")}"
+                        "Application Date: ${a.optString("applicationDate")}\n" +
+                        "Roll: ${a.optString("roll")}\n" +
+                        "User ID: ${a.optString("userId")}\n" +
+                        "Exam: ${a.optString("examDate")}\n" +
+                        "Status: ${a.optString("status")}"
             )
 
-            if (a.optString("url").startsWith("https://")) {
-                secondaryAction("Open Application / Notice") {
-                    openExternal(a.optString("url"))
+            val url = a.optString("url")
+            if (url.startsWith("https://")) {
+                secondaryAction("Open Official Website") {
+                    openExternal(url)
+                }
+            }
+
+            val noticeUrl = a.optString("noticeUrl")
+            if (noticeUrl.startsWith("https://")) {
+                secondaryAction("Open Custom Notice Page") {
+                    openExternal(noticeUrl)
                 }
             }
         }
@@ -854,38 +1148,46 @@ class MainActivity : Activity() {
 
         card(
             "Job Information",
-            "চাকরির আবেদনের তথ্য সংরক্ষণ করুন।"
+            "আবেদনের তারিখ সঠিকভাবে দিন। এর আগের নোটিশ নতুন নোটিশ হিসেবে দেখানো হবে না।"
         )
 
         val org = field("প্রতিষ্ঠানের নাম")
         val post = field("পদের নাম")
-        val url = field("Official Application / Notice URL")
+        val url = field("Official Website / Application URL")
+        val noticeUrl = field("Custom Notice URL (Optional)")
         val roll = field("Roll Number")
         val uid = field("User ID")
-        val exam = field("পরীক্ষার তারিখ")
-        val status = field("Status (Applied / Admit Card / Exam / Result)")
+        val applicationDate = field("Application Date (YYYY-MM-DD)", today)
+        val exam = field("Exam Date (Optional)")
+        val status = field("Status", "Applied")
 
         action("Save Application") {
+            if (
+                org.text.isBlank() ||
+                post.text.isBlank() ||
+                applicationDate.text.isBlank()
+            ) {
+                toast("প্রতিষ্ঠান, পদ ও আবেদনের তারিখ দিন")
+                return@action
+            }
+
+            val obj = JSONObject().apply {
+                put("organization", org.text.toString().trim())
+                put("post", post.text.toString().trim())
+                put("url", url.text.toString().trim())
+                put("noticeUrl", noticeUrl.text.toString().trim())
+                put("roll", roll.text.toString().trim())
+                put("userId", uid.text.toString().trim())
+                put("applicationDate", applicationDate.text.toString().trim())
+                put("examDate", exam.text.toString().trim())
+                put("status", status.text.toString().trim())
+            }
+
             val arr = applications()
-
-            arr.put(JSONObject().apply {
-                put("organization", org.text.toString())
-                put("post", post.text.toString())
-                put("url", url.text.toString())
-                put("roll", roll.text.toString())
-                put("userId", uid.text.toString())
-                put("examDate", exam.text.toString())
-                put("status", status.text.toString())
-            })
-
+            arr.put(obj)
             saveApplications(arr)
 
-            Toast.makeText(
-                this,
-                "আবেদন সংরক্ষণ করা হয়েছে",
-                Toast.LENGTH_SHORT
-            ).show()
-
+            toast("আবেদন সংরক্ষণ করা হয়েছে")
             showApplications()
         }
 
@@ -894,18 +1196,74 @@ class MainActivity : Activity() {
         }
     }
 
+    // --------------------------------------------------
+    // NOTICE CENTER
+    // --------------------------------------------------
+
+    private fun showNoticeCenter() {
+        base("Notice Center")
+
+        val arr = notices()
+
+        card(
+            "Notice & Result History",
+            "সর্বশেষ Notification সবার উপরে থাকবে। কোনো নোটিশ খুলতে তার লিংকে চাপ দিন।"
+        )
+
+        action("Check Saved Applications") {
+            scheduleMonitoring()
+            toast("Monitoring Schedule করা হয়েছে")
+        }
+
+        if (arr.length() == 0) {
+            card(
+                "No Notifications Yet",
+                "নতুন নোটিশ বা ফলাফল পাওয়া গেলে এখানে দেখা যাবে।"
+            )
+        }
+
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+
+            val title = item.optString("title", "Job Notice")
+            val message = item.optString("message")
+            val url = item.optString("url")
+            val type = item.optString("type")
+            val date = item.optString("date")
+
+            val displayTitle = when (type) {
+                "SUCCESS" -> "অভিনন্দন! 🎉 $title"
+                "UNSUCCESSFUL" -> "দুঃখিত — $title"
+                else -> title
+            }
+
+            card(
+                displayTitle,
+                "$message\n\nতারিখ: $date"
+            )
+
+            if (url.startsWith("https://")) {
+                secondaryAction("Open Official Notice / Result") {
+                    openExternal(url)
+                }
+            }
+        }
+    }
+
+    // --------------------------------------------------
     // TELETALK
+    // --------------------------------------------------
 
     private fun showTeletalk() {
         base("Teletalk Auto Fill")
 
         card(
             "কীভাবে ব্যবহার করবেন?",
-            "১. প্রথমে Profile-এ তথ্য সংরক্ষণ করুন।\n" +
-            "২. অফিসিয়াল Teletalk URL দিন।\n" +
-            "৩. ওয়েবসাইট খুলুন।\n" +
-            "৪. Auto Fill চাপুন।\n" +
-            "৫. সব তথ্য যাচাই করে নিজে Submit করুন।"
+            "১. Profile-এ তথ্য সংরক্ষণ করুন।\n" +
+                    "২. অফিসিয়াল Teletalk URL দিন।\n" +
+                    "৩. ওয়েবসাইট খুলুন।\n" +
+                    "৪. Auto Fill চাপুন।\n" +
+                    "৫. সব তথ্য যাচাই করে নিজে Submit করুন।"
         )
 
         val url = field("Official Teletalk Application URL")
@@ -918,13 +1276,9 @@ class MainActivity : Activity() {
             if (
                 uri.scheme != "https" ||
                 !(host == "teletalk.com.bd" ||
-                  host.endsWith(".teletalk.com.bd"))
+                        host.endsWith(".teletalk.com.bd"))
             ) {
-                Toast.makeText(
-                    this,
-                    "শুধু HTTPS Teletalk official domain ব্যবহার করুন",
-                    Toast.LENGTH_LONG
-                ).show()
+                toast("শুধু HTTPS Teletalk official domain ব্যবহার করুন")
                 return@action
             }
 
@@ -936,7 +1290,6 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
-            fitsSystemWindows = true
         }
 
         val header = LinearLayout(this).apply {
@@ -947,7 +1300,6 @@ class MainActivity : Activity() {
 
         header.addView(label("ALI JOB TRACKER", 12f, teal, true))
         header.addView(label("Teletalk Application", 20f, white, true))
-
         root.addView(header)
 
         val bar = LinearLayout(this).apply {
@@ -956,49 +1308,35 @@ class MainActivity : Activity() {
             setBackgroundColor(white)
         }
 
-        val fill = TextView(this).apply {
-            text = "Auto Fill"
-            gravity = Gravity.CENTER
-            setTextColor(white)
-            setTypeface(null, Typeface.BOLD)
-            background = shape(teal, 12)
-            setPadding(dp(12), dp(13), dp(12), dp(13))
-            setOnClickListener { injectProfile() }
-        }
-
-        val refresh = TextView(this).apply {
-            text = "Reload"
-            gravity = Gravity.CENTER
-            setTextColor(navy)
-            background = shape(bg, 12)
-            setPadding(dp(12), dp(13), dp(12), dp(13))
-            setOnClickListener { web?.reload() }
-        }
-
-        val back = TextView(this).apply {
-            text = "Back"
-            gravity = Gravity.CENTER
-            setTextColor(navy)
-            background = shape(bg, 12)
-            setPadding(dp(12), dp(13), dp(12), dp(13))
-            setOnClickListener {
-                web?.destroy()
-                web = null
-                showTeletalk()
+        fun toolButton(text: String, callback: () -> Unit): TextView {
+            return TextView(this).apply {
+                this.text = text
+                gravity = Gravity.CENTER
+                setTextColor(navy)
+                background = shape(bg, 12)
+                setPadding(dp(10), dp(13), dp(10), dp(13))
+                setOnClickListener { callback() }
             }
         }
 
-        bar.addView(fill, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(
+            toolButton("Auto Fill") { injectProfile() },
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
 
         bar.addView(
-            refresh,
+            toolButton("Reload") { web?.reload() },
             LinearLayout.LayoutParams(0, -2, 1f).apply {
                 leftMargin = dp(6)
             }
         )
 
         bar.addView(
-            back,
+            toolButton("Back") {
+                web?.destroy()
+                web = null
+                showTeletalk()
+            },
             LinearLayout.LayoutParams(0, -2, 1f).apply {
                 leftMargin = dp(6)
             }
@@ -1019,7 +1357,7 @@ class MainActivity : Activity() {
                     val host = request?.url?.host ?: return true
 
                     return !(host == "teletalk.com.bd" ||
-                        host.endsWith(".teletalk.com.bd"))
+                            host.endsWith(".teletalk.com.bd"))
                 }
             }
 
@@ -1034,11 +1372,7 @@ class MainActivity : Activity() {
         val arr = profiles()
 
         if (arr.length() == 0) {
-            Toast.makeText(
-                this,
-                "আগে একটি Profile তৈরি করুন",
-                Toast.LENGTH_LONG
-            ).show()
+            toast("আগে একটি Profile তৈরি করুন")
             return
         }
 
@@ -1093,9 +1427,7 @@ class MainActivity : Activity() {
 
               document.querySelectorAll('input,textarea,select').forEach(el => {
                 const hint = [
-                  el.name,
-                  el.id,
-                  el.placeholder,
+                  el.name, el.id, el.placeholder,
                   el.getAttribute('aria-label')
                 ].join(' ');
 
@@ -1108,7 +1440,6 @@ class MainActivity : Activity() {
                         o.text.toLowerCase().includes(val.toLowerCase()) ||
                         o.value.toLowerCase() === val.toLowerCase()
                       );
-
                       if (opt) el.value = opt.value;
                     } else {
                       el.value = val;
@@ -1127,13 +1458,13 @@ class MainActivity : Activity() {
         """.trimIndent()
 
         web?.evaluateJavascript(js) { result ->
-            Toast.makeText(
-                this,
-                "Auto Fill: $result টি field match হয়েছে। সব তথ্য যাচাই করুন।",
-                Toast.LENGTH_LONG
-            ).show()
+            toast("Auto Fill: $result টি field match হয়েছে। সব তথ্য যাচাই করুন।")
         }
     }
+
+    // --------------------------------------------------
+    // BACK BUTTON
+    // --------------------------------------------------
 
     override fun onBackPressed() {
         if (web != null) {
