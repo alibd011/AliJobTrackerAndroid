@@ -86,8 +86,12 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        showHome()
+    super.onCreate(savedInstanceState)
+
+    window.statusBarColor = navy
+    window.navigationBarColor = bg
+
+    showHome()
     }
 
     private fun base(title: String, showNav: Boolean = true) {
