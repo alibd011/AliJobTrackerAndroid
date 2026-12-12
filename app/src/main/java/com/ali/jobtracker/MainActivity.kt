@@ -88,22 +88,7 @@ private lateinit var db: FirebaseFirestore
         content.addView(t)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-
-    auth = FirebaseAuth.getInstance()
-    db = FirebaseFirestore.getInstance()
-
-    window.statusBarColor = navy
-    window.navigationBarColor = bg
-
-    showHome()
-}
-    window.statusBarColor = navy
-    window.navigationBarColor = bg
-
-    showHome()
-    }
+    
 
     private fun base(title: String, showNav: Boolean = true) {
         web = null
