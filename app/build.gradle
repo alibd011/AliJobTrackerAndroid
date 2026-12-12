@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace 'com.ali.jobtracker'
-    compileSdk 35
+    compileSdk 34
 
     defaultConfig {
         applicationId 'com.ali.jobtracker'
