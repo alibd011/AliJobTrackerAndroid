@@ -633,4 +633,134 @@ class MainActivity : Activity() {
 
         root.addView(bar)
 
-        web = WebVi
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val host = request?.url?.host ?: return true
+                    return !(host == "teletalk.com.bd" ||
+                        host.endsWith(".teletalk.com.bd"))
+                }
+            }
+
+            loadUrl(url)
+        }
+
+        root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+    }
+
+    private fun injectProfile() {
+        val arr = profiles()
+
+        if (arr.length() == 0) {
+            Toast.makeText(this, "আগে একটি Profile তৈরি করুন", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val idx = selectedProfile.coerceIn(0, arr.length() - 1)
+val p = arr.getJSONObject(idx)
+
+        val data = JSONObject().apply {
+            put("name", p.optString("name"))
+            put("bangla", p.optString("bangla"))
+            put("father", p.optString("father"))
+            put("mother", p.optString("mother"))
+            put("dob", p.optString("dob"))
+            put("mobile", p.optString("mobile"))
+            put("email", p.optString("email"))
+            put("nid", p.optString("nid"))
+            put("address", p.optString("address"))
+            put("permanent", p.optString("permanent"))
+            put("sscRoll", p.optString("sscRoll"))
+            put("sscBoard", p.optString("sscBoard"))
+            put("sscYear", p.optString("sscYear"))
+            put("sscGpa", p.optString("sscGpa"))
+            put("hscRoll", p.optString("hscRoll"))
+            put("hscBoard", p.optString("hscBoard"))
+            put("hscYear", p.optString("hscYear"))
+            put("hscGpa", p.optString("hscGpa"))
+        }
+val js = """
+            (function(){
+              const d = $data;
+              const rules = [
+                [/applicant.?name|candidate.?name|full.?name/i, d.name],
+                [/father.?name/i, d.father],
+                [/mother.?name/i, d.mother],
+                [/date.?of.?birth|birth.?date|dob/i, d.dob],
+                [/mobile|phone|contact/i, d.mobile],
+                [/e.?mail/i, d.email],
+                [/nid|national.?id/i, d.nid],
+                [/present.?address/i, d.address],
+                [/permanent.?address/i, d.permanent],
+                [/ssc.?roll/i, d.sscRoll],
+                [/ssc.?board/i, d.sscBoard],
+                [/ssc.?year/i, d.sscYear],
+                [/ssc.?gpa/i, d.sscGpa],
+                [/hsc.?roll/i, d.hscRoll],
+                [/hsc.?board/i, d.hscBoard],
+                [/hsc.?year/i, d.hscYear],
+                [/hsc.?gpa/i, d.hscGpa]
+              ];
+
+              let count = 0;
+document.querySelectorAll('input,textarea,select').forEach(el => {
+                const hint = [
+                  el.name,
+                  el.id,
+                  el.placeholder,
+                  el.getAttribute('aria-label')
+                ].join(' ');
+
+                for (const [re,val] of rules) {
+                  if (val && re.test(hint) &&
+                      !el.disabled && el.type !== 'file') {
+
+                    if (el.tagName === 'SELECT') {
+                      const opt = [...el.options].find(o =>
+                        o.text.toLowerCase().includes(val.toLowerCase()) ||
+                        o.value.toLowerCase() === val.toLowerCase()
+                      );
+                      if (opt) el.value = opt.value;
+                    } else {
+                      el.value = val;
+                    }
+
+                    el.dispatchEvent(new Event('input',{bubbles:true}));
+                    el.dispatchEvent(new Event('change',{bubbles:true}));
+                    count++;
+                    break;
+                  }
+                }
+              });
+return count;
+            })();
+        """.trimIndent()
+
+        web?.evaluateJavascript(js) { result ->
+            Toast.makeText(
+                this,
+                "Auto Fill: $result টি field match হয়েছে। সব তথ্য যাচাই করুন।",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    override fun onBackPressed() {
+        if (web != null) {
+            web?.destroy()
+            web = null
+            showTeletalk()
+        } else {
+            showHome()
+        }
+    }
+}
+
