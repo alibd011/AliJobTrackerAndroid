@@ -5,6 +5,9 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.content.Intent
+import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -14,133 +17,400 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : Activity() {
-    private val prefs by lazy { getSharedPreferences("ali_job_tracker", MODE_PRIVATE) }
+
+    private val prefs by lazy {
+        getSharedPreferences("ali_job_tracker", MODE_PRIVATE)
+    }
+
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
-    private val teal = Color.rgb(22, 184, 166)
-    private val dark = Color.rgb(16, 24, 39)
-    private val ink = Color.rgb(31, 41, 55)
+    private var web: WebView? = null
     private var selectedProfile = 0
 
-    private fun profiles(): JSONArray = try { JSONArray(prefs.getString("profiles", "[]")) } catch (_: Exception) { JSONArray() }
-    private fun applications(): JSONArray = try { JSONArray(prefs.getString("applications", "[]")) } catch (_: Exception) { JSONArray() }
-    private fun saveProfiles(a: JSONArray) { prefs.edit().putString("profiles", a.toString()).apply() }
-    private fun saveApplications(a: JSONArray) { prefs.edit().putString("applications", a.toString()).apply() }
+    private val navy = Color.rgb(13, 27, 52)
+    private val navyLight = Color.rgb(25, 45, 75)
+    private val teal = Color.rgb(22, 184, 166)
+    private val bg = Color.rgb(244, 247, 251)
+    private val ink = Color.rgb(31, 41, 55)
+    private val muted = Color.rgb(110, 125, 145)
+    private val white = Color.WHITE
+
+    private fun profiles(): JSONArray =
+        try { JSONArray(prefs.getString("profiles", "[]")) }
+        catch (_: Exception) { JSONArray() }
+
+    private fun applications(): JSONArray =
+        try { JSONArray(prefs.getString("applications", "[]")) }
+        catch (_: Exception) { JSONArray() }
+
+    private fun saveProfiles(a: JSONArray) {
+        prefs.edit().putString("profiles", a.toString()).apply()
+    }
+
+    private fun saveApplications(a: JSONArray) {
+        prefs.edit().putString("applications", a.toString()).apply()
+    }
+
+    private fun dp(v: Int): Int =
+        (v * resources.displayMetrics.density).toInt()
+
+    private fun shape(color: Int, radius: Int = 18): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+    }
+
+    private fun label(
+        value: String,
+        size: Float = 14f,
+        color: Int = ink,
+        bold: Boolean = false
+    ): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(null, Typeface.BOLD)
+        }
+    }
+
+    private fun space(height: Int) {
+        content.addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
+    }
+
+    private fun heading(value: String) {
+        val t = label(value, 17f, navy, true)
+        t.setPadding(dp(2), dp(10), 0, dp(10))
+        content.addView(t)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showHome()
     }
 
-    private fun base(title: String) {
+    private fun base(title: String, showNav: Boolean = true) {
+        web = null
+
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(245, 247, 250))
+            setBackgroundColor(bg)
         }
-        val header = TextView(this).apply {
-            text = "ALI JOB TRACKER\\n$title"
-            textSize = 20f
-            setTextColor(Color.WHITE)
-            setTypeface(null, Typeface.BOLD)
-            setPadding(20, 22, 20, 18)
-            setBackgroundColor(dark)
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(20))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(navy, navyLight)
+            ).apply { cornerRadii = floatArrayOf(0f,0f,0f,0f,dp(22).toFloat(),dp(22).toFloat(),dp(22).toFloat(),dp(22).toFloat()) }
         }
+
+        header.addView(label("ALI JOB TRACKER", 12f, teal, true))
+        val titleView = label(title, 23f, white, true)
+        titleView.setPadding(0, dp(7), 0, 0)
+        header.addView(titleView)
+
         root.addView(header)
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.WHITE)
-            gravity = Gravity.CENTER
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
         }
-        listOf("Home", "Profile", "Applications", "Teletalk").forEach { label ->
-            val b = Button(this).apply {
-                text = label
-                textSize = 10f
-                isAllCaps = false
-                setTextColor(ink)
-                setOnClickListener {
-                    when (label) {
-                        "Home" -> showHome()
-                        "Profile" -> showProfiles()
-                        "Applications" -> showApplications()
-                        "Teletalk" -> showTeletalk()
-                    }
-                }
-            }
-            nav.addView(b, LinearLayout.LayoutParams(0, 52, 1f))
-        }
-        root.addView(nav)
-        val scroll = ScrollView(this)
+
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 16, 16, 24)
+            setPadding(dp(16), dp(18), dp(16), dp(22))
         }
+
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        if (showNav) {
+            val nav = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setBackgroundColor(white)
+                elevation = dp(8).toFloat()
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+            }
+
+            listOf(
+                "⌂\nHome",
+                "♙\nProfile",
+                "▤\nJobs",
+                "◎\nTeletalk"
+            ).forEach { item ->
+                val b = TextView(this).apply {
+                    text = item
+                    gravity = Gravity.CENTER
+                    textSize = 11f
+                    setTextColor(navy)
+                    setPadding(dp(2), dp(7), dp(2), dp(7))
+                    setOnClickListener {
+                        when (item) {
+                            "⌂\nHome" -> showHome()
+                            "♙\nProfile" -> showProfiles()
+                            "▤\nJobs" -> showApplications()
+                            else -> showTeletalk()
+                        }
+                    }
+                }
+                nav.addView(b, LinearLayout.LayoutParams(0, dp(55), 1f))
+            }
+
+            root.addView(nav)
+        }
+
         setContentView(root)
     }
 
     private fun card(title: String, subtitle: String? = null) {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 14, 16, 14)
-            setBackgroundColor(Color.WHITE)
+            setPadding(dp(17), dp(16), dp(17), dp(16))
+            background = shape(white, 18)
+            elevation = dp(2).toFloat()
         }
-        val t = TextView(this).apply { text = title; textSize = 17f; setTextColor(ink); setTypeface(null, Typeface.BOLD) }
-        box.addView(t)
-        if (subtitle != null) box.addView(TextView(this).apply {
-            text = subtitle; textSize = 13f; setTextColor(Color.DKGRAY); setPadding(0, 6, 0, 0)
-        })
-        val lp = LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = 12
+
+        box.addView(label(title, 16f, navy, true))
+
+        if (subtitle != null) {
+            val sub = label(subtitle, 13f, muted)
+            sub.setPadding(0, dp(7), 0, 0)
+            box.addView(sub)
+        }
+
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = dp(12)
         content.addView(box, lp)
     }
 
-    private fun action(label: String, fn: () -> Unit) {
-        val b = Button(this).apply {
-            text = label; isAllCaps = false; setTextColor(Color.WHITE); setBackgroundColor(teal)
+    private fun statCard(title: String, value: String, color: Int) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(15), dp(15), dp(15))
+            background = shape(white, 16)
+            elevation = dp(2).toFloat()
+        }
+
+        box.addView(label(value, 27f, color, true))
+        box.addView(label(title, 12f, muted, true))
+
+        content.addView(
+            box,
+            LinearLayout.LayoutParams(0, dp(92), 1f)
+        )
+    }
+
+    private fun action(labelText: String, fn: () -> Unit) {
+        val b = TextView(this).apply {
+            text = labelText
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(white)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(14), dp(15), dp(14), dp(15))
+            background = shape(teal, 14)
             setOnClickListener { fn() }
         }
-        val lp = LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = 10
+
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = dp(11)
         content.addView(b, lp)
     }
 
-    private fun field(label: String, value: String = ""): EditText {
-        content.addView(TextView(this).apply { text = label; textSize = 13f; setTextColor(ink); setPadding(2, 8, 2, 4) })
-        val e = EditText(this).apply {
-            setText(value); textSize = 15f; isSingleLine = true
-            setPadding(12, 8, 12, 8)
-            setBackgroundColor(Color.WHITE)
+    private fun secondaryAction(labelText: String, fn: () -> Unit) {
+        val b = TextView(this).apply {
+            text = labelText
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(navy)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = shape(white, 14)
+            setOnClickListener { fn() }
         }
-        content.addView(e, LinearLayout.LayoutParams(-1, -2))
+
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = dp(10)
+        content.addView(b, lp)
+    }
+
+    private fun field(title: String, value: String = ""): EditText {
+        val t = label(title, 13f, ink, true)
+        t.setPadding(dp(2), dp(9), dp(2), dp(5))
+        content.addView(t)
+
+        val e = EditText(this).apply {
+            setText(value)
+            textSize = 14f
+            isSingleLine = true
+            setTextColor(ink)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            background = shape(white, 12)
+        }
+
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = dp(5)
+        content.addView(e, lp)
         return e
     }
 
     private fun showHome() {
         base("Dashboard")
+
         val p = profiles().length()
         val a = applications().length()
-        card("স্বাগতম", "আপনার চাকরির আবেদন ও পরীক্ষার তথ্য এক জায়গায় রাখুন।")
-        card("সংরক্ষিত প্রোফাইল", "$p টি")
-        card("আবেদন", "$a টি")
-        card("নোটিশ মনিটরিং", "এই সংস্করণে ম্যানুয়াল ট্র্যাকিং চালু। পরবর্তী সংস্করণে সার্ভারভিত্তিক স্বয়ংক্রিয় মনিটরিং যোগ হবে।")
-        action("নতুন প্রোফাইল যোগ করুন") { showAddProfile() }
-        action("নতুন আবেদন যোগ করুন") { showAddApplication() }
-        action("Teletalk Auto Fill খুলুন") { showTeletalk() }
+
+        card(
+            "স্বাগতম 👋",
+            "আপনার চাকরির আবেদন, পরীক্ষার তারিখ ও প্রয়োজনীয় তথ্য এক জায়গায় রাখুন।"
+        )
+
+        heading("আপনার Dashboard")
+
+        val stats = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        content.addView(stats)
+
+        val oldContent = content
+        content = stats
+        statCard("Profiles", p.toString(), teal)
+        statCard("Applications", a.toString(), navy)
+        content = oldContent
+
+        space(12)
+        heading("Quick Access")
+
+        action("＋  নতুন প্রোফাইল যোগ করুন") {
+            showAddProfile()
+        }
+
+        secondaryAction("＋  নতুন চাকরির আবেদন") {
+            showAddApplication()
+        }
+
+        secondaryAction("◎  Teletalk Auto Fill") {
+            showTeletalk()
+        }
+
+        space(8)
+        heading("AI Assistant")
+
+        card(
+            "AI Assistant",
+            "ChatGPT, Gemini, Claude, DeepSeek এবং অন্যান্য AI ব্যবহার করুন।"
+        )
+
+        action("✦  Open AI Assistant") {
+            showAI()
+        }
+
+        heading("Job Tracking")
+
+        val arr = applications()
+        if (arr.length() == 0) {
+            card("এখনো কোনো আবেদন নেই", "নতুন চাকরির আবেদন যোগ করলে এখানে দেখা যাবে।")
+        } else {
+            for (i in 0 until arr.length()) {
+                val item = arr.getJSONObject(i)
+                card(
+                    item.optString("organization", "প্রতিষ্ঠান"),
+                    "পদ: ${item.optString("post")}\n" +
+                    "পরীক্ষা: ${item.optString("examDate")}\n" +
+                    "Status: ${item.optString("status")}"
+                )
+            }
+        }
+
+        card(
+            "নোটিশ মনিটরিং",
+            "বর্তমানে ম্যানুয়াল ট্র্যাকিং চালু আছে। স্বয়ংক্রিয় নোটিশ ও ফলাফল পর্যবেক্ষণের জন্য সার্ভারভিত্তিক ব্যবস্থা প্রয়োজন।"
+        )
+    }
+
+    private fun showAI() {
+        base("AI Assistant")
+
+        card(
+            "Choose Your AI",
+            "আপনার পছন্দের AI নির্বাচন করুন। API Key প্রয়োজন নেই।"
+        )
+
+        heading("AI Providers")
+
+        val providers = listOf(
+            Triple("ChatGPT", "OpenAI", "https://chatgpt.com/"),
+            Triple("Gemini", "Google", "https://gemini.google.com/"),
+            Triple("Claude", "Anthropic", "https://claude.ai/"),
+            Triple("DeepSeek", "DeepSeek", "https://chat.deepseek.com/"),
+            Triple("Microsoft Copilot", "Microsoft", "https://copilot.microsoft.com/"),
+            Triple("Perplexity", "AI Search", "https://www.perplexity.ai/")
+        )
+
+        providers.forEach { provider ->
+            secondaryAction(
+                "✦  ${provider.first}\n     ${provider.second}"
+            ) {
+                openExternal(provider.third)
+            }
+        }
+
+        card(
+            "নোট",
+            "AI ব্যবহারের জন্য ইন্টারনেট প্রয়োজন। প্রতিটি AI-এর নিজস্ব অ্যাকাউন্ট বা লগইন প্রয়োজন হতে পারে।"
+        )
+    }
+
+    private fun openExternal(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "লিংক খোলা যাচ্ছে না", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showProfiles() {
-        base("Profiles")
+        base("My Profiles")
+
         val arr = profiles()
-        if (arr.length() == 0) card("কোনো প্রোফাইল নেই", "প্রথমে আপনার ব্যক্তিগত তথ্য যোগ করুন।")
+
+        if (arr.length() == 0) {
+            card("কোনো প্রোফাইল নেই", "প্রথমে আপনার ব্যক্তিগত তথ্য যোগ করুন।")
+        }
+
         for (i in 0 until arr.length()) {
             val p = arr.getJSONObject(i)
-            card(p.optString("name", "নাম নেই"), "মোবাইল: ${p.optString("mobile")}\\nজন্ম তারিখ: ${p.optString("dob")}")
-            action("এই প্রোফাইল নির্বাচন করুন") { selectedProfile = i; Toast.makeText(this, "প্রোফাইল নির্বাচন করা হয়েছে", Toast.LENGTH_SHORT).show() }
+
+            card(
+                p.optString("name", "নাম নেই"),
+                "মোবাইল: ${p.optString("mobile")}\n" +
+                "জন্ম তারিখ: ${p.optString("dob")}\n" +
+                "ইমেইল: ${p.optString("email")}"
+            )
+
+            secondaryAction(
+                if (selectedProfile == i) "✓ Selected Profile" else "Select This Profile"
+            ) {
+                selectedProfile = i
+                Toast.makeText(this, "প্রোফাইল নির্বাচন করা হয়েছে", Toast.LENGTH_SHORT).show()
+                showProfiles()
+            }
         }
-        action("＋ নতুন প্রোফাইল") { showAddProfile() }
+
+        action("＋  নতুন প্রোফাইল যোগ করুন") {
+            showAddProfile()
+        }
     }
 
     private fun showAddProfile() {
-        base("Add Profile")
+        base("Add Profile", false)
+
+        card("Personal Information", "আপনার সঠিক তথ্য লিখুন।")
+
         val name = field("Applicant Name (English)")
         val bangla = field("আবেদনকারীর নাম (বাংলা)")
         val father = field("Father's Name")
@@ -151,48 +421,97 @@ class MainActivity : Activity() {
         val nid = field("NID / Birth Registration")
         val address = field("Present Address")
         val permanent = field("Permanent Address")
+
+        heading("SSC Information")
         val sscRoll = field("SSC Roll")
         val sscBoard = field("SSC Board")
         val sscYear = field("SSC Passing Year")
         val sscGpa = field("SSC GPA")
+
+        heading("HSC Information")
         val hscRoll = field("HSC Roll")
         val hscBoard = field("HSC Board")
         val hscYear = field("HSC Passing Year")
         val hscGpa = field("HSC GPA")
-        action("প্রোফাইল সংরক্ষণ করুন") {
+
+        action("Save Profile") {
             if (name.text.isBlank() || mobile.text.isBlank()) {
-                Toast.makeText(this, "নাম ও মোবাইল নম্বর দিন", Toast.LENGTH_LONG).show(); return@action
+                Toast.makeText(this, "নাম ও মোবাইল নম্বর দিন", Toast.LENGTH_LONG).show()
+                return@action
             }
+
             val obj = JSONObject().apply {
-                put("name", name.text.toString()); put("bangla", bangla.text.toString())
-                put("father", father.text.toString()); put("mother", mother.text.toString())
-                put("dob", dob.text.toString()); put("mobile", mobile.text.toString())
-                put("email", email.text.toString()); put("nid", nid.text.toString())
-                put("address", address.text.toString()); put("permanent", permanent.text.toString())
-                put("sscRoll", sscRoll.text.toString()); put("sscBoard", sscBoard.text.toString())
-                put("sscYear", sscYear.text.toString()); put("sscGpa", sscGpa.text.toString())
-                put("hscRoll", hscRoll.text.toString()); put("hscBoard", hscBoard.text.toString())
-                put("hscYear", hscYear.text.toString()); put("hscGpa", hscGpa.text.toString())
+                put("name", name.text.toString())
+                put("bangla", bangla.text.toString())
+                put("father", father.text.toString())
+                put("mother", mother.text.toString())
+                put("dob", dob.text.toString())
+                put("mobile", mobile.text.toString())
+                put("email", email.text.toString())
+                put("nid", nid.text.toString())
+                put("address", address.text.toString())
+                put("permanent", permanent.text.toString())
+                put("sscRoll", sscRoll.text.toString())
+                put("sscBoard", sscBoard.text.toString())
+                put("sscYear", sscYear.text.toString())
+                put("sscGpa", sscGpa.text.toString())
+                put("hscRoll", hscRoll.text.toString())
+                put("hscBoard", hscBoard.text.toString())
+                put("hscYear", hscYear.text.toString())
+                put("hscGpa", hscGpa.text.toString())
             }
-            val arr = profiles(); arr.put(obj); saveProfiles(arr)
+
+            val arr = profiles()
+            arr.put(obj)
+            saveProfiles(arr)
+
+            selectedProfile = arr.length() - 1
+
             Toast.makeText(this, "প্রোফাইল সংরক্ষিত হয়েছে", Toast.LENGTH_SHORT).show()
             showProfiles()
         }
+
+        secondaryAction("Cancel") { showProfiles() }
     }
 
     private fun showApplications() {
-        base("Applications")
+        base("My Applications")
+
         val arr = applications()
-        if (arr.length() == 0) card("এখনো আবেদন যোগ করা হয়নি", "চাকরির আবেদন, User ID ও Roll সংরক্ষণ করুন।")
+
+        if (arr.length() == 0) {
+            card("কোনো আবেদন নেই", "চাকরির আবেদন যোগ করে তথ্য সংরক্ষণ করুন।")
+        }
+
         for (i in 0 until arr.length()) {
             val a = arr.getJSONObject(i)
-            card(a.optString("organization"), "পদ: ${a.optString("post")}\\nRoll/User ID: ${a.optString("roll")} / ${a.optString("userId")}\\nপরীক্ষা: ${a.optString("examDate")}")
+
+            card(
+                a.optString("organization", "প্রতিষ্ঠান"),
+                "পদ: ${a.optString("post")}\n" +
+                "Roll: ${a.optString("roll")}\n" +
+                "User ID: ${a.optString("userId")}\n" +
+                "পরীক্ষা: ${a.optString("examDate")}\n" +
+                "Status: ${a.optString("status")}"
+            )
+
+            if (a.optString("url").startsWith("https://")) {
+                secondaryAction("Open Application / Notice") {
+                    openExternal(a.optString("url"))
+                }
+            }
         }
-        action("＋ নতুন আবেদন") { showAddApplication() }
+
+        action("＋  নতুন আবেদন যোগ করুন") {
+            showAddApplication()
+        }
     }
 
     private fun showAddApplication() {
-        base("Add Application")
+        base("Add Application", false)
+
+        card("Job Information", "চাকরির আবেদনের তথ্য সংরক্ষণ করুন।")
+
         val org = field("প্রতিষ্ঠানের নাম")
         val post = field("পদের নাম")
         val url = field("Official Application / Notice URL")
@@ -200,115 +519,118 @@ class MainActivity : Activity() {
         val uid = field("User ID")
         val exam = field("পরীক্ষার তারিখ")
         val status = field("Status (Applied / Admit Card / Exam / Result)")
-        action("আবেদন সংরক্ষণ করুন") {
+
+        action("Save Application") {
             val arr = applications()
+
             arr.put(JSONObject().apply {
-                put("organization", org.text.toString()); put("post", post.text.toString())
-                put("url", url.text.toString()); put("roll", roll.text.toString())
-                put("userId", uid.text.toString()); put("examDate", exam.text.toString())
+                put("organization", org.text.toString())
+                put("post", post.text.toString())
+                put("url", url.text.toString())
+                put("roll", roll.text.toString())
+                put("userId", uid.text.toString())
+                put("examDate", exam.text.toString())
                 put("status", status.text.toString())
             })
+
             saveApplications(arr)
+
             Toast.makeText(this, "আবেদন সংরক্ষিত হয়েছে", Toast.LENGTH_SHORT).show()
             showApplications()
         }
+
+        secondaryAction("Cancel") { showApplications() }
     }
 
     private fun showTeletalk() {
         base("Teletalk Auto Fill")
-        card("ব্যবহার পদ্ধতি", "১) প্রথমে Profile-এ তথ্য সংরক্ষণ করুন।\\n২) অফিসিয়াল Teletalk আবেদন লিংক দিন।\\n৩) ওয়েবসাইট খুলে Auto Fill চাপুন।\\n৪) সব তথ্য যাচাই করে নিজে Submit করুন।")
-        val url = field("Official Teletalk Application URL (https://...teletalk.com.bd)")
-        action("ওয়েবসাইট খুলুন") {
+
+        card(
+            "কীভাবে ব্যবহার করবেন?",
+            "১. প্রথমে Profile-এ তথ্য সংরক্ষণ করুন।\n" +
+            "২. অফিসিয়াল Teletalk URL দিন।\n" +
+            "৩. ওয়েবসাইট খুলুন।\n" +
+            "৪. Auto Fill চাপুন।\n" +
+            "৫. সব তথ্য যাচাই করে নিজে Submit করুন।"
+        )
+
+        val url = field("Official Teletalk Application URL")
+
+        action("Open Teletalk Website") {
             val u = url.text.toString().trim()
+
             if (!u.startsWith("https://") || !u.contains("teletalk.com.bd")) {
-                Toast.makeText(this, "শুধু HTTPS Teletalk official domain ব্যবহার করুন", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    "শুধু HTTPS Teletalk official domain ব্যবহার করুন",
+                    Toast.LENGTH_LONG
+                ).show()
                 return@action
             }
+
             openTeletalkWeb(u)
         }
     }
 
     private fun openTeletalkWeb(url: String) {
-        base("Teletalk Form")
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val fill = Button(this).apply { text = "Auto Fill"; isAllCaps = false; setOnClickListener { injectProfile() } }
-        val refresh = Button(this).apply { text = "Reload"; isAllCaps = false; setOnClickListener { web?.reload() } }
-        bar.addView(fill, LinearLayout.LayoutParams(0, -2, 1f)); bar.addView(refresh, LinearLayout.LayoutParams(0, -2, 1f))
-        content.addView(bar)
-        web = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val host = request?.url?.host ?: return true
-                    return !(host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd"))
-                }
-            }
-            loadUrl(url)
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
         }
-        content.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
-    }
-    private var web: WebView? = null
 
-    private fun injectProfile() {
-        val arr = profiles()
-        if (arr.length() == 0) {
-            Toast.makeText(this, "আগে একটি Profile তৈরি করুন", Toast.LENGTH_LONG).show(); return
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(18), dp(16), dp(14))
+            setBackgroundColor(navy)
         }
-        val idx = selectedProfile.coerceIn(0, arr.length() - 1)
-        val p = arr.getJSONObject(idx)
-        val data = JSONObject().apply {
-            put("name", p.optString("name")); put("bangla", p.optString("bangla"))
-            put("father", p.optString("father")); put("mother", p.optString("mother"))
-            put("dob", p.optString("dob")); put("mobile", p.optString("mobile"))
-            put("email", p.optString("email")); put("nid", p.optString("nid"))
-            put("address", p.optString("address")); put("permanent", p.optString("permanent"))
-            put("sscRoll", p.optString("sscRoll")); put("sscBoard", p.optString("sscBoard"))
-            put("sscYear", p.optString("sscYear")); put("sscGpa", p.optString("sscGpa"))
-            put("hscRoll", p.optString("hscRoll")); put("hscBoard", p.optString("hscBoard"))
-            put("hscYear", p.optString("hscYear")); put("hscGpa", p.optString("hscGpa"))
-        }
-        val encoded = data.toString()
-        val js = """
-            (function(){
-              const d = $encoded;
-              const rules = [
-                [/applicant.?name|candidate.?name|full.?name/i, d.name],
-                [/father.?name/i, d.father], [/mother.?name/i, d.mother],
-                [/date.?of.?birth|birth.?date|dob/i, d.dob],
-                [/mobile|phone|contact/i, d.mobile], [/e.?mail/i, d.email],
-                [/nid|national.?id/i, d.nid],
-                [/present.?address/i, d.address], [/permanent.?address/i, d.permanent],
-                [/ssc.?roll/i, d.sscRoll], [/ssc.?board/i, d.sscBoard],
-                [/ssc.?year/i, d.sscYear], [/ssc.?gpa/i, d.sscGpa],
-                [/hsc.?roll/i, d.hscRoll], [/hsc.?board/i, d.hscBoard],
-                [/hsc.?year/i, d.hscYear], [/hsc.?gpa/i, d.hscGpa]
-              ];
-              let count=0;
-              document.querySelectorAll('input,textarea,select').forEach(el=>{
-                const hint=[el.name,el.id,el.placeholder,el.getAttribute('aria-label')].join(' ');
-                for(const [re,val] of rules){
-                  if(val && re.test(hint) && !el.disabled && el.type!=='file'){
-                    if(el.tagName==='SELECT'){
-                      const opt=[...el.options].find(o=>o.text.toLowerCase().includes(val.toLowerCase()) || o.value.toLowerCase()===val.toLowerCase());
-                      if(opt) el.value=opt.value;
-                    } else { el.value=val; }
-                    el.dispatchEvent(new Event('input',{bubbles:true}));
-                    el.dispatchEvent(new Event('change',{bubbles:true}));
-                    count++; break;
-                  }
-                }
-              });
-              return count;
-            })();
-        """.trimIndent()
-        web?.evaluateJavascript(js) { result ->
-            Toast.makeText(this, "Auto Fill সম্পন্ন: $result টি field match হয়েছে। সব তথ্য যাচাই করুন।", Toast.LENGTH_LONG).show()
-        }
-    }
 
-    override fun onBackPressed() {
-        if (::root.isInitialized) showHome() else super.onBackPressed()
-    }
-}
+        header.addView(label("ALI JOB TRACKER", 12f, teal, true))
+        header.addView(label("Teletalk Application", 20f, white, true))
+
+        root.addView(header)
+
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setBackgroundColor(white)
+        }
+
+        val fill = TextView(this).apply {
+            text = "Auto Fill"
+            gravity = Gravity.CENTER
+            setTextColor(white)
+            setTypeface(null, Typeface.BOLD)
+            background = shape(teal, 12)
+            setPadding(dp(12), dp(13), dp(12), dp(13))
+            setOnClickListener { injectProfile() }
+        }
+
+        val refresh = TextView(this).apply {
+            text = "Reload"
+            gravity = Gravity.CENTER
+            setTextColor(navy)
+            background = shape(bg, 12)
+            setPadding(dp(12), dp(13), dp(12), dp(13))
+            setOnClickListener { web?.reload() }
+        }
+
+        val back = TextView(this).apply {
+            text = "Back"
+            gravity = Gravity.CENTER
+            setTextColor(navy)
+            background = shape(bg, 12)
+            setPadding(dp(12), dp(13), dp(12), dp(13))
+            setOnClickListener { showTeletalk() }
+        }
+
+        bar.addView(fill, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(refresh, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            leftMargin = dp(6)
+        })
+        bar.addView(back, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            leftMargin = dp(6)
+        })
+
+        root.addView(bar)
+
+        web = WebVi
