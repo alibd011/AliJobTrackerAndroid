@@ -15,9 +15,12 @@ import android.webkit.*
 import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : Activity() {
-
+private lateinit var auth: FirebaseAuth
+private lateinit var db: FirebaseFirestore
     private val prefs by lazy {
         getSharedPreferences("ali_job_tracker", MODE_PRIVATE)
     }
