@@ -10,17 +10,20 @@ import android.content.Intent
 import android.net.Uri
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.*
 import android.widget.*
+import android.text.InputType
 import org.json.JSONArray
 import org.json.JSONObject
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 
 class MainActivity : Activity() {
-private lateinit var auth: FirebaseAuth
-private lateinit var db: FirebaseFirestore
+
+    private lateinit var auth: FirebaseAuth
+    private lateinit var db: FirebaseFirestore
+
     private val prefs by lazy {
         getSharedPreferences("ali_job_tracker", MODE_PRIVATE)
     }
@@ -38,21 +41,169 @@ private lateinit var db: FirebaseFirestore
     private val muted = Color.rgb(110, 125, 145)
     private val white = Color.WHITE
 
+    // LOCAL DATA
+
     private fun profiles(): JSONArray =
-        try { JSONArray(prefs.getString("profiles", "[]")) }
-        catch (_: Exception) { JSONArray() }
+        try {
+            JSONArray(prefs.getString("profiles", "[]"))
+        } catch (_: Exception) {
+            JSONArray()
+        }
 
     private fun applications(): JSONArray =
-        try { JSONArray(prefs.getString("applications", "[]")) }
-        catch (_: Exception) { JSONArray() }
+        try {
+            JSONArray(prefs.getString("applications", "[]"))
+        } catch (_: Exception) {
+            JSONArray()
+        }
 
     private fun saveProfiles(a: JSONArray) {
         prefs.edit().putString("profiles", a.toString()).apply()
+        saveCloudData()
     }
 
     private fun saveApplications(a: JSONArray) {
         prefs.edit().putString("applications", a.toString()).apply()
+        saveCloudData()
     }
+
+    // FIREBASE CLOUD
+
+    private fun cloudDocument() =
+        db.collection("users")
+            .document(auth.currentUser!!.uid)
+            .collection("private")
+            .document("data")
+
+    private fun jsonToList(array: JSONArray): List<Map<String, Any>> {
+        val result = mutableListOf<Map<String, Any>>()
+
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            val map = mutableMapOf<String, Any>()
+
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key] = obj.optString(key)
+            }
+
+            result.add(map)
+        }
+
+        return result
+    }
+
+    private fun listToJson(value: Any?): JSONArray {
+        val result = JSONArray()
+        val list = value as? List<*> ?: return result
+
+        for (item in list) {
+            val map = item as? Map<*, *> ?: continue
+            val obj = JSONObject()
+
+            for ((key, v) in map) {
+                if (key != null) {
+                    obj.put(key.toString(), v?.toString() ?: "")
+                }
+            }
+
+            result.put(obj)
+        }
+
+        return result
+    }
+
+    private fun saveCloudData() {
+        val user = auth.currentUser ?: return
+
+        val data = hashMapOf(
+            "profiles" to jsonToList(profiles()),
+            "applications" to jsonToList(applications())
+        )
+
+        db.collection("users")
+            .document(user.uid)
+            .collection("private")
+            .document("data")
+            .set(data, SetOptions.merge())
+            .addOnFailureListener {
+                Toast.makeText(
+                    this,
+                    "Cloud Save Failed: ${it.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+    }
+
+    private fun loadCloudData(onComplete: () -> Unit) {
+        val user = auth.currentUser
+
+        if (user == null) {
+            onComplete()
+            return
+        }
+
+        cloudDocument()
+            .get()
+            .addOnSuccessListener { document ->
+
+                if (document.exists()) {
+                    val cloudProfiles = listToJson(document.get("profiles"))
+                    val cloudApplications = listToJson(document.get("applications"))
+
+                    prefs.edit()
+                        .putString("profiles", cloudProfiles.toString())
+                        .putString("applications", cloudApplications.toString())
+                        .apply()
+
+                    selectedProfile = 0
+
+                    Toast.makeText(
+                        this,
+                        "Cloud Data Loaded",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                } else {
+                    // First login: upload existing local data
+                    saveCloudData()
+                }
+
+                onComplete()
+            }
+            .addOnFailureListener {
+                Toast.makeText(
+                    this,
+                    "Cloud Load Failed: ${it.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+
+                onComplete()
+            }
+    }
+
+    // ACTIVITY
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        auth = FirebaseAuth.getInstance()
+        db = FirebaseFirestore.getInstance()
+
+        window.statusBarColor = navy
+        window.navigationBarColor = bg
+
+        if (auth.currentUser != null) {
+            loadCloudData {
+                showHome()
+            }
+        } else {
+            showLogin()
+        }
+    }
+
+    // DESIGN HELPERS
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -88,9 +239,8 @@ private lateinit var db: FirebaseFirestore
         content.addView(t)
     }
 
-    
-
     private fun base(title: String, showNav: Boolean = true) {
+        web?.destroy()
         web = null
 
         root = LinearLayout(this).apply {
@@ -104,10 +254,17 @@ private lateinit var db: FirebaseFirestore
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(navy, navyLight)
-            ).apply { cornerRadii = floatArrayOf(0f,0f,0f,0f,dp(22).toFloat(),dp(22).toFloat(),dp(22).toFloat(),dp(22).toFloat()) }
+            ).apply {
+                cornerRadii = floatArrayOf(
+                    0f, 0f, 0f, 0f,
+                    dp(22).toFloat(), dp(22).toFloat(),
+                    dp(22).toFloat(), dp(22).toFloat()
+                )
+            }
         }
 
         header.addView(label("ALI JOB TRACKER", 12f, teal, true))
+
         val titleView = label(title, 23f, white, true)
         titleView.setPadding(0, dp(7), 0, 0)
         header.addView(titleView)
@@ -141,12 +298,14 @@ private lateinit var db: FirebaseFirestore
                 "▤\nJobs",
                 "◎\nTeletalk"
             ).forEach { item ->
+
                 val b = TextView(this).apply {
                     text = item
                     gravity = Gravity.CENTER
                     textSize = 11f
                     setTextColor(navy)
                     setPadding(dp(2), dp(7), dp(2), dp(7))
+
                     setOnClickListener {
                         when (item) {
                             "⌂\nHome" -> showHome()
@@ -156,6 +315,7 @@ private lateinit var db: FirebaseFirestore
                         }
                     }
                 }
+
                 nav.addView(b, LinearLayout.LayoutParams(0, dp(55), 1f))
             }
 
@@ -197,10 +357,7 @@ private lateinit var db: FirebaseFirestore
         box.addView(label(value, 27f, color, true))
         box.addView(label(title, 12f, muted, true))
 
-        content.addView(
-            box,
-            LinearLayout.LayoutParams(0, dp(92), 1f)
-        )
+        content.addView(box, LinearLayout.LayoutParams(0, dp(92), 1f))
     }
 
     private fun action(labelText: String, fn: () -> Unit) {
@@ -257,6 +414,141 @@ private lateinit var db: FirebaseFirestore
         return e
     }
 
+    private fun passwordField(title: String): EditText {
+        val e = field(title)
+        e.inputType =
+            InputType.TYPE_CLASS_TEXT or
+            InputType.TYPE_TEXT_VARIATION_PASSWORD
+        return e
+    }
+
+    // LOGIN
+
+    private fun showLogin() {
+        base("Welcome", false)
+
+        card(
+            "ALI JOB TRACKER",
+            "আপনার চাকরির তথ্য নিরাপদে সংরক্ষণ করুন।"
+        )
+
+        heading("Account Login")
+
+        val email = field("Email Address")
+        val password = passwordField("Password")
+
+        action("Login") {
+            val e = email.text.toString().trim()
+            val p = password.text.toString()
+
+            if (e.isBlank() || p.isBlank()) {
+                Toast.makeText(
+                    this,
+                    "Email ও Password দিন",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@action
+            }
+
+            auth.signInWithEmailAndPassword(e, p)
+                .addOnSuccessListener {
+                    loadCloudData {
+                        Toast.makeText(
+                            this,
+                            "Login Successful",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        showHome()
+                    }
+                }
+                .addOnFailureListener {
+                    Toast.makeText(
+                        this,
+                        it.message ?: "Login Failed",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+        }
+
+        secondaryAction("Create New Account") {
+            showSignup()
+        }
+    }
+
+    // SIGNUP
+
+    private fun showSignup() {
+        base("Create Account", false)
+
+        card(
+            "Join Ali Job Tracker",
+            "একটি অ্যাকাউন্ট তৈরি করে আপনার তথ্য Cloud-এ সংরক্ষণ করুন।"
+        )
+
+        val email = field("Email Address")
+        val password = passwordField("Password (Minimum 6 Characters)")
+        val confirm = passwordField("Confirm Password")
+
+        action("Create Account") {
+            val e = email.text.toString().trim()
+            val p = password.text.toString()
+            val c = confirm.text.toString()
+
+            if (e.isBlank() || p.isBlank() || c.isBlank()) {
+                Toast.makeText(
+                    this,
+                    "সব তথ্য পূরণ করুন",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@action
+            }
+
+            if (p.length < 6) {
+                Toast.makeText(
+                    this,
+                    "Password কমপক্ষে ৬ অক্ষরের হতে হবে",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@action
+            }
+
+            if (p != c) {
+                Toast.makeText(
+                    this,
+                    "Password মিলছে না",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@action
+            }
+
+            auth.createUserWithEmailAndPassword(e, p)
+                .addOnSuccessListener {
+                    saveCloudData()
+
+                    Toast.makeText(
+                        this,
+                        "Account Created Successfully",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    showHome()
+                }
+                .addOnFailureListener {
+                    Toast.makeText(
+                        this,
+                        it.message ?: "Account Creation Failed",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+        }
+
+        secondaryAction("Back to Login") {
+            showLogin()
+        }
+    }
+
+    // HOME
+
     private fun showHome() {
         base("Dashboard")
 
@@ -312,11 +604,16 @@ private lateinit var db: FirebaseFirestore
         heading("Job Tracking")
 
         val arr = applications()
+
         if (arr.length() == 0) {
-            card("এখনো কোনো আবেদন নেই", "নতুন চাকরির আবেদন যোগ করলে এখানে দেখা যাবে।")
+            card(
+                "এখনো কোনো আবেদন নেই",
+                "নতুন চাকরির আবেদন যোগ করলে এখানে দেখা যাবে।"
+            )
         } else {
             for (i in 0 until arr.length()) {
                 val item = arr.getJSONObject(i)
+
                 card(
                     item.optString("organization", "প্রতিষ্ঠান"),
                     "পদ: ${item.optString("post")}\n" +
@@ -327,10 +624,17 @@ private lateinit var db: FirebaseFirestore
         }
 
         card(
-            "নোটিশ মনিটরিং",
-            "বর্তমানে ম্যানুয়াল ট্র্যাকিং চালু আছে। স্বয়ংক্রিয় নোটিশ ও ফলাফল পর্যবেক্ষণের জন্য সার্ভারভিত্তিক ব্যবস্থা প্রয়োজন।"
+            "Cloud Sync",
+            "আপনার তথ্য Firebase Cloud-এ সংরক্ষিত হচ্ছে।"
         )
+
+        secondaryAction("Logout") {
+            auth.signOut()
+            showLogin()
+        }
     }
+
+    // AI
 
     private fun showAI() {
         base("AI Assistant")
@@ -369,9 +673,15 @@ private lateinit var db: FirebaseFirestore
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            Toast.makeText(this, "লিংক খোলা যাচ্ছে না", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "লিংক খোলা যাচ্ছে না",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
+
+    // PROFILES
 
     private fun showProfiles() {
         base("My Profiles")
@@ -379,7 +689,10 @@ private lateinit var db: FirebaseFirestore
         val arr = profiles()
 
         if (arr.length() == 0) {
-            card("কোনো প্রোফাইল নেই", "প্রথমে আপনার ব্যক্তিগত তথ্য যোগ করুন।")
+            card(
+                "কোনো প্রোফাইল নেই",
+                "প্রথমে আপনার ব্যক্তিগত তথ্য যোগ করুন।"
+            )
         }
 
         for (i in 0 until arr.length()) {
@@ -393,10 +706,18 @@ private lateinit var db: FirebaseFirestore
             )
 
             secondaryAction(
-                if (selectedProfile == i) "✓ Selected Profile" else "Select This Profile"
+                if (selectedProfile == i) {
+                    "✓ Selected Profile"
+                } else {
+                    "Select This Profile"
+                }
             ) {
                 selectedProfile = i
-                Toast.makeText(this, "প্রোফাইল নির্বাচন করা হয়েছে", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    "প্রোফাইল নির্বাচন করা হয়েছে",
+                    Toast.LENGTH_SHORT
+                ).show()
                 showProfiles()
             }
         }
@@ -409,7 +730,10 @@ private lateinit var db: FirebaseFirestore
     private fun showAddProfile() {
         base("Add Profile", false)
 
-        card("Personal Information", "আপনার সঠিক তথ্য লিখুন।")
+        card(
+            "Personal Information",
+            "আপনার সঠিক তথ্য লিখুন।"
+        )
 
         val name = field("Applicant Name (English)")
         val bangla = field("আবেদনকারীর নাম (বাংলা)")
@@ -423,12 +747,14 @@ private lateinit var db: FirebaseFirestore
         val permanent = field("Permanent Address")
 
         heading("SSC Information")
+
         val sscRoll = field("SSC Roll")
         val sscBoard = field("SSC Board")
         val sscYear = field("SSC Passing Year")
         val sscGpa = field("SSC GPA")
 
         heading("HSC Information")
+
         val hscRoll = field("HSC Roll")
         val hscBoard = field("HSC Board")
         val hscYear = field("HSC Passing Year")
@@ -436,7 +762,11 @@ private lateinit var db: FirebaseFirestore
 
         action("Save Profile") {
             if (name.text.isBlank() || mobile.text.isBlank()) {
-                Toast.makeText(this, "নাম ও মোবাইল নম্বর দিন", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    "নাম ও মোবাইল নম্বর দিন",
+                    Toast.LENGTH_LONG
+                ).show()
                 return@action
             }
 
@@ -467,12 +797,21 @@ private lateinit var db: FirebaseFirestore
 
             selectedProfile = arr.length() - 1
 
-            Toast.makeText(this, "প্রোফাইল সংরক্ষিত হয়েছে", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "প্রোফাইল সংরক্ষণ করা হয়েছে",
+                Toast.LENGTH_SHORT
+            ).show()
+
             showProfiles()
         }
 
-        secondaryAction("Cancel") { showProfiles() }
+        secondaryAction("Cancel") {
+            showProfiles()
+        }
     }
+
+    // APPLICATIONS
 
     private fun showApplications() {
         base("My Applications")
@@ -480,7 +819,10 @@ private lateinit var db: FirebaseFirestore
         val arr = applications()
 
         if (arr.length() == 0) {
-            card("কোনো আবেদন নেই", "চাকরির আবেদন যোগ করে তথ্য সংরক্ষণ করুন।")
+            card(
+                "কোনো আবেদন নেই",
+                "চাকরির আবেদন যোগ করে তথ্য সংরক্ষণ করুন।"
+            )
         }
 
         for (i in 0 until arr.length()) {
@@ -510,7 +852,10 @@ private lateinit var db: FirebaseFirestore
     private fun showAddApplication() {
         base("Add Application", false)
 
-        card("Job Information", "চাকরির আবেদনের তথ্য সংরক্ষণ করুন।")
+        card(
+            "Job Information",
+            "চাকরির আবেদনের তথ্য সংরক্ষণ করুন।"
+        )
 
         val org = field("প্রতিষ্ঠানের নাম")
         val post = field("পদের নাম")
@@ -535,12 +880,21 @@ private lateinit var db: FirebaseFirestore
 
             saveApplications(arr)
 
-            Toast.makeText(this, "আবেদন সংরক্ষিত হয়েছে", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "আবেদন সংরক্ষণ করা হয়েছে",
+                Toast.LENGTH_SHORT
+            ).show()
+
             showApplications()
         }
 
-        secondaryAction("Cancel") { showApplications() }
+        secondaryAction("Cancel") {
+            showApplications()
+        }
     }
+
+    // TELETALK
 
     private fun showTeletalk() {
         base("Teletalk Auto Fill")
@@ -558,8 +912,14 @@ private lateinit var db: FirebaseFirestore
 
         action("Open Teletalk Website") {
             val u = url.text.toString().trim()
+            val uri = Uri.parse(u)
+            val host = uri.host ?: ""
 
-            if (!u.startsWith("https://") || !u.contains("teletalk.com.bd")) {
+            if (
+                uri.scheme != "https" ||
+                !(host == "teletalk.com.bd" ||
+                  host.endsWith(".teletalk.com.bd"))
+            ) {
                 Toast.makeText(
                     this,
                     "শুধু HTTPS Teletalk official domain ব্যবহার করুন",
@@ -574,10 +934,11 @@ private lateinit var db: FirebaseFirestore
 
     private fun openTeletalkWeb(url: String) {
         root = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-    setBackgroundColor(bg)
-    fitsSystemWindows = true
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+            fitsSystemWindows = true
         }
+
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(18), dp(16), dp(14))
@@ -620,16 +981,28 @@ private lateinit var db: FirebaseFirestore
             setTextColor(navy)
             background = shape(bg, 12)
             setPadding(dp(12), dp(13), dp(12), dp(13))
-            setOnClickListener { showTeletalk() }
+            setOnClickListener {
+                web?.destroy()
+                web = null
+                showTeletalk()
+            }
         }
 
         bar.addView(fill, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(refresh, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            leftMargin = dp(6)
-        })
-        bar.addView(back, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            leftMargin = dp(6)
-        })
+
+        bar.addView(
+            refresh,
+            LinearLayout.LayoutParams(0, -2, 1f).apply {
+                leftMargin = dp(6)
+            }
+        )
+
+        bar.addView(
+            back,
+            LinearLayout.LayoutParams(0, -2, 1f).apply {
+                leftMargin = dp(6)
+            }
+        )
 
         root.addView(bar)
 
@@ -644,6 +1017,7 @@ private lateinit var db: FirebaseFirestore
                     request: WebResourceRequest?
                 ): Boolean {
                     val host = request?.url?.host ?: return true
+
                     return !(host == "teletalk.com.bd" ||
                         host.endsWith(".teletalk.com.bd"))
                 }
@@ -660,12 +1034,16 @@ private lateinit var db: FirebaseFirestore
         val arr = profiles()
 
         if (arr.length() == 0) {
-            Toast.makeText(this, "আগে একটি Profile তৈরি করুন", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "আগে একটি Profile তৈরি করুন",
+                Toast.LENGTH_LONG
+            ).show()
             return
         }
 
         val idx = selectedProfile.coerceIn(0, arr.length() - 1)
-val p = arr.getJSONObject(idx)
+        val p = arr.getJSONObject(idx)
 
         val data = JSONObject().apply {
             put("name", p.optString("name"))
@@ -687,7 +1065,8 @@ val p = arr.getJSONObject(idx)
             put("hscYear", p.optString("hscYear"))
             put("hscGpa", p.optString("hscGpa"))
         }
-val js = """
+
+        val js = """
             (function(){
               const d = $data;
               const rules = [
@@ -711,7 +1090,8 @@ val js = """
               ];
 
               let count = 0;
-document.querySelectorAll('input,textarea,select').forEach(el => {
+
+              document.querySelectorAll('input,textarea,select').forEach(el => {
                 const hint = [
                   el.name,
                   el.id,
@@ -728,6 +1108,7 @@ document.querySelectorAll('input,textarea,select').forEach(el => {
                         o.text.toLowerCase().includes(val.toLowerCase()) ||
                         o.value.toLowerCase() === val.toLowerCase()
                       );
+
                       if (opt) el.value = opt.value;
                     } else {
                       el.value = val;
@@ -740,7 +1121,8 @@ document.querySelectorAll('input,textarea,select').forEach(el => {
                   }
                 }
               });
-return count;
+
+              return count;
             })();
         """.trimIndent()
 
@@ -758,9 +1140,10 @@ return count;
             web?.destroy()
             web = null
             showTeletalk()
+        } else if (auth.currentUser == null) {
+            showLogin()
         } else {
             showHome()
         }
     }
 }
-
