@@ -574,10 +574,10 @@ class MainActivity : Activity() {
 
     private fun openTeletalkWeb(url: String) {
         root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
+    orientation = LinearLayout.VERTICAL
+    setBackgroundColor(bg)
+    fitsSystemWindows = true
         }
-
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(18), dp(16), dp(14))
