@@ -91,6 +91,14 @@ private lateinit var db: FirebaseFirestore
     override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
+    auth = FirebaseAuth.getInstance()
+    db = FirebaseFirestore.getInstance()
+
+    window.statusBarColor = navy
+    window.navigationBarColor = bg
+
+    showHome()
+}
     window.statusBarColor = navy
     window.navigationBarColor = bg
 
