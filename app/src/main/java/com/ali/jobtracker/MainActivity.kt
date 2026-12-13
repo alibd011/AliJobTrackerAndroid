@@ -357,7 +357,7 @@ private fun showLogin() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(24, 24, 24, 24)
-        setBackgroundColor(background)
+        setBackgroundColor(this@MainActivity.background)
     }
 
     val scroll = ScrollView(this)
@@ -435,7 +435,7 @@ private fun showEmailLogin() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(24, 25, 24, 25)
-        setBackgroundColor(background)
+        setBackgroundColor(this@MainActivity.background)
     }
 
     val card = verticalCard().apply {
@@ -540,7 +540,7 @@ private fun showCreateAccount() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(24, 25, 24, 25)
-        setBackgroundColor(background)
+        setBackgroundColor(this@MainActivity.background)
     }
 
     val card = verticalCard().apply {
@@ -629,6 +629,16 @@ private fun authField(icon: String, hintText: String): EditText {
     // --------------------------------------------------
     // MAIN PAGE
     // --------------------------------------------------
+
+    private fun requireLogin(action: () -> Unit) {
+        val user = auth.currentUser
+        if (user == null || !user.isEmailVerified) {
+            showEmailLogin()
+            toast("Please login and verify your email first.")
+        } else {
+            action()
+        }
+    }
 
     private fun showPage(page: String) {
         if (page != "Home") {
