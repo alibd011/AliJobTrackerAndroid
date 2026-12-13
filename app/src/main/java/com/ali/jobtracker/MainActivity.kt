@@ -759,6 +759,7 @@ val menuButton = TextView(this).apply {
     setPadding(8, 4, 18, 4)
 
     setOnClickListener {
+        var menuDialog: AlertDialog? = null
         val user = auth.currentUser
         val loggedIn = user != null && user.isEmailVerified
         val menuItems = if (loggedIn) {
@@ -839,7 +840,7 @@ val menuButton = TextView(this).apply {
             rowParams.bottomMargin = if (index == menuItems.lastIndex) 0 else 8
             menuList.addView(menuRow, rowParams)
             menuRow.setOnClickListener {
-                menuDialog.dismiss()
+                menuDialog?.dismiss()
                 when (item.second) {
                     "Home" -> showPage("Home")
                     "Login" -> showEmailLogin()
@@ -859,12 +860,12 @@ val menuButton = TextView(this).apply {
         }
         dialogContent.addView(menuList)
 
-        val menuDialog = AlertDialog.Builder(this@MainActivity)
+        menuDialog = AlertDialog.Builder(this@MainActivity)
             .setView(dialogContent)
             .create()
-        menuDialog.show()
-        menuDialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        menuDialog.window?.setLayout(
+        menuDialog?.show()
+        menuDialog?.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        menuDialog?.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.88f).toInt(),
             -2
         )
