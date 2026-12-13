@@ -685,17 +685,19 @@ private fun showCreateAccount() {
 private fun authField(icon: String, hintText: String): EditText {
     return EditText(this).apply {
         hint = "$icon  $hintText"
-        textSize = 15f
+        textSize = 16f
         setTextColor(ink)
         setHintTextColor(muted)
         setSingleLine(true)
-        setPadding(16, 15, 16, 15)
-        background = rounded(Color.rgb(247, 249, 255), 16)
+        maxLines = 1
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(20, 18, 20, 18)
+        background = rounded(Color.rgb(247, 249, 255), 18)
         setCompoundDrawablesWithIntrinsicBounds(
             null, null, null, null
         )
-        val params = LinearLayout.LayoutParams(-1, 58)
-        params.bottomMargin = 14
+        val params = LinearLayout.LayoutParams(-1, 68)
+        params.bottomMargin = 18
         layoutParams = params
     }
 }
