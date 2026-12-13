@@ -282,23 +282,28 @@ class MainActivity : Activity() {
     // ACTIVITY START
     // --------------------------------------------------
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+   
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
 
-        auth = FirebaseAuth.getInstance()
-        db = FirebaseFirestore.getInstance()
+    auth = FirebaseAuth.getInstance()
+    db = FirebaseFirestore.getInstance()
 
-        createNotificationChannel()
+    createNotificationChannel()
 
-        if (auth.currentUser == null) {
-            showLogin()
-        } else {
-            syncCloudData()
-            showPage("Home")
-        }
+    // Start background notice monitoring
+    NoticeWorker.schedule(this, 15)
 
-        requestNotificationPermission()
+    if (auth.currentUser == null) {
+        showLogin()
+    } else {
+        syncCloudData()
+        showPage("Home")
     }
+
+    requestNotificationPermission()
+}
+
 
     // --------------------------------------------------
     // NOTIFICATION PERMISSION
@@ -307,7 +312,7 @@ class MainActivity : Activity() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                "ali_jobmate_alerts",
+                 "ali_job_notices",
                 "ALI JOBMATE Alerts",
                 NotificationManager.IMPORTANCE_HIGH
             )
