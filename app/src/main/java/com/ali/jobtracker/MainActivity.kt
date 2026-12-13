@@ -760,7 +760,7 @@ val menuButton = TextView(this).apply {
     setPadding(8, 4, 18, 4)
 
     setOnClickListener {
-        var menuDialog: AlertDialog? = null
+        var menuDialog: Dialog? = null
         val user = auth.currentUser
         val loggedIn = user != null && user.isEmailVerified
         val menuItems = if (loggedIn) {
