@@ -1002,6 +1002,8 @@ root.addView(header)
             "Profile" -> showProfile()
             "Jobs" -> showJobs()
             "Notices" -> showNotices()
+            "Exam Schedule" -> showExamSchedule()
+            "Results" -> showResults()
             "Job Builder" -> showJobBuilder()
             "About" -> showAbout()
         }
@@ -1056,14 +1058,23 @@ private fun showHome() {
     // Overview
     heading("Overview")
 
-    val jobs = applications().length()
+    val homeApplications = applications()
+    val jobs = homeApplications.length()
     val noticeCount = notices().length()
+    var scheduledExamCount = 0
+    var publishedResultCount = 0
+    for (i in 0 until homeApplications.length()) {
+        val application = homeApplications.optJSONObject(i) ?: continue
+        if (application.optString("examDate").isNotBlank()) scheduledExamCount++
+        val resultStatus = application.optString("resultStatus", "Awaiting")
+        if (resultStatus.isNotBlank() && resultStatus != "Awaiting") publishedResultCount++
+    }
 
     val stats = listOf(
         "Applications" to jobs.toString(),
         "New Notices" to noticeCount.toString(),
-        "Upcoming Exams" to "0",
-        "Results" to "0"
+        "Upcoming Exams" to scheduledExamCount.toString(),
+        "Results" to publishedResultCount.toString()
     )
 
     val overviewColors = listOf(
@@ -1097,8 +1108,8 @@ private fun showHome() {
                     when (j) {
                         0 -> showPage("Jobs")       // Applications
                         1 -> showPage("Notices")    // New Notices
-                        2 -> showPage("Jobs")       // Upcoming Exams
-                        3 -> showPage("Notices")    // Results
+                        2 -> showPage("Exam Schedule")
+                        3 -> showPage("Results")
                     }
                 }
                 addView(centerLabel(
@@ -1714,6 +1725,7 @@ private fun showHome() {
             job.put("userId", userId.text.toString().trim())
             job.put("examDate", examDate.text.toString().trim())
             job.put("status", "Applied")
+            job.put("resultStatus", "Awaiting")
             job.put("applicationDate", today)
             job.put("createdAt", System.currentTimeMillis())
 
@@ -1784,6 +1796,130 @@ private fun showHome() {
                 }
             })
 
+            content.addView(card)
+        }
+    }
+
+    // --------------------------------------------------
+    // EXAM SCHEDULE
+    // --------------------------------------------------
+
+    private fun showExamSchedule() {
+        heading("Exam Schedule")
+        paragraph("See announced exam dates for your saved job applications. You can add or update a date at any time.")
+
+        val array = applications()
+        var scheduledCount = 0
+        for (i in 0 until array.length()) {
+            val job = array.optJSONObject(i) ?: continue
+            if (job.optString("examDate").isNotBlank()) scheduledCount++
+        }
+
+        content.addView(label(
+            "Scheduled exams: $scheduledCount",
+            15f,
+            navy,
+            true
+        ))
+
+        if (array.length() == 0) {
+            paragraph("No job applications yet. Add an application first.")
+            content.addView(button("+ Add Job Application") { showAddJob() })
+            return
+        }
+
+        var shown = false
+        for (i in array.length() - 1 downTo 0) {
+            val job = array.optJSONObject(i) ?: continue
+            val examDate = job.optString("examDate").trim()
+            if (examDate.isBlank()) continue
+            shown = true
+
+            val card = verticalCard()
+            card.addView(label(job.optString("organization", "Organization"), 17f, ink, true))
+            card.addView(label("Post: ${job.optString("post")}", 14f, muted, false))
+            card.addView(label("Exam date: $examDate", 15f, navy, true))
+            card.addView(label("Roll: ${job.optString("roll", "Not added")}", 13f, muted, false))
+            card.addView(button("Update Exam Date") {
+                val input = EditText(this).apply {
+                    setSingleLine(true)
+                    hint = "e.g. 25-12-2026, 10:00 AM"
+                    setText(examDate)
+                    setSelection(text.length)
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Update Exam Date")
+                    .setView(input)
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Save") { _, _ ->
+                        val updated = applications()
+                        val target = updated.optJSONObject(i)
+                        if (target != null) {
+                            target.put("examDate", input.text.toString().trim())
+                            saveApplications(updated)
+                            showPage("Exam Schedule")
+                        }
+                    }
+                    .show()
+            })
+            content.addView(card)
+        }
+
+        if (!shown) {
+            paragraph("No exam dates announced yet. Open Job Applications and add an exam date, or use Update Exam Date after adding one.")
+            content.addView(button("Open Job Applications") { showPage("Jobs") })
+        }
+    }
+
+    // --------------------------------------------------
+    // RESULTS
+    // --------------------------------------------------
+
+    private fun showResults() {
+        heading("Results")
+        paragraph("Track the result status of each saved job application. Update a status when a result is published.")
+
+        val array = applications()
+        var publishedCount = 0
+        for (i in 0 until array.length()) {
+            val job = array.optJSONObject(i) ?: continue
+            val resultStatus = job.optString("resultStatus", "Awaiting")
+            if (resultStatus.isNotBlank() && resultStatus != "Awaiting") publishedCount++
+        }
+        content.addView(label("Results updated: $publishedCount", 15f, navy, true))
+
+        if (array.length() == 0) {
+            paragraph("No job applications yet. Add an application first.")
+            content.addView(button("+ Add Job Application") { showAddJob() })
+            return
+        }
+
+        val resultOptions = arrayOf("Awaiting", "Passed", "Selected", "Waiting List", "Not Selected")
+        for (i in array.length() - 1 downTo 0) {
+            val job = array.optJSONObject(i) ?: continue
+            val currentStatus = job.optString("resultStatus", "Awaiting").ifBlank { "Awaiting" }
+            val card = verticalCard()
+            card.addView(label(job.optString("organization", "Organization"), 17f, ink, true))
+            card.addView(label("Post: ${job.optString("post")}", 14f, muted, false))
+            card.addView(label("Roll: ${job.optString("roll", "Not added")}", 13f, muted, false))
+            card.addView(label("Result: $currentStatus", 15f, teal, true))
+            card.addView(button("Update Result Status") {
+                val selected = resultOptions.indexOf(currentStatus).coerceAtLeast(0)
+                AlertDialog.Builder(this)
+                    .setTitle("Update Result Status")
+                    .setSingleChoiceItems(resultOptions, selected) { dialog, which ->
+                        val updated = applications()
+                        val target = updated.optJSONObject(i)
+                        if (target != null) {
+                            target.put("resultStatus", resultOptions[which])
+                            saveApplications(updated)
+                            dialog.dismiss()
+                            showPage("Results")
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            })
             content.addView(card)
         }
     }
