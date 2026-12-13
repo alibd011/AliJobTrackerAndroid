@@ -810,30 +810,36 @@ val menuButton = TextView(this).apply {
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(10, 11, 10, 11)
+                setPadding(9, 10, 9, 10)
+                minimumHeight = (resources.displayMetrics.density * 62).toInt()
                 background = rounded(
-                    if (item.second == "Logout") Color.rgb(255, 244, 244)
-                    else Color.rgb(247, 249, 255), 14
+                    if (item.second == "Logout") Color.rgb(255, 248, 248)
+                    else Color.rgb(249, 251, 255), 12
                 )
                 isClickable = true
                 isFocusable = true
+                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             }
             val menuIcon = TextView(this@MainActivity).apply {
                 text = item.first
                 textSize = 23f
                 gravity = Gravity.CENTER
-                setTextColor(if (item.second == "Logout") red else navy)
+                setTextColor(if (item.second == "Logout") Color.rgb(205, 92, 92) else Color.rgb(91, 137, 194))
+                isClickable = false
+                isFocusable = false
             }
             menuRow.addView(menuIcon, LinearLayout.LayoutParams(42, 42))
             val menuText = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(12, 0, 0, 0)
+                setPadding(10, 0, 0, 0)
+                isClickable = false
+                isFocusable = false
             }
             menuText.addView(label(
                 item.second, 15f,
-                if (item.second == "Logout") red else ink, true
+                if (item.second == "Logout") Color.rgb(190, 82, 82) else Color.rgb(44, 62, 86), true
             ))
-            menuText.addView(label(item.third, 11f, muted, false))
+            menuText.addView(label(item.third, 11f, Color.rgb(135, 147, 163), false))
             menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
             menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = 9
@@ -863,13 +869,14 @@ val menuButton = TextView(this).apply {
         menuDialog = Dialog(this@MainActivity)
         menuDialog?.setContentView(drawer)
         menuDialog?.setCanceledOnTouchOutside(true)
+        menuDialog?.setCancelable(true)
         menuDialog?.show()
         menuDialog?.window?.apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setGravity(Gravity.LEFT or Gravity.TOP)
             setLayout(
-                (resources.displayMetrics.density * 264).toInt(),
+                (resources.displayMetrics.density * 240).toInt(),
                 android.view.WindowManager.LayoutParams.MATCH_PARENT
             )
             attributes = attributes.apply {
