@@ -794,26 +794,26 @@ val menuButton = TextView(this).apply {
 
         val drawer = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(248, 251, 255))
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 26, 14, 18)
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(navy, navyLight)
+                intArrayOf(Color.rgb(235, 244, 255), Color.rgb(218, 234, 255))
             )
         }
         val drawerTop = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        drawerTop.addView(label("ALI JOBMATE", 19f, white, true), LinearLayout.LayoutParams(0, -2, 1f))
+        drawerTop.addView(label("ALI JOBMATE", 19f, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
         val closeButton = TextView(this@MainActivity).apply {
             text = "×"
             textSize = 28f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(navy)
             setPadding(8, 0, 4, 4)
             setOnClickListener { menuDialog?.dismiss() }
         }
@@ -821,7 +821,7 @@ val menuButton = TextView(this).apply {
         drawerHeader.addView(drawerTop)
         drawerHeader.addView(label(
             if (loggedIn) "Welcome back!" else "Your Smart Career Companion",
-            12f, Color.rgb(225, 237, 255), false
+            12f, Color.rgb(83, 109, 143), false
         ))
         drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
 
@@ -838,7 +838,7 @@ val menuButton = TextView(this).apply {
                 minimumHeight = (resources.displayMetrics.density * 58).toInt()
                 background = rounded(
                     if (item.second == "Logout") Color.rgb(255, 247, 247)
-                    else Color.rgb(247, 250, 255), 12
+                    else Color.rgb(239, 246, 255), 12
                 )
                 isClickable = true
                 isFocusable = true
@@ -893,7 +893,7 @@ val menuButton = TextView(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(8, 10, 8, 10)
             minimumHeight = (resources.displayMetrics.density * 56).toInt()
-            background = rounded(Color.rgb(235, 244, 255), 12)
+            background = rounded(Color.rgb(229, 240, 255), 12)
             isClickable = true
             isFocusable = true
         }
@@ -1658,12 +1658,12 @@ private fun showHome() {
     }
 
     private fun showAddJob() {
-        val organization = editField("Organization / Department")
-        val post = editField("Post Name")
-        val url = editField("Official Application Website")
-        val roll = editField("Applicant Roll Number")
-        val userId = editField("User ID")
-        val examDate = editField("Exam Date (if announced)")
+        val organization = editField("").apply { hint = "" }
+        val post = editField("").apply { hint = "" }
+        val url = editField("").apply { hint = "" }
+        val roll = editField("").apply { hint = "" }
+        val userId = editField("").apply { hint = "" }
+        val examDate = editField("").apply { hint = "" }
 
         val box = verticalCard().apply {
             setPadding(16, 18, 16, 8)
@@ -1695,9 +1695,23 @@ private fun showHome() {
         ))
         box.addView(formHeader)
 
-        listOf(organization, post, url, roll, userId, examDate).forEach {
-            box.addView(it)
+        fun addLabeledField(title: String, field: EditText) {
+            val fieldLabel = label(title, 13f, Color.rgb(55, 76, 105), true)
+            fieldLabel.setPadding(2, 5, 2, 6)
+            box.addView(fieldLabel, LinearLayout.LayoutParams(
+                -1, -2
+            ).apply {
+                bottomMargin = (2 * resources.displayMetrics.density).toInt()
+            })
+            box.addView(field)
         }
+
+        addLabeledField("Organization / Department", organization)
+        addLabeledField("Post Name", post)
+        addLabeledField("Official Application Website", url)
+        addLabeledField("Applicant Roll Number", roll)
+        addLabeledField("User ID", userId)
+        addLabeledField("Exam Date (if announced)", examDate)
 
         box.addView(button("Save Application") {
             if (
