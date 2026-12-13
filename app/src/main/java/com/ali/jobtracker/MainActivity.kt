@@ -781,35 +781,35 @@ val menuButton = TextView(this).apply {
             )
         }
 
-        val dialogContent = LinearLayout(this@MainActivity).apply {
+        val drawer = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(white, 22)
-            clipToOutline = true
+            setBackgroundColor(white)
         }
-        val menuHeader = LinearLayout(this@MainActivity).apply {
+        val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 20, 22, 18)
+            setPadding(22, 38, 18, 24)
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(navy, navyLight)
-            ).apply { cornerRadius = 22f }
+            )
         }
-        menuHeader.addView(label("ALI JOBMATE", 21f, white, true))
-        menuHeader.addView(label(
-            if (loggedIn) "Your account menu" else "Welcome! Choose an option",
+        drawerHeader.addView(label("ALI JOBMATE", 23f, white, true))
+        drawerHeader.addView(label(
+            if (loggedIn) "Welcome back!" else "Your Smart Career Companion",
             13f, Color.WHITE, false
         ))
-        dialogContent.addView(menuHeader)
+        drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
 
+        val menuScroll = ScrollView(this@MainActivity)
         val menuList = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 10, 12, 10)
+            setPadding(14, 18, 14, 18)
         }
-        menuItems.forEachIndexed { index, item ->
+        menuItems.forEach { item ->
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(12, 10, 12, 10)
+                setPadding(12, 13, 12, 13)
                 background = rounded(
                     if (item.second == "Logout") Color.rgb(255, 244, 244)
                     else Color.rgb(247, 249, 255), 14
@@ -822,12 +822,11 @@ val menuButton = TextView(this).apply {
                 textSize = 23f
                 gravity = Gravity.CENTER
                 setTextColor(if (item.second == "Logout") red else navy)
-                background = rounded(white, 12)
             }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(46, 46))
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(42, 42))
             val menuText = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(14, 0, 0, 0)
+                setPadding(12, 0, 0, 0)
             }
             menuText.addView(label(
                 item.second, 15f,
@@ -835,10 +834,9 @@ val menuButton = TextView(this).apply {
             ))
             menuText.addView(label(item.third, 11f, muted, false))
             menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
-            menuRow.addView(label("›", 25f, muted, false))
-            val rowParams = LinearLayout.LayoutParams(-1, -2)
-            rowParams.bottomMargin = if (index == menuItems.lastIndex) 0 else 8
-            menuList.addView(menuRow, rowParams)
+            menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = 9
+            })
             menuRow.setOnClickListener {
                 menuDialog?.dismiss()
                 when (item.second) {
@@ -858,19 +856,23 @@ val menuButton = TextView(this).apply {
                 }
             }
         }
-        dialogContent.addView(menuList)
+        menuScroll.addView(menuList)
+        drawer.addView(menuScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         menuDialog = AlertDialog.Builder(this@MainActivity)
-            .setView(dialogContent)
+            .setView(drawer)
             .create()
         menuDialog?.show()
-        menuDialog?.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        menuDialog?.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.88f).toInt(),
-            -2
-        )
+        menuDialog?.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setGravity(Gravity.START or Gravity.TOP)
+            setLayout(
+                (resources.displayMetrics.density * 300).toInt(),
+                android.view.WindowManager.LayoutParams.MATCH_PARENT
+            )
+        }
     }
-}
+
 
 header.addView(menuButton)
 
