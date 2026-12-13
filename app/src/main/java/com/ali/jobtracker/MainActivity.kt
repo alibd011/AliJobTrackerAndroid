@@ -567,110 +567,165 @@ root.addView(header)
     // HOME DASHBOARD
     // --------------------------------------------------
 
-    private fun showHome() {
-        val p = profile()
-        val name = p.optString("name", "")
+    
+private fun showHome() {
+    val p = profile()
+    val name = p.optString("name", "Job Seeker")
+        .ifBlank { "Job Seeker" }
 
-        heading(
-            if (name.isNotBlank()) "Welcome, $name" else "Welcome!"
-        )
-
-        paragraph(
-            "Stay organized. Stay prepared. Move closer to your career goals."
-        )
-
-        
-rowButtons(
-    "＋ Add Job",
-    "Create CV"
-) {
-    requireLogin {
-        if (it == 0) {
-            showPage("Jobs")
-            showAddJob()
-        } else {
-            showCV()
-        }
+    // Welcome section
+    val welcome = verticalCard()
+    welcome.setPadding(18, 18, 18, 18)
+    welcome.background = GradientDrawable(
+        GradientDrawable.Orientation.LEFT_RIGHT,
+        intArrayOf(navy, navyLight)
+    ).apply {
+        cornerRadius = 22f
     }
-}
 
-val updateCard = verticalCard()
+    welcome.addView(label(
+        "WELCOME BACK 👋",
+        12f,
+        Color.LTGRAY,
+        true
+    ))
 
-updateCard.addView(label(
-    "App Update",
-    17f,
-    navy,
-    true
-))
+    welcome.addView(label(
+        name,
+        23f,
+        white,
+        true
+    ))
 
-updateCard.addView(label(
-    "Check GitHub for the latest ALI JOBMATE version.",
-    13f,
-    muted,
-    false
-))
+    welcome.addView(label(
+        "Your career journey starts here.",
+        13f,
+        white,
+        false
+    ))
 
-updateCard.addView(button("Check for Updates") {
-    toast("GitHub update checking will be activated in the next step.")
-})
+    content.addView(welcome)
 
-content.addView(updateCard)
-        heading("Overview")
+    // Overview
+    heading("Overview")
 
-        val jobs = applications()
-val newNotices = notices().length()
-        val overview = LinearLayout(this).apply {
+    val jobs = applications().length()
+    val noticeCount = notices().length()
+
+    val stats = listOf(
+        "Applications" to jobs.toString(),
+        "New Notices" to noticeCount.toString(),
+        "Upcoming Exams" to "0",
+        "Results" to "0"
+    )
+
+    for (i in stats.indices step 2) {
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
 
-        overview.addView(
-statCard("Total Applications", jobs.length().toString()),            LinearLayout.LayoutParams(0, 105, 1f)
-        )
+        for (j in i until minOf(i + 2, stats.size)) {
+            val card = verticalCard()
+            card.addView(label(
+                if (j == 0) "📋 ${stats[j].first}"
+                else if (j == 1) "🔔 ${stats[j].first}"
+                else if (j == 2) "📅 ${stats[j].first}"
+                else "🏆 ${stats[j].first}",
+                12f,
+                muted,
+                true
+            ))
+            card.addView(label(
+                stats[j].second,
+                25f,
+                navy,
+                true
+            ))
 
-        val gap = View(this)
-        overview.addView(
-            gap,
-            LinearLayout.LayoutParams(10, 1)
-        )
-
-        overview.addView(
-            statCard("New Notices", newNotices.toString()),
-            LinearLayout.LayoutParams(0, 105, 1f)
-        )
-
-        content.addView(overview)
-
-        heading("Quick Access")
-
-        quickAccess("Education") {
-            showPage("Profile")
+            row.addView(
+                card,
+                LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginEnd = 8
+                }
+            )
         }
 
-        quickAccess("Exam Schedule") {
-            showPage("Jobs")
-        }
-
-        quickAccess("Results") {
-            showPage("Notices")
-        }
-
-        quickAccess("Notice Center") {
-            showPage("Notices")
-        }
-
-        
-quickAccess("Teletalk Auto Fill") {
-    requireLogin {
-        showTeletalk()
+        content.addView(row)
     }
+
+    // Career support banner
+    val career = verticalCard()
+    career.setPadding(18, 16, 18, 16)
+    career.background = rounded(
+        Color.rgb(230, 240, 255),
+        18
+    )
+
+    career.addView(label(
+        "Build Your Career 🚀",
+        18f,
+        navy,
+        true
+    ))
+
+    career.addView(label(
+        "Manage applications, prepare for exams and stay updated.",
+        13f,
+        ink,
+        false
+    ))
+
+    content.addView(career)
+
+    // Quick access
+    heading("Quick Access")
+
+    quickAccess("📋  My Applications") {
+        showPage("Jobs")
+    }
+
+    quickAccess("🔔  Notice Center") {
+        showPage("Notices")
+    }
+
+    quickAccess("📅  Exam Schedule") {
+        requireLogin { showPage("Jobs") }
+    }
+
+    quickAccess("🏆  Results") {
+        requireLogin { showPage("Notices") }
+    }
+
+    quickAccess("📝  My Profile") {
+        requireLogin { showPage("Profile") }
+    }
+
+    quickAccess("🌐  Teletalk Auto Fill") {
+        requireLogin { showTeletalk() }
+    }
+
+    quickAccess("🤖  AI Career Assistant") {
+        requireLogin { showCareerAssistant() }
+    }
+
+    // App update card
+    heading("App Update")
+
+    val updateCard = verticalCard()
+    updateCard.addView(label(
+        "Keep ALI JOBMATE updated",
+        15f,
+        navy,
+        true
+    ))
+
+    updateCard.addView(button("Check for Updates") {
+        toast("Update checking will be activated in the next step.")
+    })
+
+    content.addView(updateCard)
 }
 
-quickAccess("AI Career Assistant") {
-    requireLogin {
-        showCareerAssistant()
-    }
-}
-}
 
     // --------------------------------------------------
     // BOTTOM NAVIGATION
