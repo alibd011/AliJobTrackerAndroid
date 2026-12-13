@@ -440,7 +440,7 @@ private fun showEmailLogin() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(22, 18, 22, 24)
+        setPadding(16, 18, 16, 24)
     }
 
     val header = LinearLayout(this).apply {
@@ -461,7 +461,7 @@ private fun showEmailLogin() {
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(22, 24, 22, 22)
+        setPadding(16, 24, 16, 22)
         background = rounded(white, 24)
     }
     card.addView(centerLabel("Welcome Back!", 27f, ink, true))
@@ -520,6 +520,7 @@ private fun showEmailLogin() {
 
     card.addView(label("OR CONTINUE WITH", 12f, muted, true).apply {
         gravity = Gravity.CENTER
+        textAlignment = View.TEXT_ALIGNMENT_CENTER
         setPadding(0, 8, 0, 8)
     })
     val google = button("🌐  Continue with Google") {
@@ -548,6 +549,7 @@ private fun showEmailLogin() {
     })
     card.addView(label("✓ Verify your email for full access", 12f, muted, false).apply {
         gravity = Gravity.CENTER
+        textAlignment = View.TEXT_ALIGNMENT_CENTER
     })
 
     page.addView(card)
@@ -605,7 +607,7 @@ private fun showCreateAccount() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(22, 18, 22, 24)
+        setPadding(16, 18, 16, 24)
     }
 
     val header = LinearLayout(this).apply {
@@ -626,7 +628,7 @@ private fun showCreateAccount() {
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(22, 24, 22, 22)
+        setPadding(16, 24, 16, 22)
         background = rounded(white, 24)
     }
     card.addView(centerLabel("Create Account", 27f, ink, true))
@@ -690,13 +692,17 @@ private fun authField(icon: String, hintText: String): EditText {
         setHintTextColor(muted)
         setSingleLine(true)
         maxLines = 1
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(20, 18, 20, 18)
+        // Keep the input on one line without horizontal text scrolling.
+        setHorizontallyScrolling(false)
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        includeFontPadding = true
+        minHeight = 74
+        setPadding(20, 20, 20, 20)
         background = rounded(Color.rgb(247, 249, 255), 18)
         setCompoundDrawablesWithIntrinsicBounds(
             null, null, null, null
         )
-        val params = LinearLayout.LayoutParams(-1, 68)
+        val params = LinearLayout.LayoutParams(-1, 76)
         params.bottomMargin = 18
         layoutParams = params
     }
