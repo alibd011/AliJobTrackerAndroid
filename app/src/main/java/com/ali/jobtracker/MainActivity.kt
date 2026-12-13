@@ -464,8 +464,8 @@ private fun showEmailLogin() {
         setPadding(22, 24, 22, 22)
         background = rounded(white, 24)
     }
-    card.addView(label("Welcome Back!", 27f, ink, true))
-    card.addView(label("Login to continue to your account", 14f, muted, false))
+    card.addView(centerLabel("Welcome Back!", 27f, ink, true))
+    card.addView(centerLabel("Login to continue to your account", 14f, muted, false))
 
     val email = authField("✉", "Email Address")
     email.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
@@ -629,8 +629,8 @@ private fun showCreateAccount() {
         setPadding(22, 24, 22, 22)
         background = rounded(white, 24)
     }
-    card.addView(label("Create Account", 27f, ink, true))
-    card.addView(label("Start your job tracking journey", 14f, muted, false))
+    card.addView(centerLabel("Create Account", 27f, ink, true))
+    card.addView(centerLabel("Start your job tracking journey", 14f, muted, false))
 
     val email = authField("✉", "Email Address")
     email.inputType = android.text.InputType.TYPE_CLASS_TEXT or
@@ -855,21 +855,21 @@ private fun showHome() {
         cornerRadius = 22f
     }
 
-    welcome.addView(label(
+    welcome.addView(centerLabel(
         "WELCOME BACK 👋",
         12f,
         Color.LTGRAY,
         true
     ))
 
-    welcome.addView(label(
+    welcome.addView(centerLabel(
         name,
         23f,
         white,
         true
     ))
 
-    welcome.addView(label(
+    welcome.addView(centerLabel(
         "Your career journey starts here.",
         13f,
         white,
@@ -898,7 +898,7 @@ private fun showHome() {
 
         for (j in i until minOf(i + 2, stats.size)) {
             val card = verticalCard()
-            card.addView(label(
+            card.addView(centerLabel(
                 if (j == 0) "📋 ${stats[j].first}"
                 else if (j == 1) "🔔 ${stats[j].first}"
                 else if (j == 2) "📅 ${stats[j].first}"
@@ -907,7 +907,7 @@ private fun showHome() {
                 muted,
                 true
             ))
-            card.addView(label(
+            card.addView(centerLabel(
                 stats[j].second,
                 25f,
                 navy,
@@ -933,14 +933,14 @@ private fun showHome() {
         18
     )
 
-    career.addView(label(
+    career.addView(centerLabel(
         "Build Your Career 🚀",
         18f,
         navy,
         true
     ))
 
-    career.addView(label(
+    career.addView(centerLabel(
         "Manage applications, prepare for exams and stay updated.",
         13f,
         ink,
@@ -984,7 +984,7 @@ private fun showHome() {
     heading("App Update")
 
     val updateCard = verticalCard()
-    updateCard.addView(label(
+    updateCard.addView(centerLabel(
         "Keep ALI JOBMATE updated",
         15f,
         navy,
@@ -1701,7 +1701,7 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun heading(text: String) {
-        val view = label(text, 19f, navy, true)
+        val view = centerLabel(text, 19f, navy, true)
         view.setPadding(0, 18, 0, 10)
         content.addView(view)
     }
@@ -1726,6 +1726,18 @@ private fun showHome() {
                 typeface = Typeface.DEFAULT_BOLD
             }
             setPadding(0, 5, 0, 5)
+        }
+    }
+
+    private fun centerLabel(
+        text: String,
+        size: Float,
+        color: Int,
+        bold: Boolean
+    ): TextView {
+        return label(text, size, color, bold).apply {
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
     }
 
