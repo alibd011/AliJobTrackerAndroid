@@ -1066,33 +1066,51 @@ private fun showHome() {
         "Results" to "0"
     )
 
+    val overviewColors = listOf(
+        Color.rgb(229, 242, 255), // soft blue
+        Color.rgb(230, 248, 239), // soft green
+        Color.rgb(255, 245, 224), // soft amber
+        Color.rgb(243, 235, 255)  // soft violet
+    )
+    val overviewIcons = listOf("📋", "🔔", "📅", "🏆")
+
     for (i in stats.indices step 2) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
 
         for (j in i until minOf(i + 2, stats.size)) {
-            val card = verticalCard()
-            card.addView(centerLabel(
-                if (j == 0) "📋 ${stats[j].first}"
-                else if (j == 1) "🔔 ${stats[j].first}"
-                else if (j == 2) "📅 ${stats[j].first}"
-                else "🏆 ${stats[j].first}",
-                12f,
-                muted,
-                true
-            ))
-            card.addView(centerLabel(
-                stats[j].second,
-                25f,
-                navy,
-                true
-            ))
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(10, 12, 10, 12)
+                background = rounded(overviewColors[j], 16).apply {
+                    setStroke(
+                        (resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                        Color.rgb(218, 228, 242)
+                    )
+                }
+                elevation = 1.5f
+                addView(centerLabel(
+                    "${overviewIcons[j]}  ${stats[j].first}",
+                    12f,
+                    ink,
+                    true
+                ))
+                addView(centerLabel(
+                    stats[j].second,
+                    25f,
+                    navy,
+                    true
+                ))
+            }
 
             row.addView(
                 card,
-                LinearLayout.LayoutParams(0, -2, 1f).apply {
-                    marginEnd = 8
+                LinearLayout.LayoutParams(0, 94, 1f).apply {
+                    if (j == i) marginEnd = 6
+                    else marginStart = 6
+                    bottomMargin = 12
                 }
             )
         }
@@ -1138,21 +1156,37 @@ private fun showHome() {
         "🧰\nJob Builder" to { requireLogin { showPage("Job Builder") } }
     )
 
-    shortcuts.chunked(2).forEach { pair ->
+    val shortcutColors = listOf(
+        Color.rgb(232, 243, 255),
+        Color.rgb(232, 248, 240),
+        Color.rgb(244, 238, 255),
+        Color.rgb(255, 245, 229),
+        Color.rgb(255, 236, 239),
+        Color.rgb(229, 246, 250),
+        Color.rgb(255, 241, 232),
+        Color.rgb(238, 244, 232)
+    )
+
+    shortcuts.chunked(2).forEachIndexed { rowIndex, pair ->
         val shortcutRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
         pair.forEachIndexed { index, shortcut ->
-            val tile = quickAccess(shortcut.first, shortcut.second)
-            val params = LinearLayout.LayoutParams(0, 112, 1f)
-            if (index == 0) params.marginEnd = 7
-            else params.marginStart = 7
-            params.bottomMargin = 14
+            val colorIndex = rowIndex * 2 + index
+            val tile = quickAccess(
+                shortcut.first,
+                shortcut.second,
+                shortcutColors[colorIndex.coerceAtMost(shortcutColors.lastIndex)]
+            )
+            val params = LinearLayout.LayoutParams(0, 126, 1f)
+            if (index == 0) params.marginEnd = 8
+            else params.marginStart = 8
+            params.bottomMargin = 16
             shortcutRow.addView(tile, params)
         }
         if (pair.size == 1) {
-            shortcutRow.addView(View(this), LinearLayout.LayoutParams(0, 112, 1f).apply {
-                marginStart = 7
+            shortcutRow.addView(View(this), LinearLayout.LayoutParams(0, 126, 1f).apply {
+                marginStart = 8
             })
         }
         content.addView(shortcutRow)
@@ -1354,6 +1388,11 @@ private fun showHome() {
         val permanent = editField("Permanent Address")
         permanent.setText(p.optString("permanentAddress"))
 
+        val profileBox = verticalCard().apply {
+            setPadding(16, 18, 16, 8)
+            background = rounded(white, 18)
+        }
+
         listOf(
             name,
             banglaName,
@@ -1366,8 +1405,9 @@ private fun showHome() {
             present,
             permanent
         ).forEach {
-            content.addView(it)
+            profileBox.addView(it)
         }
+        content.addView(profileBox)
 
         heading("Education Information")
 
@@ -1612,7 +1652,10 @@ private fun showHome() {
         val userId = editField("User ID")
         val examDate = editField("Exam Date (if announced)")
 
-        val box = verticalCard()
+        val box = verticalCard().apply {
+            setPadding(16, 18, 16, 8)
+            background = rounded(white, 18)
+        }
 
         heading("New Job Application")
 
@@ -2122,14 +2165,16 @@ private fun showHome() {
             textSize = 14f
             setTextColor(ink)
             setHintTextColor(muted)
-            setPadding(14, 10, 14, 10)
-            background = rounded(white, 10)
+            setPadding(14, 12, 14, 12)
+            minHeight = (56 * resources.displayMetrics.density).toInt()
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.rgb(250, 252, 255), 12)
 
             val params = LinearLayout.LayoutParams(
                 -1,
-                -2
+                (56 * resources.displayMetrics.density).toInt()
             )
-            params.bottomMargin = 10
+            params.bottomMargin = (13 * resources.displayMetrics.density).toInt()
             layoutParams = params
         }
     }
@@ -2180,18 +2225,24 @@ private fun showHome() {
 
     private fun quickAccess(
         title: String,
-        action: () -> Unit
+        action: () -> Unit,
+        tileColor: Int
     ): TextView {
         return TextView(this).apply {
             text = title
-            textSize = 13f
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(navy)
+            setTextColor(ink)
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
-            setPadding(10, 14, 10, 14)
-            background = rounded(Color.rgb(239, 245, 255), 18)
-            elevation = 3f
+            setPadding(12, 16, 12, 16)
+            background = rounded(tileColor, 18).apply {
+                setStroke(
+                    (resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                    Color.rgb(220, 229, 241)
+                )
+            }
+            elevation = 2f
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
