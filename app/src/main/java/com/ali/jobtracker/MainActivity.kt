@@ -353,8 +353,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(28, 30, 28, 30)
-            setBackgroundColor(background)
-        }
+setBackgroundColor(this@MainActivity.background)        }
 
         val logo = TextView(this).apply {
             text = "ALI JOBMATE"
@@ -450,8 +449,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
-        }
+setBackgroundColor(this@MainActivity.background)        }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -535,15 +533,13 @@ override fun onCreate(savedInstanceState: Bundle?) {
         heading("Overview")
 
         val jobs = applications()
-        val newNotices = notices().length
-
+val newNotices = notices().length()
         val overview = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
 
         overview.addView(
-            statCard("Total Applications", jobs.length.toString()),
-            LinearLayout.LayoutParams(0, 105, 1f)
+statCard("Total Applications", jobs.length().toString()),            LinearLayout.LayoutParams(0, 105, 1f)
         )
 
         val gap = View(this)
