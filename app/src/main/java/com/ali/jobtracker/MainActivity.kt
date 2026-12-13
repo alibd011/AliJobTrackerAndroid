@@ -1093,13 +1093,1108 @@ private fun showHome() {
                 elevation = 1.5f
                 addView(centerLabel(
                     "${overviewIcons[j]}  ${stats[j].first}",
-                    12f,
+package com.ali.jobtracker
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.Dialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.provider.MediaStore
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.*
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+
+class MainActivity : Activity() {
+
+    private lateinit var auth: FirebaseAuth
+    private lateinit var db: FirebaseFirestore
+
+    private val prefs by lazy {
+        getSharedPreferences("ali_job_tracker", MODE_PRIVATE)
+    }
+
+    private lateinit var root: LinearLayout
+    private lateinit var content: LinearLayout
+
+    private var currentPage = "Home"
+    private var menuDialog: Dialog? = null
+    private var updateDialogShowing = false
+    private var webView: WebView? = null
+    private var pendingResizeWidth = 0
+    private var pendingResizeHeight = 0
+    private var pendingResizeLabel = "Image"
+
+    private val navy = Color.rgb(0, 76, 190)
+private val navyLight = Color.rgb(0, 105, 230)
+private val teal = Color.rgb(0, 92, 230)
+private val background = Color.rgb(247, 249, 255)
+private val ink = Color.rgb(18, 35, 75)
+private val muted = Color.rgb(105, 120, 150)
+private val white = Color.WHITE
+private val red = Color.rgb(230, 55, 65)
+
+    private val today: String
+        get() = SimpleDateFormat(
+            "yyyy-MM-dd",
+            Locale.US
+        ).format(Date())
+
+    // --------------------------------------------------
+    // LOCAL DATA
+    // --------------------------------------------------
+
+    private fun profile(): JSONObject {
+        return try {
+            val array = JSONArray(
+                prefs.getString("profiles", "[]")
+            )
+            array.optJSONObject(0) ?: JSONObject()
+        } catch (_: Exception) {
+            JSONObject()
+        }
+    }
+
+    private fun saveProfile(obj: JSONObject) {
+        val array = JSONArray()
+        array.put(obj)
+
+        prefs.edit()
+            .putString("profiles", array.toString())
+            .apply()
+
+        saveCloudData()
+    }
+
+    private fun applications(): JSONArray {
+        return try {
+            JSONArray(
+                prefs.getString("applications", "[]")
+            )
+        } catch (_: Exception) {
+            JSONArray()
+        }
+    }
+
+    private fun saveApplications(array: JSONArray) {
+        prefs.edit()
+            .putString("applications", array.toString())
+            .apply()
+
+        saveCloudData()
+    }
+
+    private fun notices(): JSONArray {
+        return try {
+            JSONArray(
+                prefs.getString("notifications", "[]")
+            )
+        } catch (_: Exception) {
+            JSONArray()
+        }
+    }
+
+    private fun saveNotices(array: JSONArray) {
+        prefs.edit()
+            .putString("notifications", array.toString())
+            .apply()
+
+        saveCloudData()
+    }
+
+    // --------------------------------------------------
+    // FIREBASE
+    // --------------------------------------------------
+
+    private fun saveCloudData() {
+        val user = auth.currentUser ?: return
+        if (user.isAnonymous) return
+
+        val data = hashMapOf(
+            "profiles" to listOf(profile().toMap()),
+            "applications" to jsonArrayToList(applications()),
+            "notifications" to jsonArrayToList(notices()),
+            "updatedAt" to System.currentTimeMillis()
+        )
+
+        db.collection("users")
+            .document(user.uid)
+            .collection("private")
+            .document("data")
+            .set(data, SetOptions.merge())
+    }
+
+    private fun jsonArrayToList(
+        array: JSONArray
+    ): List<Map<String, Any?>> {
+        val list = mutableListOf<Map<String, Any?>>()
+
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            list.add(obj.toMap())
+        }
+
+        return list
+    }
+
+    private fun JSONObject.toMap(): Map<String, Any?> {
+        val map = mutableMapOf<String, Any?>()
+        val keys = keys()
+
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = opt(key)
+
+            map[key] = when (value) {
+                JSONObject.NULL -> null
+                is JSONObject -> value.toMap()
+                is JSONArray -> jsonArrayToList(value)
+                else -> value
+            }
+        }
+
+        return map
+    }
+
+    private fun syncCloudData() {
+        val user = auth.currentUser ?: return
+        if (user.isAnonymous) return
+
+        db.collection("users")
+            .document(user.uid)
+            .collection("private")
+            .document("data")
+            .get()
+            .addOnSuccessListener { document ->
+
+                if (!document.exists()) {
+                    saveCloudData()
+                    return@addOnSuccessListener
+                }
+
+                val cloudProfiles =
+                    document.get("profiles") as? List<*>
+
+                if (!cloudProfiles.isNullOrEmpty()) {
+                    val first = cloudProfiles[0] as? Map<*, *>
+
+                    if (first != null) {
+                        val obj = JSONObject()
+
+                        first.forEach { (key, value) ->
+                            if (key != null) {
+                                obj.put(
+                                    key.toString(),
+                                    value ?: JSONObject.NULL
+                                )
+                            }
+                        }
+
+                        val array = JSONArray()
+                        array.put(obj)
+
+                        prefs.edit()
+                            .putString("profiles", array.toString())
+                            .apply()
+                    }
+                }
+
+                val cloudJobs =
+                    document.get("applications") as? List<*>
+
+                if (cloudJobs != null) {
+                    val array = JSONArray()
+
+                    cloudJobs.forEach {
+                        val map = it as? Map<*, *> ?: return@forEach
+                        val obj = JSONObject()
+
+                        map.forEach { (key, value) ->
+                            if (key != null) {
+                                obj.put(
+                                    key.toString(),
+                                    value ?: JSONObject.NULL
+                                )
+                            }
+                        }
+
+                        array.put(obj)
+                    }
+
+                    prefs.edit()
+                        .putString("applications", array.toString())
+                        .apply()
+                }
+
+                val cloudNotices =
+                    document.get("notifications") as? List<*>
+
+                if (cloudNotices != null) {
+                    val array = JSONArray()
+
+                    cloudNotices.forEach {
+                        val map = it as? Map<*, *> ?: return@forEach
+                        val obj = JSONObject()
+
+                        map.forEach { (key, value) ->
+                            if (key != null) {
+                                obj.put(
+                                    key.toString(),
+                                    value ?: JSONObject.NULL
+                                )
+                            }
+                        }
+
+                        array.put(obj)
+                    }
+
+                    prefs.edit()
+                        .putString("notifications", array.toString())
+                        .apply()
+                }
+
+                showPage("Home")
+            }
+    }
+
+    // --------------------------------------------------
+    // ACTIVITY START
+    // --------------------------------------------------
+
+   
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+
+    auth = FirebaseAuth.getInstance()
+    db = FirebaseFirestore.getInstance()
+
+    createNotificationChannel()
+
+    // Always open Home first
+    showPage("Home")
+
+    // Start background monitoring
+    NoticeWorker.schedule(this, 15)
+
+    // Sync data if user is logged in
+    if (auth.currentUser != null) {
+        syncCloudData()
+    }
+
+    requestNotificationPermission()
+    checkForAppUpdate(showNoUpdateMessage = false)
+}
+
+
+    // --------------------------------------------------
+    // NOTIFICATION PERMISSION
+    // --------------------------------------------------
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                 "ali_job_notices",
+                "ALI JOBMATE Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            )
+
+            channel.description =
+                "Job exam, result and notice notifications"
+
+            val manager =
+                getSystemService(Context.NOTIFICATION_SERVICE)
+                    as NotificationManager
+
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    501
+                )
+            }
+        }
+    }
+    // --------------------------------------------------
+// --------------------------------------------------
+// LOGIN CHECK
+// --------------------------------------------------
+
+
+private fun showLogin() {
+    currentPage = "Login"
+
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(24, 24, 24, 24)
+        setBackgroundColor(this@MainActivity.background)
+    }
+
+    val scroll = ScrollView(this)
+    val page = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+    }
+
+    val logo = ImageView(this).apply {
+        setImageResource(R.drawable.ic_launcher)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+    }
+
+    page.addView(logo, LinearLayout.LayoutParams(125, 125))
+
+    page.addView(label("ALI JOBMATE", 32f, navy, true))
+    page.addView(label(
+        "Track • Apply • Get Notified",
+        16f, ink, true
+    ))
+
+    val illustration = verticalCard().apply {
+        gravity = Gravity.CENTER
+        setPadding(18, 25, 18, 25)
+        background = rounded(Color.rgb(225, 238, 255), 22)
+    }
+
+    illustration.addView(label("🔎  JOBS  💻", 27f, navy, true))
+    illustration.addView(label(
+        "Your Smart Job Tracking Partner",
+        17f, ink, true
+    ))
+    illustration.addView(label(
+        "Save applications, get latest notices\nand never miss an opportunity!",
+        14f, muted, false
+    ))
+
+    page.addView(illustration)
+
+    page.addView(button("👤  Create Account") {
+        showCreateAccount()
+    })
+
+    val loginButton = button("➜  Login") {
+        showEmailLogin()
+    }
+    loginButton.setTextColor(navy)
+    loginButton.background = rounded(white, 18)
+    page.addView(loginButton)
+
+    page.addView(label("────────────  or  ────────────",
+        14f, muted, false))
+
+    val googleButton = button("🌐  Continue with Google") {
+        toast("Google Sign-In needs Firebase Google provider setup.")
+    }
+    googleButton.setTextColor(ink)
+    googleButton.background = rounded(white, 16)
+    page.addView(googleButton)
+
+    page.addView(label(
+        "Made for a Better Career 💙",
+        14f, navy, true
+    ))
+
+    scroll.addView(page)
+    root.addView(scroll)
+    setContentView(root)
+}
+
+private fun showEmailLogin() {
+    currentPage = "Login"
+
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(this@MainActivity.background)
+    }
+
+    val scroll = ScrollView(this)
+    val page = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(6, 18, 6, 24)
+    }
+
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(20, 26, 20, 30)
+        background = rounded(navy, 28)
+    }
+    val logo = ImageView(this).apply {
+        setImageResource(R.drawable.ic_launcher)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+    }
+    header.addView(logo, LinearLayout.LayoutParams(76, 76))
+    header.addView(label("ALI JOBMATE", 27f, white, true))
+    header.addView(label("Find • Apply • Track", 14f, white, false))
+    val headerParams = LinearLayout.LayoutParams(-1, -2)
+    headerParams.bottomMargin = 18
+    page.addView(header, headerParams)
+
+    val card = verticalCard().apply {
+        setPadding(8, 24, 8, 22)
+        background = rounded(white, 24)
+    }
+    card.addView(centerLabel("Welcome Back!", 27f, ink, true))
+    card.addView(centerLabel("Login to continue to your account", 14f, muted, false))
+
+    val email = authField("✉", "Email Address")
+    email.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
+        android.text.InputType.TYPE_CLASS_TEXT
+
+    val password = authField("🔒", "Password")
+    password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+    card.addView(email)
+    card.addView(password)
+
+    val showPassword = CheckBox(this).apply {
+        text = "Show Password"
+        textSize = 13f
+        setTextColor(muted)
+        setOnCheckedChangeListener { _, checked ->
+            val pos = password.selectionStart
+            password.transformationMethod =
+                if (checked) android.text.method.HideReturnsTransformationMethod.getInstance()
+                else android.text.method.PasswordTransformationMethod.getInstance()
+            password.setSelection(pos.coerceAtLeast(0))
+        }
+    }
+    card.addView(showPassword)
+
+    card.addView(button("Login") {
+        val e = email.text.toString().trim()
+        val p = password.text.toString()
+        if (e.isBlank() || p.isBlank()) {
+            toast("Enter email and password")
+            return@button
+        }
+        auth.signInWithEmailAndPassword(e, p)
+            .addOnSuccessListener {
+                val user = auth.currentUser
+                user?.reload()
+                    ?.addOnSuccessListener {
+                        if (auth.currentUser?.isEmailVerified == true) {
+                            syncCloudData()
+                            showPage("Home")
+                        } else {
+                            showEmailVerificationDialog()
+                        }
+                    }
+                    ?.addOnFailureListener {
+                        showEmailVerificationDialog()
+                    }
+            }
+            .addOnFailureListener { toast(it.message ?: "Login failed") }
+    })
+
+    card.addView(label("OR CONTINUE WITH", 12f, muted, true).apply {
+        gravity = Gravity.CENTER
+        textAlignment = View.TEXT_ALIGNMENT_CENTER
+        setPadding(0, 8, 0, 8)
+    })
+    val google = button("🌐  Continue with Google") {
+        toast("Google Sign-In needs Firebase Google provider setup.")
+    }
+    google.setTextColor(navy)
+    google.background = rounded(Color.rgb(239, 245, 255), 16)
+    card.addView(google)
+
+    card.addView(label("Forgot Password?", 14f, navy, true).apply {
+        gravity = Gravity.CENTER
+        setPadding(0, 12, 0, 12)
+        setOnClickListener {
+            val e = email.text.toString().trim()
+            if (e.isBlank()) toast("Enter your email first")
+            else auth.sendPasswordResetEmail(e)
+                .addOnSuccessListener { toast("Password reset email sent") }
+                .addOnFailureListener { toast(it.message ?: "Reset failed") }
+        }
+    })
+
+    card.addView(label("Don't have an account?  Create Account", 14f, navy, true).apply {
+        gravity = Gravity.CENTER
+        setPadding(0, 8, 0, 8)
+        setOnClickListener { showCreateAccount() }
+    })
+    card.addView(label("✓ Verify your email for full access", 12f, muted, false).apply {
+        gravity = Gravity.CENTER
+        textAlignment = View.TEXT_ALIGNMENT_CENTER
+    })
+
+    page.addView(card)
+    scroll.addView(page)
+    root.addView(scroll)
+    setContentView(root)
+}
+
+private fun showEmailVerificationDialog() {
+    val user = auth.currentUser
+    if (user == null) {
+        toast("Please login again.")
+        return
+    }
+
+    AlertDialog.Builder(this)
+        .setTitle("Email Verification Required")
+        .setMessage("Verify your email from the link sent to your inbox. After verification, tap “I've verified”.")
+        .setPositiveButton("I've verified") { _, _ ->
+            user.reload()
+                .addOnSuccessListener {
+                    if (auth.currentUser?.isEmailVerified == true) {
+                        syncCloudData()
+                        showPage("Home")
+                    } else {
+                        toast("Email is not verified yet. Check your inbox.")
+                    }
+                }
+                .addOnFailureListener {
+                    toast(it.message ?: "Could not check verification.")
+                }
+        }
+        .setNeutralButton("Resend email") { _, _ ->
+            user.sendEmailVerification()
+                .addOnSuccessListener {
+                    toast("Verification email sent again.")
+                }
+                .addOnFailureListener {
+                    toast(it.message ?: "Could not resend verification email.")
+                }
+        }
+        .setNegativeButton("Later", null)
+        .show()
+}
+
+private fun showCreateAccount() {
+    currentPage = "Create Account"
+
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(this@MainActivity.background)
+    }
+
+    val scroll = ScrollView(this)
+    val page = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(12, 18, 12, 24)
+    }
+
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(20, 24, 20, 28)
+        background = rounded(navy, 28)
+    }
+    val logo = ImageView(this).apply {
+        setImageResource(R.drawable.ic_launcher)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+    }
+    header.addView(logo, LinearLayout.LayoutParams(70, 70))
+    header.addView(label("ALI JOBMATE", 25f, white, true))
+    header.addView(label("Find • Apply • Track", 14f, white, false))
+    val headerParams = LinearLayout.LayoutParams(-1, -2)
+    headerParams.bottomMargin = 18
+    page.addView(header, headerParams)
+
+    val card = verticalCard().apply {
+        setPadding(12, 24, 12, 22)
+        background = rounded(white, 24)
+    }
+    card.addView(centerLabel("Create Account", 27f, ink, true))
+    card.addView(centerLabel("Start your job tracking journey", 14f, muted, false))
+
+    val email = authField("✉", "Email Address")
+    email.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+        android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+    val password = authField("🔒", "Password (minimum 6 characters)")
+    password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+    val confirm = authField("🔒", "Confirm Password")
+    confirm.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+    card.addView(email)
+    card.addView(password)
+    card.addView(confirm)
+
+    card.addView(button("Create Account") {
+        val e = email.text.toString().trim()
+        val p = password.text.toString()
+        val c = confirm.text.toString()
+        if (e.isBlank() || p.length < 6 || p != c) {
+            toast("Check email and passwords")
+            return@button
+        }
+        auth.createUserWithEmailAndPassword(e, p)
+            .addOnSuccessListener {
+                auth.currentUser?.sendEmailVerification()
+                    ?.addOnSuccessListener {
+                        saveCloudData()
+                        toast("Account created. Please verify your email.")
+                        showEmailLogin()
+                    }
+                    ?.addOnFailureListener { toast("Verification email failed.") }
+            }
+            .addOnFailureListener { toast(it.message ?: "Account creation failed") }
+    })
+
+    card.addView(label("Already have an account?  Login", 14f, navy, true).apply {
+        gravity = Gravity.CENTER
+        setPadding(0, 14, 0, 8)
+        setOnClickListener { showEmailLogin() }
+    })
+    card.addView(label("✓ Email verification required", 12f, muted, false).apply {
+        gravity = Gravity.CENTER
+    })
+
+    page.addView(card)
+    scroll.addView(page)
+    root.addView(scroll)
+    setContentView(root)
+}
+
+private fun authField(icon: String, hintText: String): EditText {
+    val density = resources.displayMetrics.density
+    fun dp(value: Int) = (value * density).toInt()
+    return EditText(this).apply {
+        hint = "$icon  $hintText"
+        textSize = 16f
+        setTextColor(ink)
+        setHintTextColor(muted)
+        setSingleLine(true)
+        maxLines = 1
+        // Give the input more usable width and height so long text scrolls less.
+        setHorizontallyScrolling(true)
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        includeFontPadding = true
+        minHeight = dp(68)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+        background = rounded(Color.rgb(247, 249, 255), dp(14))
+        setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
+        val params = LinearLayout.LayoutParams(-1, dp(68))
+        params.bottomMargin = dp(14)
+        layoutParams = params
+    }
+}
+
+    // --------------------------------------------------
+    // --------------------------------------------------
+    // MAIN PAGE
+    // --------------------------------------------------
+
+    private fun requireLogin(action: () -> Unit) {
+        val user = auth.currentUser
+        if (user == null || !user.isEmailVerified) {
+            showEmailLogin()
+            toast("Please login and verify your email first.")
+        } else {
+            action()
+        }
+    }
+
+    private fun showPage(page: String) {
+        if (page != "Home" && page != "About") {
+            val user = auth.currentUser
+            if (user == null || !user.isEmailVerified) {
+                showLogin()
+                toast("Login and verify your email first.")
+                return
+            }
+        }
+        currentPage = page
+
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+setBackgroundColor(this@MainActivity.background)        }
+
+val header = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding(16, 14, 16, 14)
+    setBackgroundColor(navy)
+}
+
+val menuButton = TextView(this).apply {
+    text = "☰"
+    textSize = 30f
+    setTextColor(white)
+    gravity = Gravity.CENTER
+    setPadding(8, 4, 18, 4)
+
+    setOnClickListener {
+        if (menuDialog?.isShowing == true) {
+            menuDialog?.dismiss()
+            menuDialog = null
+            return@setOnClickListener
+        }
+
+        val user = auth.currentUser
+        val loggedIn = user != null && user.isEmailVerified
+        val menuItems = if (loggedIn) {
+            listOf(
+                Triple("⌂", "Home", "Dashboard"),
+                Triple("▣", "Jobs", "Saved job applications"),
+                Triple("♢", "Notification", "Job updates and alerts"),
+                Triple("▤", "Job Builder", "CV, photo and signature tools"),
+                Triple("♙", "Profile", "Personal information"),
+                Triple("ⓘ", "About", "About ALI JOBMATE"),
+                Triple("⇥", "Logout", "Sign out from your account")
+            )
+        } else {
+            listOf(
+                Triple("⌂", "Home", "Dashboard"),
+                Triple("⇥", "Login", "Login to your account"),
+                Triple("+", "Create Account", "Create a new account"),
+                Triple("ⓘ", "About", "About ALI JOBMATE")
+            )
+        }
+
+        val drawer = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+        }
+        val drawerHeader = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 26, 14, 18)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(navy, navyLight)
+            )
+        }
+        val drawerTop = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        drawerTop.addView(label("ALI JOBMATE", 19f, white, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val closeButton = TextView(this@MainActivity).apply {
+            text = "×"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(8, 0, 4, 4)
+            setOnClickListener { menuDialog?.dismiss() }
+        }
+        drawerTop.addView(closeButton, LinearLayout.LayoutParams(38, 38))
+        drawerHeader.addView(drawerTop)
+        drawerHeader.addView(label(
+            if (loggedIn) "Welcome back!" else "Your Smart Career Companion",
+            12f, Color.rgb(225, 237, 255), false
+        ))
+        drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
+
+        val menuScroll = ScrollView(this@MainActivity)
+        val menuList = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10, 14, 10, 12)
+        }
+        menuItems.forEach { item ->
+            val menuRow = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(8, 9, 8, 9)
+                minimumHeight = (resources.displayMetrics.density * 58).toInt()
+                background = rounded(
+                    if (item.second == "Logout") Color.rgb(255, 247, 247)
+                    else Color.rgb(247, 250, 255), 12
+                )
+                isClickable = true
+                isFocusable = true
+                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            }
+            val menuIcon = TextView(this@MainActivity).apply {
+                text = item.first
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(if (item.second == "Logout") Color.rgb(202, 104, 104) else Color.rgb(88, 137, 195))
+                isClickable = false
+                isFocusable = false
+            }
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(36, 40))
+            val menuText = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(7, 0, 0, 0)
+                isClickable = false
+                isFocusable = false
+            }
+            menuText.addView(label(
+                item.second, 14f,
+                if (item.second == "Logout") Color.rgb(185, 82, 82) else Color.rgb(44, 62, 86), true
+            ))
+            menuText.addView(label(item.third, 10f, Color.rgb(135, 147, 163), false))
+            menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
+            menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 })
+
+            val selectMenuItem = {
+                menuDialog?.dismiss()
+                when (item.second) {
+                    "Home" -> showPage("Home")
+                    "Login" -> showEmailLogin()
+                    "Create Account" -> showCreateAccount()
+                    "Jobs" -> showPage("Jobs")
+                    "Notification" -> showPage("Notices")
+                    "Job Builder" -> showPage("Job Builder")
+                    "Profile" -> showPage("Profile")
+                    "About" -> showPage("About")
+                    "Logout" -> {
+                        auth.signOut()
+                        showPage("Home")
+                        toast("Logged out successfully")
+                    }
+                }
+            }
+            menuRow.setOnClickListener { selectMenuItem() }
+        }
+
+        val updateRow = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8, 10, 8, 10)
+            minimumHeight = (resources.displayMetrics.density * 56).toInt()
+            background = rounded(Color.rgb(235, 244, 255), 12)
+            isClickable = true
+            isFocusable = true
+        }
+        val updateIcon = TextView(this@MainActivity).apply {
+            text = "↻"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(83, 137, 205))
+            isClickable = false
+        }
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(36, 40))
+        val updateText = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(7, 0, 0, 0)
+            isClickable = false
+        }
+        updateText.addView(label("Apps Update Now", 14f, Color.rgb(48, 75, 112), true))
+        updateText.addView(label("Check latest version", 10f, Color.rgb(135, 147, 163), false))
+        updateRow.addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
+        updateRow.setOnClickListener {
+            menuDialog?.dismiss()
+            checkForAppUpdate(showNoUpdateMessage = true)
+        }
+        menuList.addView(updateRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 4 })
+
+        menuScroll.addView(menuList)
+        drawer.addView(menuScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val versionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "2.2"
+        } catch (_: Exception) { "2.2" }
+        val footer = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14, 8, 14, 12)
+        }
+        footer.addView(label("Version $versionName", 10f, Color.rgb(150, 160, 175), false))
+        drawer.addView(footer)
+
+        menuDialog = Dialog(this@MainActivity)
+        menuDialog?.setContentView(drawer)
+        menuDialog?.setCanceledOnTouchOutside(true)
+        menuDialog?.setCancelable(true)
+        menuDialog?.setOnDismissListener { menuDialog = null }
+        menuDialog?.show()
+        menuDialog?.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setGravity(Gravity.LEFT or Gravity.TOP)
+            setLayout(
+                (resources.displayMetrics.density * 224).toInt(),
+                android.view.WindowManager.LayoutParams.MATCH_PARENT
+            )
+            attributes = attributes.apply {
+                dimAmount = 0.38f
+                windowAnimations = android.R.style.Animation_Activity
+            }
+        }
+    }
+}
+header.addView(menuButton)
+
+val titleBox = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+}
+
+titleBox.addView(label(
+    "ALI JOBMATE",
+    22f,
+    white,
+    true
+))
+
+titleBox.addView(label(
+    "Your Smart Career Companion",
+    12f,
+    Color.LTGRAY,
+    false
+))
+
+header.addView(
+    titleBox,
+    LinearLayout.LayoutParams(0, -2, 1f)
+)
+
+root.addView(header)
+
+        val scroll = ScrollView(this)
+
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 18, 16, 20)
+        }
+
+        scroll.addView(content)
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        when (page) {
+            "Home" -> showHome()
+            "Profile" -> showProfile()
+            "Jobs" -> showJobs()
+            "Notices" -> showNotices()
+            "Job Builder" -> showJobBuilder()
+            "About" -> showAbout()
+        }
+
+        root.addView(bottomNavigation())
+        setContentView(root)
+    }
+
+    // --------------------------------------------------
+    // HOME DASHBOARD
+    // --------------------------------------------------
+
+    
+private fun showHome() {
+    val p = profile()
+    val name = p.optString("name", "Job Seeker")
+        .ifBlank { "Job Seeker" }
+
+    // Welcome section
+    val welcome = verticalCard()
+    welcome.setPadding(18, 18, 18, 18)
+    welcome.background = GradientDrawable(
+        GradientDrawable.Orientation.LEFT_RIGHT,
+        intArrayOf(navy, navyLight)
+    ).apply {
+        cornerRadius = 22f
+    }
+
+    welcome.addView(centerLabel(
+        "WELCOME BACK 👋",
+        12f,
+        Color.LTGRAY,
+        true
+    ))
+
+    welcome.addView(centerLabel(
+        name,
+        23f,
+        white,
+        true
+    ))
+
+    welcome.addView(centerLabel(
+        "Your career journey starts here.",
+        13f,
+        white,
+        false
+    ))
+
+    content.addView(welcome)
+
+    // Overview
+    heading("Overview")
+
+    val jobs = applications().length()
+    val noticeCount = notices().length()
+
+    val stats = listOf(
+        "Applications" to jobs.toString(),
+        "New Notices" to noticeCount.toString(),
+        "Upcoming Exams" to "0",
+        "Results" to "0"
+    )
+
+    val overviewColors = listOf(
+        Color.rgb(229, 242, 255), // soft blue
+        Color.rgb(230, 248, 239), // soft green
+        Color.rgb(255, 245, 224), // soft amber
+        Color.rgb(243, 235, 255)  // soft violet
+    )
+    val overviewIcons = listOf("📋", "🔔", "📅", "🏆")
+
+    for (i in stats.indices step 2) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        for (j in i until minOf(i + 2, stats.size)) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(10, 12, 10, 12)
+                background = rounded(overviewColors[j], 16).apply {
+                    setStroke(
+                        (resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                        Color.rgb(218, 228, 242)
+                    )
+                }
+                elevation = 1.5f
+                addView(centerLabel(
+                    "${overviewIcons[j]}  ${stats[j].first}",
+                    14f,
                     ink,
                     true
                 ))
                 addView(centerLabel(
                     stats[j].second,
-                    25f,
+                    32f,
                     navy,
                     true
                 ))
@@ -1107,7 +2202,7 @@ private fun showHome() {
 
             row.addView(
                 card,
-                LinearLayout.LayoutParams(0, 94, 1f).apply {
+                LinearLayout.LayoutParams(0, 160, 1f).apply {
                     if (j == i) marginEnd = 6
                     else marginStart = 6
                     bottomMargin = 12
@@ -1178,7 +2273,7 @@ private fun showHome() {
                 shortcut.second,
                 shortcutColors[colorIndex.coerceAtMost(shortcutColors.lastIndex)]
             )
-            val params = LinearLayout.LayoutParams(0, 126, 1f)
+            val params = LinearLayout.LayoutParams(0, 148, 1f)
             if (index == 0) params.marginEnd = 8
             else params.marginStart = 8
             params.bottomMargin = 16
@@ -1657,16 +2752,32 @@ private fun showHome() {
             background = rounded(white, 18)
         }
 
-        heading("New Job Application")
+        val formHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(2, 4, 2, 12)
+        }
+        val formTitle = label("New Job Application", 19f, navy, true)
+        formHeader.addView(formTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        val closeButton = TextView(this).apply {
+            text = "✕"
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(navy)
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(235, 241, 249), 12)
+            isClickable = true
+            isFocusable = true
+            setPadding(12, 6, 12, 6)
+            setOnClickListener { showPage("Jobs") }
+        }
+        formHeader.addView(closeButton, LinearLayout.LayoutParams(
+            (44 * resources.displayMetrics.density).toInt(),
+            (44 * resources.displayMetrics.density).toInt()
+        ))
+        box.addView(formHeader)
 
-        listOf(
-            organization,
-            post,
-            url,
-            roll,
-            userId,
-            examDate
-        ).forEach {
+        listOf(organization, post, url, roll, userId, examDate).forEach {
             box.addView(it)
         }
 
