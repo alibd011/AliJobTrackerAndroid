@@ -958,32 +958,34 @@ private fun showHome() {
     // Quick access
     heading("Quick Access")
 
-    quickAccess("📋  My Applications") {
-        showPage("Jobs")
-    }
+    val shortcuts: List<Pair<String, () -> Unit>> = listOf(
+        "📋\nMy Applications" to { showPage("Jobs") },
+        "🔔\nNotice Center" to { showPage("Notices") },
+        "📅\nExam Schedule" to { requireLogin { showPage("Jobs") } },
+        "🏆\nResults" to { requireLogin { showPage("Notices") } },
+        "📝\nMy Profile" to { requireLogin { showPage("Profile") } },
+        "🌐\nTeletalk Auto Fill" to { requireLogin { showTeletalk() } },
+        "🤖\nAI Career Assistant" to { requireLogin { showCareerAssistant() } }
+    )
 
-    quickAccess("🔔  Notice Center") {
-        showPage("Notices")
-    }
-
-    quickAccess("📅  Exam Schedule") {
-        requireLogin { showPage("Jobs") }
-    }
-
-    quickAccess("🏆  Results") {
-        requireLogin { showPage("Notices") }
-    }
-
-    quickAccess("📝  My Profile") {
-        requireLogin { showPage("Profile") }
-    }
-
-    quickAccess("🌐  Teletalk Auto Fill") {
-        requireLogin { showTeletalk() }
-    }
-
-    quickAccess("🤖  AI Career Assistant") {
-        requireLogin { showCareerAssistant() }
+    shortcuts.chunked(2).forEach { pair ->
+        val shortcutRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        pair.forEachIndexed { index, shortcut ->
+            val tile = quickAccess(shortcut.first, shortcut.second)
+            val params = LinearLayout.LayoutParams(0, 112, 1f)
+            if (index == 0) params.marginEnd = 7
+            else params.marginStart = 7
+            params.bottomMargin = 14
+            shortcutRow.addView(tile, params)
+        }
+        if (pair.size == 1) {
+            shortcutRow.addView(View(this), LinearLayout.LayoutParams(0, 112, 1f).apply {
+                marginStart = 7
+            })
+        }
+        content.addView(shortcutRow)
     }
 
     // App update card
@@ -1812,23 +1814,21 @@ private fun showHome() {
     private fun quickAccess(
         title: String,
         action: () -> Unit
-    ) {
-        val item = TextView(this).apply {
-            text = "›   $title"
-            textSize = 14f
-            setTextColor(ink)
-            setPadding(16, 15, 16, 15)
-            background = rounded(white, 12)
+    ): TextView {
+        return TextView(this).apply {
+            text = title
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(navy)
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            setPadding(10, 14, 10, 14)
+            background = rounded(Color.rgb(239, 245, 255), 18)
+            elevation = 3f
+            isClickable = true
+            isFocusable = true
             setOnClickListener { action() }
         }
-
-        val params = LinearLayout.LayoutParams(
-            -1,
-            -2
-        )
-        params.bottomMargin = 9
-
-        content.addView(item, params)
     }
 
     private fun verticalCard(): LinearLayout {
