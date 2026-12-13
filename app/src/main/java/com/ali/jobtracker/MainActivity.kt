@@ -33,6 +33,8 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity() {
 
@@ -47,6 +49,8 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
 
     private var currentPage = "Home"
+    private var menuDialog: Dialog? = null
+    private var updateDialogShowing = false
     private var webView: WebView? = null
     private var pendingResizeWidth = 0
     private var pendingResizeHeight = 0
@@ -309,6 +313,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
     }
 
     requestNotificationPermission()
+    checkForAppUpdate(showNoUpdateMessage = false)
 }
 
 
@@ -760,136 +765,96 @@ val menuButton = TextView(this).apply {
     setPadding(8, 4, 18, 4)
 
     setOnClickListener {
-        var menuDialog: Dialog? = null
-        val user = auth.currentUser
-        val loggedIn = user != null && user.isEmailVerified
-        val menuItems = if (loggedIn) {
-            listOf(
-                Triple("⌂", "Home", "Dashboard"),
-                Triple("▣", "Jobs", "Saved job applications"),
-                Triple("♢", "Notification", "Job updates and alerts"),
-                Triple("▤", "Job Builder", "CV, photo and signature tools"),
-                Triple("♙", "Profile", "Personal information"),
-                Triple("ⓘ", "About", "About ALI JOBMATE"),
-                Triple("⇥", "Logout", "Sign out from your account")
-            )
-        } else {
-            listOf(
-                Triple("⌂", "Home", "Dashboard"),
-                Triple("⇥", "Login", "Login to your account"),
-                Triple("+", "Create Account", "Create a new account"),
-                Triple("ⓘ", "About", "About ALI JOBMATE")
-            )
+        if (menuDialog?.isShowing == true) {
+            menuDialog?.dismiss()
+            menuDialog = null
+            return@setOnClickListener
         }
 
         val drawer = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(white)
+            setPadding(12, 14, 12, 14)
+            setBackgroundColor(Color.WHITE)
         }
-        val drawerHeader = LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 30, 16, 20)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(navy, navyLight)
-            )
-        }
-        drawerHeader.addView(label("ALI JOBMATE", 23f, white, true))
-        drawerHeader.addView(label(
-            if (loggedIn) "Welcome back!" else "Your Smart Career Companion",
-            13f, Color.WHITE, false
-        ))
-        drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
 
-        val menuScroll = ScrollView(this@MainActivity)
-        val menuList = LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(12, 16, 12, 16)
+        val drawerTop = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        menuItems.forEach { item ->
-            val menuRow = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(9, 10, 9, 10)
-                minimumHeight = (resources.displayMetrics.density * 62).toInt()
-                background = rounded(
-                    if (item.second == "Logout") Color.rgb(255, 248, 248)
-                    else Color.rgb(249, 251, 255), 12
-                )
-                isClickable = true
-                isFocusable = true
-                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-            }
-            val menuIcon = TextView(this@MainActivity).apply {
-                text = item.first
-                textSize = 23f
-                gravity = Gravity.CENTER
-                setTextColor(if (item.second == "Logout") Color.rgb(205, 92, 92) else Color.rgb(91, 137, 194))
-                isClickable = false
-                isFocusable = false
-            }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(42, 42))
-            val menuText = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(10, 0, 0, 0)
-                isClickable = false
-                isFocusable = false
-            }
-            menuText.addView(label(
-                item.second, 15f,
-                if (item.second == "Logout") Color.rgb(190, 82, 82) else Color.rgb(44, 62, 86), true
-            ))
-            menuText.addView(label(item.third, 11f, Color.rgb(135, 147, 163), false))
-            menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
-            menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = 9
-            })
-            val selectMenuItem = {
+        val drawerTitle = label("ALI JOBMATE", 17f, navy, true)
+        drawerTop.addView(drawerTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        val closeButton = TextView(this@MainActivity).apply {
+            text = "×"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(110, 125, 148))
+            setPadding(12, 0, 8, 4)
+            setOnClickListener {
                 menuDialog?.dismiss()
-                when (item.second) {
-                    "Home" -> showPage("Home")
-                    "Login" -> showEmailLogin()
-                    "Create Account" -> showCreateAccount()
-                    "Jobs" -> showPage("Jobs")
-                    "Notification" -> showPage("Notices")
-                    "Job Builder" -> showPage("Job Builder")
-                    "Profile" -> showPage("Profile")
-                    "About" -> showPage("About")
-                    "Logout" -> {
-                        auth.signOut()
-                        showPage("Home")
-                        toast("Logged out successfully")
-                    }
-                }
+                menuDialog = null
             }
-            menuRow.setOnClickListener { selectMenuItem() }
-            menuIcon.setOnClickListener { selectMenuItem() }
-            menuText.setOnClickListener { selectMenuItem() }
         }
-        menuScroll.addView(menuList)
-        drawer.addView(menuScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        drawerTop.addView(closeButton, LinearLayout.LayoutParams(42, 42))
+        drawer.addView(drawerTop)
+
+        val updateRow = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 12, 12, 12)
+            background = rounded(Color.rgb(239, 246, 255), 14)
+            isClickable = true
+            isFocusable = true
+        }
+        val updateIcon = TextView(this@MainActivity).apply {
+            text = "↻"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(83, 137, 205))
+        }
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(42, 44))
+        val updateText = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8, 0, 0, 0)
+        }
+        updateText.addView(label("Apps Update Now", 15f, Color.rgb(48, 75, 112), true))
+        updateRow.addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
+        updateRow.setOnClickListener {
+            menuDialog?.dismiss()
+            menuDialog = null
+            checkForAppUpdate(showNoUpdateMessage = true)
+        }
+        drawer.addView(updateRow, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = 18
+        })
+
+        val versionSpace = View(this@MainActivity)
+        drawer.addView(versionSpace, LinearLayout.LayoutParams(1, 0, 1f))
+        val versionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "2.1"
+        } catch (_: Exception) { "2.1" }
+        drawer.addView(label("Version $versionName", 11f, Color.rgb(150, 160, 175), false))
 
         menuDialog = Dialog(this@MainActivity)
         menuDialog?.setContentView(drawer)
         menuDialog?.setCanceledOnTouchOutside(true)
         menuDialog?.setCancelable(true)
+        menuDialog?.setOnDismissListener { menuDialog = null }
         menuDialog?.show()
         menuDialog?.window?.apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setGravity(Gravity.LEFT or Gravity.TOP)
             setLayout(
-                (resources.displayMetrics.density * 240).toInt(),
+                (resources.displayMetrics.density * 224).toInt(),
                 android.view.WindowManager.LayoutParams.MATCH_PARENT
             )
             attributes = attributes.apply {
-                dimAmount = 0.45f
+                dimAmount = 0.38f
                 windowAnimations = android.R.style.Animation_Activity
             }
         }
     }
 }
-
 header.addView(menuButton)
 
 val titleBox = LinearLayout(this).apply {
@@ -1096,24 +1061,96 @@ private fun showHome() {
         content.addView(shortcutRow)
     }
 
-    // App update card
-    heading("App Update")
+    // App updates are available from the hamburger sidebar.
 
-    val updateCard = verticalCard()
-    updateCard.addView(centerLabel(
-        "Keep ALI JOBMATE updated",
-        15f,
-        navy,
-        true
-    ))
-
-    updateCard.addView(button("Check for Updates") {
-        toast("Update checking will be activated in the next step.")
-    })
-
-    content.addView(updateCard)
 }
 
+
+    private fun checkForAppUpdate(showNoUpdateMessage: Boolean) {
+        Thread {
+            var latestVersion = ""
+            var downloadUrl = ""
+            var mandatory = false
+            var releaseNotes = ""
+            try {
+                val connection = (URL("https://api.github.com/repos/alibd011/AliJobTrackerAndroid/releases/latest").openConnection() as HttpURLConnection)
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("User-Agent", "ALI-JOBMATE-Android")
+                val response = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val release = JSONObject(response)
+                latestVersion = release.optString("tag_name", "").removePrefix("v")
+                releaseNotes = release.optString("body", "")
+                mandatory = releaseNotes.contains("[mandatory]", true) ||
+                    releaseNotes.contains("mandatory=true", true)
+                val assets = release.optJSONArray("assets") ?: JSONArray()
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name", "")
+                    if (name.endsWith(".apk", true)) {
+                        downloadUrl = asset.optString("browser_download_url", "")
+                        break
+                    }
+                }
+            } catch (_: Exception) {
+                // No published release or network unavailable: keep the app quiet.
+            }
+
+            runOnUiThread {
+                if (latestVersion.isBlank() || downloadUrl.isBlank()) {
+                    if (showNoUpdateMessage) toast("No update available.")
+                    return@runOnUiThread
+                }
+                val currentVersion = try {
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+                } catch (_: Exception) { "0" }
+                if (!isNewerVersion(latestVersion, currentVersion)) {
+                    if (showNoUpdateMessage) toast("Your app is up to date.")
+                    return@runOnUiThread
+                }
+                if (updateDialogShowing || isFinishing) return@runOnUiThread
+                updateDialogShowing = true
+                val message = releaseNotes.substringBefore("\n\n").ifBlank {
+                    "A new version of ALI JOBMATE is available."
+                }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("ALI JOBMATE Update")
+                    .setMessage("Version $latestVersion is available.\n\n$message")
+                    .setPositiveButton("Update Now") { _, _ ->
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)))
+                        } catch (_: Exception) {
+                            toast("Unable to open the download link.")
+                        }
+                        updateDialogShowing = false
+                    }
+                    .setCancelable(!mandatory)
+                    .create()
+                if (!mandatory) {
+                    dialog.setButton(AlertDialog.BUTTON_NEGATIVE, "×") { d, _ -> d.dismiss() }
+                }
+                dialog.setOnDismissListener { updateDialogShowing = false }
+                dialog.show()
+                dialog.setCancelable(!mandatory)
+                dialog.setCanceledOnTouchOutside(!mandatory)
+            }
+        }.start()
+    }
+
+    private fun isNewerVersion(latest: String, current: String): Boolean {
+        val latestParts = latest.split(".", "-", "+").map { it.toIntOrNull() ?: 0 }
+        val currentParts = current.split(".", "-", "+").map { it.toIntOrNull() ?: 0 }
+        val count = maxOf(latestParts.size, currentParts.size)
+        for (i in 0 until count) {
+            val a = latestParts.getOrElse(i) { 0 }
+            val b = currentParts.getOrElse(i) { 0 }
+            if (a != b) return a > b
+        }
+        return false
+    }
 
     // --------------------------------------------------
     // ABOUT
