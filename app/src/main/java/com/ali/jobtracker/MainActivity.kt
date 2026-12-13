@@ -339,3 +339,1128 @@ class MainActivity : Activity() {
             }
         }
     }
+    // --------------------------------------------------
+    // LOGIN / GUEST MODE
+    // --------------------------------------------------
+
+    private fun showLogin() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(28, 30, 28, 30)
+            setBackgroundColor(background)
+        }
+
+        val logo = TextView(this).apply {
+            text = "ALI JOBMATE"
+            textSize = 30f
+            setTextColor(navy)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+
+        root.addView(logo)
+
+        root.addView(label(
+            "Your Smart Career Companion",
+            15f,
+            muted,
+            false
+        ))
+
+        val space = View(this)
+        root.addView(
+            space,
+            LinearLayout.LayoutParams(1, 35)
+        )
+
+        val email = editField("Email address")
+        root.addView(email)
+
+        val password = editField("Password")
+        password.inputType =
+            android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        root.addView(password)
+
+        root.addView(button("Login") {
+            val e = email.text.toString().trim()
+            val p = password.text.toString()
+
+            if (e.isBlank() || p.isBlank()) {
+                toast("Enter email and password")
+                return@button
+            }
+
+            auth.signInWithEmailAndPassword(e, p)
+                .addOnSuccessListener {
+                    syncCloudData()
+                    showPage("Home")
+                }
+                .addOnFailureListener {
+                    toast(it.message ?: "Login failed")
+                }
+        })
+
+        root.addView(button("Create Account") {
+            val e = email.text.toString().trim()
+            val p = password.text.toString()
+
+            if (e.isBlank() || p.length < 6) {
+                toast("Enter valid email and password (minimum 6 characters)")
+                return@button
+            }
+
+            auth.createUserWithEmailAndPassword(e, p)
+                .addOnSuccessListener {
+                    auth.currentUser?.sendEmailVerification()
+                    saveCloudData()
+                    showPage("Home")
+                    toast("Account created. Please verify your email.")
+                }
+                .addOnFailureListener {
+                    toast(it.message ?: "Account creation failed")
+                }
+        })
+
+        root.addView(button("Continue as Guest") {
+            auth.signInAnonymously()
+                .addOnSuccessListener {
+                    showPage("Home")
+                }
+                .addOnFailureListener {
+                    toast(it.message ?: "Guest mode failed")
+                }
+        })
+
+        setContentView(root)
+    }
+
+    // --------------------------------------------------
+    // MAIN PAGE
+    // --------------------------------------------------
+
+    private fun showPage(page: String) {
+        currentPage = page
+
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(background)
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 20, 20, 18)
+            setBackgroundColor(navy)
+        }
+
+        header.addView(label(
+            "ALI JOBMATE",
+            22f,
+            white,
+            true
+        ))
+
+        header.addView(label(
+            "Your Smart Career Companion",
+            12f,
+            Color.LTGRAY,
+            false
+        ))
+
+        root.addView(header)
+
+        val scroll = ScrollView(this)
+
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 18, 16, 20)
+        }
+
+        scroll.addView(content)
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        when (page) {
+            "Home" -> showHome()
+            "Profile" -> showProfile()
+            "Jobs" -> showJobs()
+            "Notices" -> showNotices()
+        }
+
+        root.addView(bottomNavigation())
+        setContentView(root)
+    }
+
+    // --------------------------------------------------
+    // HOME DASHBOARD
+    // --------------------------------------------------
+
+    private fun showHome() {
+        val p = profile()
+        val name = p.optString("name", "")
+
+        heading(
+            if (name.isNotBlank()) "Welcome, $name" else "Welcome!"
+        )
+
+        paragraph(
+            "Stay organized. Stay prepared. Move closer to your career goals."
+        )
+
+        rowButtons(
+            "＋ Add Job",
+            "Create CV"
+        ) {
+            if (it == 0) {
+                showPage("Jobs")
+                showAddJob()
+            } else {
+                showCV()
+            }
+        }
+
+        heading("Overview")
+
+        val jobs = applications()
+        val newNotices = notices().length
+
+        val overview = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        overview.addView(
+            statCard("Total Applications", jobs.length.toString()),
+            LinearLayout.LayoutParams(0, 105, 1f)
+        )
+
+        val gap = View(this)
+        overview.addView(
+            gap,
+            LinearLayout.LayoutParams(10, 1)
+        )
+
+        overview.addView(
+            statCard("New Notices", newNotices.toString()),
+            LinearLayout.LayoutParams(0, 105, 1f)
+        )
+
+        content.addView(overview)
+
+        heading("Quick Access")
+
+        quickAccess("Education") {
+            showPage("Profile")
+        }
+
+        quickAccess("Exam Schedule") {
+            showPage("Jobs")
+        }
+
+        quickAccess("Results") {
+            showPage("Notices")
+        }
+
+        quickAccess("Notice Center") {
+            showPage("Notices")
+        }
+
+        quickAccess("Teletalk Auto Fill") {
+            showTeletalk()
+        }
+
+        quickAccess("AI Career Assistant") {
+            showCareerAssistant()
+        }
+    }
+
+    // --------------------------------------------------
+    // BOTTOM NAVIGATION
+    // --------------------------------------------------
+
+    private fun bottomNavigation(): LinearLayout {
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(5, 8, 5, 8)
+            setBackgroundColor(white)
+        }
+
+        val pages = listOf(
+            "Home",
+            "Profile",
+            "Jobs",
+            "Notices"
+        )
+
+        pages.forEach { page ->
+            val item = TextView(this).apply {
+                text = page
+                textSize = 12f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(
+                    if (currentPage == page) teal else muted
+                )
+                setPadding(4, 10, 4, 10)
+
+                setOnClickListener {
+                    showPage(page)
+                }
+            }
+
+            nav.addView(
+                item,
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+        }
+
+        return nav
+    }
+        // --------------------------------------------------
+    // PROFILE
+    // --------------------------------------------------
+
+    private fun showProfile() {
+        heading("My Profile")
+        paragraph("Your single profile is used for job applications, CV and Teletalk Auto Fill.")
+
+        val p = profile()
+
+        val name = editField("Full Name (English)")
+        name.setText(p.optString("name"))
+
+        val banglaName = editField("Full Name (Bangla)")
+        banglaName.setText(p.optString("banglaName"))
+
+        val father = editField("Father's Name")
+        father.setText(p.optString("father"))
+
+        val mother = editField("Mother's Name")
+        mother.setText(p.optString("mother"))
+
+        val dob = editField("Date of Birth (DD-MM-YYYY)")
+        dob.setText(p.optString("dob"))
+
+        val mobile = editField("Mobile Number")
+        mobile.setText(p.optString("mobile"))
+
+        val email = editField("Email")
+        email.setText(p.optString("email"))
+
+        val nid = editField("NID Number")
+        nid.setText(p.optString("nid"))
+
+        val present = editField("Present Address")
+        present.setText(p.optString("presentAddress"))
+
+        val permanent = editField("Permanent Address")
+        permanent.setText(p.optString("permanentAddress"))
+
+        listOf(
+            name,
+            banglaName,
+            father,
+            mother,
+            dob,
+            mobile,
+            email,
+            nid,
+            present,
+            permanent
+        ).forEach {
+            content.addView(it)
+        }
+
+        heading("Education Information")
+
+        val educationContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        content.addView(educationContainer)
+
+        val educationArray =
+            p.optJSONArray("education") ?: JSONArray()
+
+        for (i in 0 until educationArray.length()) {
+            val obj = educationArray.optJSONObject(i) ?: continue
+            addEducationForm(educationContainer, obj)
+        }
+
+        content.addView(button("+ Add Education") {
+            addEducationForm(educationContainer, JSONObject())
+        })
+
+        content.addView(button("Save Profile") {
+            val updated = JSONObject()
+
+            updated.put("name", name.text.toString().trim())
+            updated.put("banglaName", banglaName.text.toString().trim())
+            updated.put("father", father.text.toString().trim())
+            updated.put("mother", mother.text.toString().trim())
+            updated.put("dob", dob.text.toString().trim())
+            updated.put("mobile", mobile.text.toString().trim())
+            updated.put("email", email.text.toString().trim())
+            updated.put("nid", nid.text.toString().trim())
+            updated.put("presentAddress", present.text.toString().trim())
+            updated.put("permanentAddress", permanent.text.toString().trim())
+
+            val savedEducation = JSONArray()
+
+            for (i in 0 until educationContainer.childCount) {
+                val item = educationContainer.getChildAt(i)
+                    as? LinearLayout ?: continue
+
+                val fields = mutableListOf<EditText>()
+
+                for (j in 0 until item.childCount) {
+                    val child = item.getChildAt(j)
+                    if (child is EditText) fields.add(child)
+                }
+
+                if (fields.size >= 7) {
+                    val degree = fields[0].text.toString().trim()
+                    if (degree.isNotBlank()) {
+                        val edu = JSONObject()
+                        edu.put("degree", degree)
+                        edu.put("institute", fields[1].text.toString())
+                        edu.put("board", fields[2].text.toString())
+                        edu.put("subject", fields[3].text.toString())
+                        edu.put("year", fields[4].text.toString())
+                        edu.put("result", fields[5].text.toString())
+                        edu.put("roll", fields[6].text.toString())
+                        savedEducation.put(edu)
+                    }
+                }
+            }
+
+            updated.put("education", savedEducation)
+            saveProfile(updated)
+
+            toast("Profile saved successfully")
+        })
+
+        content.addView(button("Import from Education Board Result") {
+            toast("Education result import will be connected in the next integration step.")
+        })
+
+        content.addView(button("Logout") {
+            AlertDialog.Builder(this)
+                .setTitle("Logout")
+                .setMessage("Are you sure you want to logout?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Logout") { _, _ ->
+                    auth.signOut()
+                    showLogin()
+                }
+                .show()
+        })
+    }
+
+    private fun addEducationForm(
+        container: LinearLayout,
+        old: JSONObject
+    ) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 12, 12, 12)
+            background = rounded(Color.WHITE, 12)
+        }
+
+        val degree = editField("Degree / Exam (JSC / SSC / HSC / Diploma...)")
+        degree.setText(old.optString("degree"))
+
+        val institute = editField("Institute Name")
+        institute.setText(old.optString("institute"))
+
+        val board = editField("Board / University")
+        board.setText(old.optString("board"))
+
+        val subject = editField("Group / Subject")
+        subject.setText(old.optString("subject"))
+
+        val year = editField("Passing Year")
+        year.setText(old.optString("year"))
+
+        val result = editField("GPA / CGPA / Result")
+        result.setText(old.optString("result"))
+
+        val roll = editField("Roll Number")
+        roll.setText(old.optString("roll"))
+
+        listOf(
+            degree,
+            institute,
+            board,
+            subject,
+            year,
+            result,
+            roll
+        ).forEach {
+            box.addView(it)
+        }
+
+        box.addView(button("Remove Education") {
+            container.removeView(box)
+        })
+
+        val params = LinearLayout.LayoutParams(
+            -1,
+            -2
+        )
+        params.bottomMargin = 12
+
+        container.addView(box, params)
+    }
+
+    // --------------------------------------------------
+    // JOB APPLICATIONS
+    // --------------------------------------------------
+
+    private fun showJobs() {
+        heading("Job Applications")
+        paragraph("Save your applications and keep track of exam and result updates.")
+
+        content.addView(button("+ Add Job Application") {
+            showAddJob()
+        })
+
+        val array = applications()
+
+        if (array.length() == 0) {
+            paragraph("No job applications added yet.")
+        }
+
+        for (i in array.length() - 1 downTo 0) {
+            val job = array.optJSONObject(i) ?: continue
+
+            val card = verticalCard()
+
+            card.addView(label(
+                job.optString("organization", "Organization"),
+                17f,
+                ink,
+                true
+            ))
+
+            card.addView(label(
+                "Post: ${job.optString("post")}",
+                13f,
+                muted,
+                false
+            ))
+
+            card.addView(label(
+                "Roll: ${job.optString("roll")}",
+                13f,
+                muted,
+                false
+            ))
+
+            card.addView(label(
+                "Exam: ${job.optString("examDate", "Not announced")}",
+                13f,
+                muted,
+                false
+            ))
+
+            card.addView(label(
+                "Status: ${job.optString("status", "Applied")}",
+                13f,
+                teal,
+                true
+            ))
+
+            card.addView(button("Open Official Website") {
+                val url = job.optString("url")
+                if (url.startsWith("https://")) {
+                    startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    )
+                } else {
+                    toast("Invalid official website URL")
+                }
+            })
+
+            card.addView(button("Delete Application") {
+                AlertDialog.Builder(this)
+                    .setTitle("Delete application?")
+                    .setMessage("This application will be removed from this device.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete") { _, _ ->
+                        val updated = JSONArray()
+
+                        for (j in 0 until array.length()) {
+                            if (j != i) {
+                                updated.put(array.optJSONObject(j))
+                            }
+                        }
+
+                        saveApplications(updated)
+                        showPage("Jobs")
+                    }
+                    .show()
+            })
+
+            content.addView(card)
+        }
+    }
+
+    private fun showAddJob() {
+        val organization = editField("Organization / Department")
+        val post = editField("Post Name")
+        val url = editField("Official Application Website")
+        val roll = editField("Applicant Roll Number")
+        val userId = editField("User ID")
+        val examDate = editField("Exam Date (if announced)")
+
+        val box = verticalCard()
+
+        heading("New Job Application")
+
+        listOf(
+            organization,
+            post,
+            url,
+            roll,
+            userId,
+            examDate
+        ).forEach {
+            box.addView(it)
+        }
+
+        box.addView(button("Save Application") {
+            if (
+                organization.text.isBlank() ||
+                post.text.isBlank() ||
+                url.text.isBlank()
+            ) {
+                toast("Organization, post and website are required")
+                return@button
+            }
+
+            val website = url.text.toString().trim()
+
+            if (!website.startsWith("https://")) {
+                toast("Please enter a secure HTTPS website")
+                return@button
+            }
+
+            val job = JSONObject()
+
+            job.put("organization", organization.text.toString().trim())
+            job.put("post", post.text.toString().trim())
+            job.put("url", website)
+            job.put("roll", roll.text.toString().trim())
+            job.put("userId", userId.text.toString().trim())
+            job.put("examDate", examDate.text.toString().trim())
+            job.put("status", "Applied")
+            job.put("applicationDate", today)
+            job.put("createdAt", System.currentTimeMillis())
+
+            val array = applications()
+            array.put(job)
+
+            saveApplications(array)
+
+            toast("Job application saved")
+            showPage("Jobs")
+        })
+
+        content.addView(box)
+    }
+        // --------------------------------------------------
+    // NOTICE CENTER
+    // --------------------------------------------------
+
+    private fun showNotices() {
+        heading("Notice Center")
+        paragraph("Your job-related notice and alert history.")
+
+        content.addView(button("Refresh Notices") {
+            toast("Background monitoring is handled by NoticeWorker.")
+        })
+
+        val array = notices()
+
+        if (array.length() == 0) {
+            paragraph("No notices available yet.")
+        }
+
+        for (i in array.length() - 1 downTo 0) {
+            val obj = array.optJSONObject(i) ?: continue
+
+            val card = verticalCard()
+
+            card.addView(label(
+                obj.optString("title", "Job Notice"),
+                16f,
+                ink,
+                true
+            ))
+
+            card.addView(label(
+                obj.optString("organization", ""),
+                13f,
+                muted,
+                false
+            ))
+
+            card.addView(label(
+                obj.optString("date", ""),
+                12f,
+                muted,
+                false
+            ))
+
+            val link = obj.optString("url")
+
+            card.addView(button("Open Notice") {
+                if (link.startsWith("https://")) {
+                    startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                    )
+                } else {
+                    toast("Notice link is unavailable")
+                }
+            })
+
+            content.addView(card)
+        }
+    }
+
+    // --------------------------------------------------
+    // TELETALK AUTO FILL
+    // --------------------------------------------------
+
+    private fun showTeletalk() {
+        heading("Teletalk Auto Fill")
+
+        paragraph(
+            "Open your Teletalk application website and fill available fields using your saved profile."
+        )
+
+        val urlField = editField(
+            "Teletalk HTTPS Application URL"
+        )
+
+        content.addView(urlField)
+
+        content.addView(button("Open Website") {
+            val url = urlField.text.toString().trim()
+
+            if (
+                !url.startsWith("https://") ||
+                !url.contains("teletalk.com.bd")
+            ) {
+                toast("Only official HTTPS Teletalk URLs are allowed")
+                return@button
+            }
+
+            openTeletalk(url)
+        })
+    }
+
+    private fun openTeletalk(url: String) {
+        heading("Teletalk Application")
+
+        val browser = WebView(this)
+
+        webView = browser
+
+        browser.settings.javaScriptEnabled = true
+        browser.settings.domStorageEnabled = true
+
+        browser.webViewClient = object : WebViewClient() {
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: android.webkit.WebResourceRequest?
+            ): Boolean {
+                val host = request?.url?.host ?: return true
+
+                return !(
+                    host == "teletalk.com.bd" ||
+                    host.endsWith(".teletalk.com.bd")
+                )
+            }
+
+            override fun onPageFinished(
+                view: WebView?,
+                url: String?
+            ) {
+                fillTeletalkFields()
+            }
+        }
+
+        content.addView(
+            browser,
+            LinearLayout.LayoutParams(
+                -1,
+                650
+            )
+        )
+
+        browser.loadUrl(url)
+    }
+
+    private fun fillTeletalkFields() {
+        val p = profile()
+
+        val values = JSONObject()
+
+        values.put("name", p.optString("name"))
+        values.put("banglaName", p.optString("banglaName"))
+        values.put("father", p.optString("father"))
+        values.put("mother", p.optString("mother"))
+        values.put("dob", p.optString("dob"))
+        values.put("mobile", p.optString("mobile"))
+        values.put("email", p.optString("email"))
+        values.put("nid", p.optString("nid"))
+        values.put("presentAddress", p.optString("presentAddress"))
+        values.put("permanentAddress", p.optString("permanentAddress"))
+
+        val script = """
+            (function() {
+                const data = ${values.toString()};
+                const fields = document.querySelectorAll('input, textarea');
+
+                fields.forEach(function(field) {
+                    const labelText = (
+                        (field.name || '') + ' ' +
+                        (field.id || '') + ' ' +
+                        (field.placeholder || '')
+                    ).toLowerCase();
+
+                    let value = null;
+
+                    if (labelText.includes('father')) value = data.father;
+                    else if (labelText.includes('mother')) value = data.mother;
+                    else if (labelText.includes('mobile')) value = data.mobile;
+                    else if (labelText.includes('email')) value = data.email;
+                    else if (labelText.includes('birth') || labelText.includes('dob')) value = data.dob;
+                    else if (labelText.includes('nid')) value = data.nid;
+                    else if (labelText.includes('bangla')) value = data.banglaName;
+                    else if (labelText.includes('name')) value = data.name;
+                    else if (labelText.includes('address')) value = data.presentAddress;
+
+                    if (value && !field.value) {
+                        field.value = value;
+                        field.dispatchEvent(new Event('input', {bubbles:true}));
+                        field.dispatchEvent(new Event('change', {bubbles:true}));
+                    }
+                });
+            })();
+        """.trimIndent()
+
+        webView?.evaluateJavascript(script, null)
+    }
+
+    // --------------------------------------------------
+    // CV BUILDER
+    // --------------------------------------------------
+
+    private fun showCV() {
+        heading("CV Builder")
+        paragraph("Create a basic CV using your saved profile and education information.")
+
+        val p = profile()
+
+        val objective = editField("Career Objective")
+        val skills = editField("Skills")
+        val experience = editField("Work Experience")
+        val languages = editField("Languages")
+
+        content.addView(objective)
+        content.addView(skills)
+        content.addView(experience)
+        content.addView(languages)
+
+        content.addView(button("Preview CV") {
+            val cv = buildString {
+                appendLine("CURRICULUM VITAE")
+                appendLine()
+                appendLine(p.optString("name"))
+                appendLine(p.optString("mobile"))
+                appendLine(p.optString("email"))
+                appendLine(p.optString("presentAddress"))
+                appendLine()
+                appendLine("CAREER OBJECTIVE")
+                appendLine(objective.text.toString())
+                appendLine()
+                appendLine("PERSONAL INFORMATION")
+                appendLine("Father: ${p.optString("father")}")
+                appendLine("Mother: ${p.optString("mother")}")
+                appendLine("Date of Birth: ${p.optString("dob")}")
+                appendLine("NID: ${p.optString("nid")}")
+                appendLine()
+                appendLine("EDUCATION")
+                val edu = p.optJSONArray("education") ?: JSONArray()
+
+                for (i in 0 until edu.length()) {
+                    val item = edu.optJSONObject(i) ?: continue
+                    appendLine("${item.optString("degree")} - ${item.optString("institute")}")
+                    appendLine("Board: ${item.optString("board")}")
+                    appendLine("Subject: ${item.optString("subject")}")
+                    appendLine("Year: ${item.optString("year")}")
+                    appendLine("Result: ${item.optString("result")}")
+                    appendLine()
+                }
+
+                appendLine("SKILLS")
+                appendLine(skills.text.toString())
+                appendLine()
+                appendLine("WORK EXPERIENCE")
+                appendLine(experience.text.toString())
+                appendLine()
+                appendLine("LANGUAGES")
+                appendLine(languages.text.toString())
+            }
+
+            AlertDialog.Builder(this)
+                .setTitle("CV Preview")
+                .setMessage(cv)
+                .setPositiveButton("Share") { _, _ ->
+                    val intent = Intent(Intent.ACTION_SEND)
+                    intent.type = "text/plain"
+                    intent.putExtra(Intent.EXTRA_TEXT, cv)
+                    startActivity(
+                        Intent.createChooser(intent, "Share CV")
+                    )
+                }
+                .setNegativeButton("Close", null)
+                .show()
+        })
+    }
+
+    // --------------------------------------------------
+    // AI CAREER ASSISTANT
+    // --------------------------------------------------
+
+    private fun showCareerAssistant() {
+        heading("AI Career Assistant")
+
+        paragraph(
+            "Get career guidance by preparing your question. This version does not connect to an AI service yet."
+        )
+
+        val question = editField("Write your career question")
+        content.addView(question)
+
+        content.addView(button("Prepare Question") {
+            val text = question.text.toString().trim()
+
+            if (text.isBlank()) {
+                toast("Write a question first")
+            } else {
+                val intent = Intent(Intent.ACTION_SEND)
+                intent.type = "text/plain"
+                intent.putExtra(Intent.EXTRA_TEXT, text)
+
+                startActivity(
+                    Intent.createChooser(intent, "Ask Career Question")
+                )
+            }
+        })
+    }
+
+    // --------------------------------------------------
+    // UI HELPERS
+    // --------------------------------------------------
+
+    private fun heading(text: String) {
+        val view = label(text, 19f, navy, true)
+        view.setPadding(0, 18, 0, 10)
+        content.addView(view)
+    }
+
+    private fun paragraph(text: String) {
+        val view = label(text, 13f, muted, false)
+        view.setPadding(0, 0, 0, 12)
+        content.addView(view)
+    }
+
+    private fun label(
+        text: String,
+        size: Float,
+        color: Int,
+        bold: Boolean
+    ): TextView {
+        return TextView(this).apply {
+            this.text = text
+            textSize = size
+            setTextColor(color)
+            if (bold) {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            setPadding(0, 5, 0, 5)
+        }
+    }
+
+    private fun editField(hintText: String): EditText {
+        return EditText(this).apply {
+            hint = hintText
+            textSize = 14f
+            setTextColor(ink)
+            setHintTextColor(muted)
+            setPadding(14, 10, 14, 10)
+            background = rounded(white, 10)
+
+            val params = LinearLayout.LayoutParams(
+                -1,
+                -2
+            )
+            params.bottomMargin = 10
+            layoutParams = params
+        }
+    }
+
+    private fun button(
+        text: String,
+        action: () -> Unit
+    ): Button {
+        return Button(this).apply {
+            this.text = text
+            textSize = 13f
+            isAllCaps = false
+            setTextColor(white)
+            background = rounded(teal, 12)
+            setOnClickListener { action() }
+
+            val params = LinearLayout.LayoutParams(
+                -1,
+                -2
+            )
+            params.bottomMargin = 10
+            layoutParams = params
+        }
+    }
+
+    private fun statCard(
+        title: String,
+        value: String
+    ): LinearLayout {
+        val card = verticalCard()
+
+        card.addView(label(
+            title,
+            12f,
+            muted,
+            false
+        ))
+
+        card.addView(label(
+            value,
+            25f,
+            navy,
+            true
+        ))
+
+        return card
+    }
+
+    private fun quickAccess(
+        title: String,
+        action: () -> Unit
+    ) {
+        val item = TextView(this).apply {
+            text = "›   $title"
+            textSize = 14f
+            setTextColor(ink)
+            setPadding(16, 15, 16, 15)
+            background = rounded(white, 12)
+            setOnClickListener { action() }
+        }
+
+        val params = LinearLayout.LayoutParams(
+            -1,
+            -2
+        )
+        params.bottomMargin = 9
+
+        content.addView(item, params)
+    }
+
+    private fun verticalCard(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14, 12, 14, 12)
+            background = rounded(white, 12)
+
+            val params = LinearLayout.LayoutParams(
+                -1,
+                -2
+            )
+            params.bottomMargin = 12
+            layoutParams = params
+        }
+    }
+
+    private fun rounded(
+        color: Int,
+        radius: Int
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+        }
+    }
+
+    private fun rowButtons(
+        first: String,
+        second: String,
+        action: (Int) -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        val one = button(first) { action(0) }
+        val two = button(second) { action(1) }
+
+        row.addView(
+            one,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+
+        row.addView(
+            two,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+
+        content.addView(row)
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    // --------------------------------------------------
+    // BACK BUTTON
+    // --------------------------------------------------
+
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        if (webView != null) {
+            webView?.destroy()
+            webView = null
+            showPage("Home")
+        } else if (currentPage != "Home") {
+            showPage("Home")
+        } else {
+            super.onBackPressed()
+        }
+    }
+}
