@@ -1091,6 +1091,16 @@ private fun showHome() {
                     )
                 }
                 elevation = 1.5f
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    when (j) {
+                        0 -> showPage("Jobs")       // Applications
+                        1 -> showPage("Notices")    // New Notices
+                        2 -> showPage("Jobs")       // Upcoming Exams
+                        3 -> showPage("Notices")    // Results
+                    }
+                }
                 addView(centerLabel(
                     "${overviewIcons[j]}  ${stats[j].first}",
                     14f,
@@ -1146,10 +1156,6 @@ private fun showHome() {
     heading("Quick Access")
 
     val shortcuts: List<Pair<String, () -> Unit>> = listOf(
-        "📋\nMy Applications" to { showPage("Jobs") },
-        "🔔\nNotice Center" to { showPage("Notices") },
-        "📅\nExam Schedule" to { requireLogin { showPage("Jobs") } },
-        "🏆\nResults" to { requireLogin { showPage("Notices") } },
         "📝\nMy Profile" to { requireLogin { showPage("Profile") } },
         "🌐\nTeletalk Auto Fill" to { requireLogin { showTeletalk() } },
         "🤖\nAI Career Assistant" to { requireLogin { showCareerAssistant() } },
@@ -1157,10 +1163,6 @@ private fun showHome() {
     )
 
     val shortcutColors = listOf(
-        Color.rgb(232, 243, 255),
-        Color.rgb(232, 248, 240),
-        Color.rgb(244, 238, 255),
-        Color.rgb(255, 245, 229),
         Color.rgb(255, 236, 239),
         Color.rgb(229, 246, 250),
         Color.rgb(255, 241, 232),
