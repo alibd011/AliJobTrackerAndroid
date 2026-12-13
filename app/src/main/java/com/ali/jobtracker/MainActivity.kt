@@ -844,7 +844,7 @@ val menuButton = TextView(this).apply {
             menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = 9
             })
-            menuRow.setOnClickListener {
+            val selectMenuItem = {
                 menuDialog?.dismiss()
                 when (item.second) {
                     "Home" -> showPage("Home")
@@ -862,6 +862,9 @@ val menuButton = TextView(this).apply {
                     }
                 }
             }
+            menuRow.setOnClickListener { selectMenuItem() }
+            menuIcon.setOnClickListener { selectMenuItem() }
+            menuText.setOnClickListener { selectMenuItem() }
         }
         menuScroll.addView(menuList)
         drawer.addView(menuScroll, LinearLayout.LayoutParams(-1, 0, 1f))
