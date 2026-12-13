@@ -349,29 +349,21 @@ override fun onCreate(savedInstanceState: Bundle?) {
 // LOGIN CHECK
 // --------------------------------------------------
 
-private fun requireLogin(action: () -> Unit) {
-    val user = auth.currentUser
-
-    if (user == null || !user.isEmailVerified) {
-        showLogin()
-        toast("Please login and verify your email first.")
-    } else {
-        action()
-    }
-}
-
-// --------------------------------------------------
-// LOGIN SCREEN
-// --------------------------------------------------
 
 private fun showLogin() {
     currentPage = "Login"
 
     root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        setPadding(22, 20, 22, 20)
-        setBackgroundColor(this@MainActivity.background)
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(24, 24, 24, 24)
+        setBackgroundColor(background)
+    }
+
+    val scroll = ScrollView(this)
+    val page = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
     }
 
     val logo = ImageView(this).apply {
@@ -379,27 +371,113 @@ private fun showLogin() {
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
-    root.addView(logo, LinearLayout.LayoutParams(90, 90))
+    page.addView(logo, LinearLayout.LayoutParams(125, 125))
 
-    root.addView(label("ALI JOBMATE", 27f, navy, true))
-    root.addView(label("Find • Apply • Track", 14f, muted, false))
+    page.addView(label("ALI JOBMATE", 32f, navy, true))
+    page.addView(label(
+        "Track • Apply • Get Notified",
+        16f, ink, true
+    ))
 
-    val card = verticalCard()
-    card.setPadding(18, 18, 18, 18)
+    val illustration = verticalCard().apply {
+        gravity = Gravity.CENTER
+        setPadding(18, 25, 18, 25)
+        background = rounded(Color.rgb(225, 238, 255), 22)
+    }
 
-    card.addView(label("Welcome Back!", 23f, ink, true))
-    card.addView(label("Login to continue", 14f, muted, false))
+    illustration.addView(label("🔎  JOBS  💻", 27f, navy, true))
+    illustration.addView(label(
+        "Your Smart Job Tracking Partner",
+        17f, ink, true
+    ))
+    illustration.addView(label(
+        "Save applications, get latest notices\nand never miss an opportunity!",
+        14f, muted, false
+    ))
 
-    val email = editField("Email Address")
-    card.addView(email)
+    page.addView(illustration)
 
-    val password = editField("Password")
+    page.addView(button("👤  Create Account") {
+        showCreateAccount()
+    })
+
+    val loginButton = button("➜  Login") {
+        showEmailLogin()
+    }
+    loginButton.setTextColor(navy)
+    loginButton.background = rounded(white, 18)
+    page.addView(loginButton)
+
+    page.addView(label("────────────  or  ────────────",
+        14f, muted, false))
+
+    val googleButton = button("🌐  Continue with Google") {
+        toast("Google Sign-In needs Firebase Google provider setup.")
+    }
+    googleButton.setTextColor(ink)
+    googleButton.background = rounded(white, 16)
+    page.addView(googleButton)
+
+    page.addView(label(
+        "Made for a Better Career 💙",
+        14f, navy, true
+    ))
+
+    scroll.addView(page)
+    root.addView(scroll)
+    setContentView(root)
+}
+
+private fun showEmailLogin() {
+    currentPage = "Login"
+
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(24, 25, 24, 25)
+        setBackgroundColor(background)
+    }
+
+    val card = verticalCard().apply {
+        setPadding(22, 25, 22, 25)
+        background = rounded(white, 24)
+    }
+
+    card.addView(label("Welcome Back!", 27f, ink, true))
+    card.addView(label(
+        "Login to your ALI JOBMATE account",
+        14f, muted, false
+    ))
+
+    val email = authField("✉", "Email Address")
+    email.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
+        android.text.InputType.TYPE_CLASS_TEXT
+
+    val password = authField("🔒", "Password")
     password.inputType =
         android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+    card.addView(email)
     card.addView(password)
 
-    card.addView(button("Login →") {
+    val showPassword = CheckBox(this).apply {
+        text = "Show Password"
+        textSize = 13f
+        setTextColor(muted)
+        setOnCheckedChangeListener { _, checked ->
+            val pos = password.selectionStart
+            password.transformationMethod =
+                if (checked)
+                    android.text.method.HideReturnsTransformationMethod.getInstance()
+                else
+                    android.text.method.PasswordTransformationMethod.getInstance()
+            password.setSelection(pos.coerceAtLeast(0))
+        }
+    }
+    card.addView(showPassword)
+
+    card.addView(button("Login  →") {
         val e = email.text.toString().trim()
         val p = password.text.toString()
 
@@ -422,35 +500,85 @@ private fun showLogin() {
             }
     })
 
-    card.addView(label("OR CONTINUE WITH", 12f, muted, false))
-
-    card.addView(button("🌐 Continue with Google") {
-        toast("Google Sign-In will be activated after Firebase setup.")
+    card.addView(label("Forgot Password?", 14f, navy, true).apply {
+        gravity = Gravity.CENTER
+        setOnClickListener {
+            val e = email.text.toString().trim()
+            if (e.isBlank()) {
+                toast("Enter your email first")
+            } else {
+                auth.sendPasswordResetEmail(e)
+                    .addOnSuccessListener {
+                        toast("Password reset email sent")
+                    }
+                    .addOnFailureListener {
+                        toast(it.message ?: "Reset failed")
+                    }
+            }
+        }
     })
 
-    card.addView(button("Forgot Password?") {
-        val e = email.text.toString().trim()
-
-        if (e.isBlank()) {
-            toast("Enter your email first")
-            return@button
-        }
-
-        auth.sendPasswordResetEmail(e)
-            .addOnSuccessListener {
-                toast("Password reset email sent")
-            }
-            .addOnFailureListener {
-                toast(it.message ?: "Reset failed")
-            }
+    card.addView(button("Continue with Google") {
+        toast("Google Sign-In needs Firebase Google provider setup.")
     })
 
     card.addView(button("Create Account") {
+        showCreateAccount()
+    })
+
+    card.addView(label("✓ Verify your email for full access",
+        12f, navy, true))
+
+    root.addView(card)
+    setContentView(root)
+}
+
+private fun showCreateAccount() {
+    currentPage = "Create Account"
+
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(24, 25, 24, 25)
+        setBackgroundColor(background)
+    }
+
+    val card = verticalCard().apply {
+        setPadding(22, 25, 22, 25)
+        background = rounded(white, 24)
+    }
+
+    card.addView(label("Create Account", 27f, ink, true))
+    card.addView(label(
+        "Start your job tracking journey",
+        14f, muted, false
+    ))
+
+    val email = authField("✉", "Email Address")
+    email.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+        android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+
+    val password = authField("🔒", "Password (minimum 6 characters)")
+    password.inputType =
+        android.text.InputType.TYPE_CLASS_TEXT or
+        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+    val confirm = authField("🔒", "Confirm Password")
+    confirm.inputType =
+        android.text.InputType.TYPE_CLASS_TEXT or
+        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+    card.addView(email)
+    card.addView(password)
+    card.addView(confirm)
+
+    card.addView(button("Create Account  →") {
         val e = email.text.toString().trim()
         val p = password.text.toString()
+        val c = confirm.text.toString()
 
-        if (e.isBlank() || p.length < 6) {
-            toast("Enter valid email and password (minimum 6 characters)")
+        if (e.isBlank() || p.length < 6 || p != c) {
+            toast("Check email and passwords")
             return@button
         }
 
@@ -459,7 +587,8 @@ private fun showLogin() {
                 auth.currentUser?.sendEmailVerification()
                     ?.addOnSuccessListener {
                         saveCloudData()
-                        toast("Account created. Verify your email.")
+                        toast("Account created. Please verify your email.")
+                        showEmailLogin()
                     }
                     ?.addOnFailureListener {
                         toast("Verification email failed.")
@@ -470,12 +599,32 @@ private fun showLogin() {
             }
     })
 
-    card.addView(label("✓ Verify your email for full access", 12f, navy, true))
+    card.addView(button("Already have an account? Login") {
+        showEmailLogin()
+    })
 
-    root.addView(card, LinearLayout.LayoutParams(-1, -2))
-
+    root.addView(card)
     setContentView(root)
 }
+
+private fun authField(icon: String, hintText: String): EditText {
+    return EditText(this).apply {
+        hint = hintText
+        textSize = 15f
+        setTextColor(ink)
+        setHintTextColor(muted)
+        setSingleLine(true)
+        setPadding(16, 15, 16, 15)
+        background = rounded(Color.rgb(247, 249, 255), 16)
+        setCompoundDrawablesWithIntrinsicBounds(
+            null, null, null, null
+        )
+        val params = LinearLayout.LayoutParams(-1, 58)
+        params.bottomMargin = 14
+        layoutParams = params
+    }
+}
+
     // --------------------------------------------------
     // --------------------------------------------------
     // MAIN PAGE
