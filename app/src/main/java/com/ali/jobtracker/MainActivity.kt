@@ -697,7 +697,8 @@ private fun authField(icon: String, hintText: String): EditText {
         hint = "$icon  $hintText"
         textSize = 17f
         setTextColor(ink)
-        setHintTextColor(muted)        setSingleLine(true)
+        setHintTextColor(muted)
+        setSingleLine(true)
         maxLines = 1
         // Give the input more usable width and height so long text scrolls less.
         setHorizontallyScrolling(true)
@@ -1412,7 +1413,8 @@ private fun showHome() {
             val job = JSONObject()
 
             job.put("organization", organization.text.toString().trim())
-            job.put("post", post.text.toString().trim())            job.put("url", website)
+            job.put("post", post.text.toString().trim())
+            job.put("url", website)
             job.put("roll", roll.text.toString().trim())
             job.put("userId", userId.text.toString().trim())
             job.put("examDate", examDate.text.toString().trim())
