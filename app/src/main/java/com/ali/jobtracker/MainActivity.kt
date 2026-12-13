@@ -2,6 +2,7 @@ package com.ali.jobtracker
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -787,7 +788,7 @@ val menuButton = TextView(this).apply {
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 38, 18, 24)
+            setPadding(20, 30, 16, 20)
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(navy, navyLight)
@@ -803,13 +804,13 @@ val menuButton = TextView(this).apply {
         val menuScroll = ScrollView(this@MainActivity)
         val menuList = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 18, 14, 18)
+            setPadding(12, 16, 12, 16)
         }
         menuItems.forEach { item ->
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(12, 13, 12, 13)
+                setPadding(10, 11, 10, 11)
                 background = rounded(
                     if (item.second == "Logout") Color.rgb(255, 244, 244)
                     else Color.rgb(247, 249, 255), 14
@@ -859,17 +860,22 @@ val menuButton = TextView(this).apply {
         menuScroll.addView(menuList)
         drawer.addView(menuScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        menuDialog = AlertDialog.Builder(this@MainActivity)
-            .setView(drawer)
-            .create()
+        menuDialog = Dialog(this@MainActivity)
+        menuDialog?.setContentView(drawer)
+        menuDialog?.setCanceledOnTouchOutside(true)
         menuDialog?.show()
         menuDialog?.window?.apply {
-            setBackgroundDrawableResource(android.R.color.transparent)
-            setGravity(Gravity.START or Gravity.TOP)
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setGravity(Gravity.LEFT or Gravity.TOP)
             setLayout(
-                (resources.displayMetrics.density * 300).toInt(),
+                (resources.displayMetrics.density * 264).toInt(),
                 android.view.WindowManager.LayoutParams.MATCH_PARENT
             )
+            attributes = attributes.apply {
+                dimAmount = 0.45f
+                windowAnimations = android.R.style.Animation_Activity
+            }
         }
     }
 }
