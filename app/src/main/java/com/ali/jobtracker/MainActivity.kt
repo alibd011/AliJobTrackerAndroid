@@ -1,5 +1,4 @@
 package com.ali.jobtracker
-
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -46,14 +45,14 @@ class MainActivity : Activity() {
     private var currentPage = "Home"
     private var webView: WebView? = null
 
-    private val navy = Color.rgb(15, 31, 56)
-    private val navyLight = Color.rgb(29, 49, 78)
-    private val teal = Color.rgb(22, 184, 166)
-    private val background = Color.rgb(246, 248, 252)
-    private val ink = Color.rgb(31, 41, 55)
-    private val muted = Color.rgb(110, 125, 145)
-    private val white = Color.WHITE
-    private val red = Color.rgb(220, 70, 70)
+    private val navy = Color.rgb(0, 76, 190)
+private val navyLight = Color.rgb(0, 105, 230)
+private val teal = Color.rgb(0, 92, 230)
+private val background = Color.rgb(247, 249, 255)
+private val ink = Color.rgb(18, 35, 75)
+private val muted = Color.rgb(105, 120, 150)
+private val white = Color.WHITE
+private val red = Color.rgb(230, 55, 65)
 
     private val today: String
         get() = SimpleDateFormat(
