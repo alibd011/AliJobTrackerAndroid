@@ -695,7 +695,7 @@ private fun authField(icon: String, hintText: String): EditText {
     fun dp(value: Int) = (value * density).toInt()
     return EditText(this).apply {
         hint = "$icon  $hintText"
-        textSize = 17f
+        textSize = 16f
         setTextColor(ink)
         setHintTextColor(muted)
         setSingleLine(true)
@@ -704,12 +704,12 @@ private fun authField(icon: String, hintText: String): EditText {
         setHorizontallyScrolling(true)
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         includeFontPadding = true
-        minHeight = dp(92)
-        setPadding(dp(18), dp(20), dp(18), dp(20))
-        background = rounded(Color.rgb(247, 249, 255), dp(18))
+        minHeight = dp(68)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+        background = rounded(Color.rgb(247, 249, 255), dp(14))
         setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
-        val params = LinearLayout.LayoutParams(-1, dp(92))
-        params.bottomMargin = dp(22)
+        val params = LinearLayout.LayoutParams(-1, dp(68))
+        params.bottomMargin = dp(14)
         layoutParams = params
     }
 }
@@ -872,7 +872,7 @@ val menuButton = TextView(this).apply {
             )
         }
     }
-
+}
 
 header.addView(menuButton)
 
