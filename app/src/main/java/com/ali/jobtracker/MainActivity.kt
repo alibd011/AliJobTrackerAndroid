@@ -501,12 +501,19 @@ private fun showEmailLogin() {
         }
         auth.signInWithEmailAndPassword(e, p)
             .addOnSuccessListener {
-                if (auth.currentUser?.isEmailVerified == true) {
-                    syncCloudData()
-                    showPage("Home")
-                } else {
-                    toast("Please verify your email first.")
-                }
+                val user = auth.currentUser
+                user?.reload()
+                    ?.addOnSuccessListener {
+                        if (auth.currentUser?.isEmailVerified == true) {
+                            syncCloudData()
+                            showPage("Home")
+                        } else {
+                            showEmailVerificationDialog()
+                        }
+                    }
+                    ?.addOnFailureListener {
+                        showEmailVerificationDialog()
+                    }
             }
             .addOnFailureListener { toast(it.message ?: "Login failed") }
     })
@@ -547,6 +554,43 @@ private fun showEmailLogin() {
     scroll.addView(page)
     root.addView(scroll)
     setContentView(root)
+}
+
+private fun showEmailVerificationDialog() {
+    val user = auth.currentUser
+    if (user == null) {
+        toast("Please login again.")
+        return
+    }
+
+    AlertDialog.Builder(this)
+        .setTitle("Email Verification Required")
+        .setMessage("Verify your email from the link sent to your inbox. After verification, tap “I've verified”.")
+        .setPositiveButton("I've verified") { _, _ ->
+            user.reload()
+                .addOnSuccessListener {
+                    if (auth.currentUser?.isEmailVerified == true) {
+                        syncCloudData()
+                        showPage("Home")
+                    } else {
+                        toast("Email is not verified yet. Check your inbox.")
+                    }
+                }
+                .addOnFailureListener {
+                    toast(it.message ?: "Could not check verification.")
+                }
+        }
+        .setNeutralButton("Resend email") { _, _ ->
+            user.sendEmailVerification()
+                .addOnSuccessListener {
+                    toast("Verification email sent again.")
+                }
+                .addOnFailureListener {
+                    toast(it.message ?: "Could not resend verification email.")
+                }
+        }
+        .setNegativeButton("Later", null)
+        .show()
 }
 
 private fun showCreateAccount() {
