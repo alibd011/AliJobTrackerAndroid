@@ -446,7 +446,7 @@ private fun showEmailLogin() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(12, 18, 12, 24)
+        setPadding(6, 18, 6, 24)
     }
 
     val header = LinearLayout(this).apply {
@@ -467,7 +467,7 @@ private fun showEmailLogin() {
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(12, 24, 12, 22)
+        setPadding(8, 24, 8, 22)
         background = rounded(white, 24)
     }
     card.addView(centerLabel("Welcome Back!", 27f, ink, true))
@@ -691,26 +691,25 @@ private fun showCreateAccount() {
 }
 
 private fun authField(icon: String, hintText: String): EditText {
+    val density = resources.displayMetrics.density
+    fun dp(value: Int) = (value * density).toInt()
     return EditText(this).apply {
         hint = "$icon  $hintText"
-        textSize = 16f
+        textSize = 17f
         setTextColor(ink)
         setHintTextColor(muted)
         setSingleLine(true)
         maxLines = 1
-        // Keep the full field visible; avoid the text field becoming a scroll area.
-        setHorizontallyScrolling(false)
-        ellipsize = android.text.TextUtils.TruncateAt.END
+        // Give the input more usable width and height so long text scrolls less.
+        setHorizontallyScrolling(true)
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         includeFontPadding = true
-        minHeight = 82
-        setPadding(22, 22, 22, 22)
-        background = rounded(Color.rgb(247, 249, 255), 18)
-        setCompoundDrawablesWithIntrinsicBounds(
-            null, null, null, null
-        )
-        val params = LinearLayout.LayoutParams(-1, 84)
-        params.bottomMargin = 24
+        minHeight = dp(92)
+        setPadding(dp(18), dp(20), dp(18), dp(20))
+        background = rounded(Color.rgb(247, 249, 255), dp(18))
+        setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
+        val params = LinearLayout.LayoutParams(-1, dp(92))
+        params.bottomMargin = dp(22)
         layoutParams = params
     }
 }
