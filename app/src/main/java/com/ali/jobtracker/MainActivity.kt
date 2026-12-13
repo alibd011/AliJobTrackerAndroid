@@ -771,68 +771,165 @@ val menuButton = TextView(this).apply {
             return@setOnClickListener
         }
 
-        val drawer = LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(12, 14, 12, 14)
-            setBackgroundColor(Color.WHITE)
+        val user = auth.currentUser
+        val loggedIn = user != null && user.isEmailVerified
+        val menuItems = if (loggedIn) {
+            listOf(
+                Triple("⌂", "Home", "Dashboard"),
+                Triple("▣", "Jobs", "Saved job applications"),
+                Triple("♢", "Notification", "Job updates and alerts"),
+                Triple("▤", "Job Builder", "CV, photo and signature tools"),
+                Triple("♙", "Profile", "Personal information"),
+                Triple("ⓘ", "About", "About ALI JOBMATE"),
+                Triple("⇥", "Logout", "Sign out from your account")
+            )
+        } else {
+            listOf(
+                Triple("⌂", "Home", "Dashboard"),
+                Triple("⇥", "Login", "Login to your account"),
+                Triple("+", "Create Account", "Create a new account"),
+                Triple("ⓘ", "About", "About ALI JOBMATE")
+            )
         }
 
+        val drawer = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+        }
+        val drawerHeader = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 26, 14, 18)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(navy, navyLight)
+            )
+        }
         val drawerTop = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val drawerTitle = label("ALI JOBMATE", 17f, navy, true)
-        drawerTop.addView(drawerTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        drawerTop.addView(label("ALI JOBMATE", 19f, white, true), LinearLayout.LayoutParams(0, -2, 1f))
         val closeButton = TextView(this@MainActivity).apply {
             text = "×"
             textSize = 28f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(110, 125, 148))
-            setPadding(12, 0, 8, 4)
-            setOnClickListener {
-                menuDialog?.dismiss()
-                menuDialog = null
-            }
+            setTextColor(Color.WHITE)
+            setPadding(8, 0, 4, 4)
+            setOnClickListener { menuDialog?.dismiss() }
         }
-        drawerTop.addView(closeButton, LinearLayout.LayoutParams(42, 42))
-        drawer.addView(drawerTop)
+        drawerTop.addView(closeButton, LinearLayout.LayoutParams(38, 38))
+        drawerHeader.addView(drawerTop)
+        drawerHeader.addView(label(
+            if (loggedIn) "Welcome back!" else "Your Smart Career Companion",
+            12f, Color.rgb(225, 237, 255), false
+        ))
+        drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
+
+        val menuScroll = ScrollView(this@MainActivity)
+        val menuList = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10, 14, 10, 12)
+        }
+        menuItems.forEach { item ->
+            val menuRow = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(8, 9, 8, 9)
+                minimumHeight = (resources.displayMetrics.density * 58).toInt()
+                background = rounded(
+                    if (item.second == "Logout") Color.rgb(255, 247, 247)
+                    else Color.rgb(247, 250, 255), 12
+                )
+                isClickable = true
+                isFocusable = true
+                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            }
+            val menuIcon = TextView(this@MainActivity).apply {
+                text = item.first
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(if (item.second == "Logout") Color.rgb(202, 104, 104) else Color.rgb(88, 137, 195))
+                isClickable = false
+                isFocusable = false
+            }
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(36, 40))
+            val menuText = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(7, 0, 0, 0)
+                isClickable = false
+                isFocusable = false
+            }
+            menuText.addView(label(
+                item.second, 14f,
+                if (item.second == "Logout") Color.rgb(185, 82, 82) else Color.rgb(44, 62, 86), true
+            ))
+            menuText.addView(label(item.third, 10f, Color.rgb(135, 147, 163), false))
+            menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
+            menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 })
+
+            val selectMenuItem = {
+                menuDialog?.dismiss()
+                when (item.second) {
+                    "Home" -> showPage("Home")
+                    "Login" -> showEmailLogin()
+                    "Create Account" -> showCreateAccount()
+                    "Jobs" -> showPage("Jobs")
+                    "Notification" -> showPage("Notices")
+                    "Job Builder" -> showPage("Job Builder")
+                    "Profile" -> showPage("Profile")
+                    "About" -> showPage("About")
+                    "Logout" -> {
+                        auth.signOut()
+                        showPage("Home")
+                        toast("Logged out successfully")
+                    }
+                }
+            }
+            menuRow.setOnClickListener { selectMenuItem() }
+        }
 
         val updateRow = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(12, 12, 12, 12)
-            background = rounded(Color.rgb(239, 246, 255), 14)
+            setPadding(8, 10, 8, 10)
+            minimumHeight = (resources.displayMetrics.density * 56).toInt()
+            background = rounded(Color.rgb(235, 244, 255), 12)
             isClickable = true
             isFocusable = true
         }
         val updateIcon = TextView(this@MainActivity).apply {
             text = "↻"
-            textSize = 25f
+            textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(83, 137, 205))
+            isClickable = false
         }
-        updateRow.addView(updateIcon, LinearLayout.LayoutParams(42, 44))
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(36, 40))
         val updateText = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(8, 0, 0, 0)
+            setPadding(7, 0, 0, 0)
+            isClickable = false
         }
-        updateText.addView(label("Apps Update Now", 15f, Color.rgb(48, 75, 112), true))
+        updateText.addView(label("Apps Update Now", 14f, Color.rgb(48, 75, 112), true))
+        updateText.addView(label("Check latest version", 10f, Color.rgb(135, 147, 163), false))
         updateRow.addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
         updateRow.setOnClickListener {
             menuDialog?.dismiss()
-            menuDialog = null
             checkForAppUpdate(showNoUpdateMessage = true)
         }
-        drawer.addView(updateRow, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = 18
-        })
+        menuList.addView(updateRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 4 })
 
-        val versionSpace = View(this@MainActivity)
-        drawer.addView(versionSpace, LinearLayout.LayoutParams(1, 0, 1f))
+        menuScroll.addView(menuList)
+        drawer.addView(menuScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val versionName = try {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "2.1"
-        } catch (_: Exception) { "2.1" }
-        drawer.addView(label("Version $versionName", 11f, Color.rgb(150, 160, 175), false))
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "2.2"
+        } catch (_: Exception) { "2.2" }
+        val footer = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14, 8, 14, 12)
+        }
+        footer.addView(label("Version $versionName", 10f, Color.rgb(150, 160, 175), false))
+        drawer.addView(footer)
 
         menuDialog = Dialog(this@MainActivity)
         menuDialog?.setContentView(drawer)
