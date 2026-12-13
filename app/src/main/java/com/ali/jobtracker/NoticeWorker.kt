@@ -27,6 +27,9 @@ import com.google.firebase.firestore.SetOptions
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,7 +47,6 @@ class NoticeWorker(
         private const val TAG = "AliJobTracker"
 
         fun schedule(context: Context, minutes: Long = 15) {
-            // Android WorkManager periodic minimum is 15 minutes.
             val interval = minutes.coerceAtLeast(15)
 
             val constraints = Constraints.Builder()
@@ -59,20 +61,28 @@ class NoticeWorker(
                     .setConstraints(constraints)
                     .build()
 
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                request
-            )
+            WorkManager.getInstance(context)
+                .enqueueUniquePeriodicWork(
+                    WORK_NAME,
+                    ExistingPeriodicWorkPolicy.UPDATE,
+                    request
+                )
         }
     }
 
-    private val db by lazy {
-        FirebaseFirestore.getInstance()
+    private val prefs by lazy {
+        applicationContext.getSharedPreferences(
+            "ali_job_tracker",
+            Context.MODE_PRIVATE
+        )
     }
 
     private val auth by lazy {
         FirebaseAuth.getInstance()
+    }
+
+    private val db by lazy {
+        FirebaseFirestore.getInstance()
     }
 
     private val client = OkHttpClient.Builder()
@@ -84,61 +94,93 @@ class NoticeWorker(
     private data class FoundNotice(
         val title: String,
         val url: String,
-        val date: String,
+        val publishedDate: String,
+        val type: String,
         val organization: String,
-        val post: String
+        val post: String,
+        val message: String
     )
 
+    // --------------------------------------------------
+    // MAIN WORKER
+    // --------------------------------------------------
+
     override fun doWork(): Result {
-        val user = auth.currentUser ?: return Result.success()
-
-        if (!user.isAnonymous && !user.isEmailVerified) {
-            return Result.success()
-        }
-
         return try {
-            val document = db.collection("users")
-                .document(user.uid)
-                .collection("private")
-                .document("data")
+            val user = auth.currentUser
 
-            val snapshot = Tasks.await(document.get())
+            val localMode =
+                user == null || user.isAnonymous
 
-            if (!snapshot.exists()) {
+            if (
+                user != null &&
+                !user.isAnonymous &&
+                !user.isEmailVerified
+            ) {
+                Log.i(TAG, "Email verification required")
                 return Result.success()
             }
 
-            val applications =
-                snapshot.get("applications") as? List<*>
-                    ?: emptyList<Any>()
+            val applications: List<Map<String, Any>>
+            val existingNotifications: MutableList<Map<String, Any>>
 
-            val existingNotifications =
-                snapshot.get("notifications") as? List<*>
-                    ?: emptyList<Any>()
+            var cloudDocument =
+                if (!localMode && user != null) {
+                    db.collection("users")
+                        .document(user.uid)
+                        .collection("private")
+                        .document("data")
+                } else {
+                    null
+                }
 
-            val knownUrls = mutableSetOf<String>()
+            if (localMode) {
+                applications = readLocalArray("applications")
+                existingNotifications =
+                    readLocalArray("notifications").toMutableList()
+            } else {
+                val snapshot = Tasks.await(
+                    cloudDocument!!.get()
+                )
+
+                if (!snapshot.exists()) {
+                    return Result.success()
+                }
+
+                applications =
+                    snapshot.get("applications")
+                        as? List<Map<String, Any>>
+                        ?: emptyList()
+
+                existingNotifications =
+                    (snapshot.get("notifications")
+                        as? List<Map<String, Any>>
+                        ?: emptyList()).toMutableList()
+            }
+
+            val knownKeys = mutableSetOf<String>()
 
             for (item in existingNotifications) {
-                val map = item as? Map<*, *> ?: continue
-                val url = map["url"]?.toString() ?: ""
+                val url = item["url"]?.toString() ?: ""
+                val type = item["type"]?.toString() ?: "NOTICE"
 
                 if (url.isNotBlank()) {
-                    knownUrls.add(url)
+                    knownKeys.add("$url|$type")
                 }
             }
 
             val newNotifications =
                 mutableListOf<Map<String, Any>>()
 
-            for (application in applications) {
-
-                val job = application as? Map<*, *> ?: continue
-
+            for (job in applications) {
                 val organization =
                     job["organization"]?.toString()?.trim() ?: ""
 
                 val post =
                     job["post"]?.toString()?.trim() ?: ""
+
+                val roll =
+                    job["roll"]?.toString()?.trim() ?: ""
 
                 val applicationDate =
                     job["applicationDate"]?.toString()?.trim() ?: ""
@@ -157,8 +199,8 @@ class NoticeWorker(
                     continue
                 }
 
-                val applicationDateParsed =
-                    parseDate(applicationDate) ?: continue
+                val appliedDate = parseDate(applicationDate)
+                    ?: continue
 
                 val sources = linkedSetOf<String>()
 
@@ -171,33 +213,34 @@ class NoticeWorker(
                 }
 
                 for (source in sources) {
-
-                    val foundNotices = scanSource(
+                    val notices = scanSource(
                         source = source,
                         organization = organization,
                         post = post,
-                        applicationDate = applicationDateParsed
+                        roll = roll,
+                        applicationDate = appliedDate
                     )
 
-                    for (notice in foundNotices) {
+                    for (notice in notices) {
+                        val key = "${notice.url}|${notice.type}"
 
-                        if (notice.url in knownUrls) {
+                        if (!knownKeys.add(key)) {
                             continue
                         }
 
-                        knownUrls.add(notice.url)
-
-                        val notification: Map<String, Any> = mapOf(
-                            "title" to notice.title,
-                            "message" to (
-                                "${notice.organization} - ${notice.post}\n" +
-                                "নোটিশ প্রকাশ: ${notice.date}"
-                            ),
-                            "url" to notice.url,
-                            "type" to "NOTICE",
-                            "date" to today(),
-                            "read" to "false"
-                        )
+                        val notification =
+                            mapOf<String, Any>(
+                                "title" to notice.title,
+                                "message" to notice.message,
+                                "url" to notice.url,
+                                "type" to notice.type,
+                                "date" to today(),
+                                "publishedDate" to notice.publishedDate,
+                                "organization" to notice.organization,
+                                "post" to notice.post,
+                                "roll" to roll,
+                                "read" to "false"
+                            )
 
                         newNotifications.add(notification)
                     }
@@ -205,34 +248,28 @@ class NoticeWorker(
             }
 
             if (newNotifications.isNotEmpty()) {
+                newNotifications.sortByDescending {
+                    it["publishedDate"]?.toString() ?: ""
+                }
 
                 val combined =
                     mutableListOf<Map<String, Any>>()
 
                 combined.addAll(newNotifications)
+                combined.addAll(existingNotifications)
 
-                for (item in existingNotifications) {
-
-                    val map = item as? Map<*, *> ?: continue
-                    val safeMap = mutableMapOf<String, Any>()
-
-                    for ((key, value) in map) {
-                        if (key != null) {
-                            safeMap[key.toString()] =
-                                value ?: ""
-                        }
-                    }
-
-                    combined.add(safeMap)
-                }
-
-                // Save history before displaying notifications.
-                Tasks.await(
-                    document.set(
-                        mapOf("notifications" to combined),
-                        SetOptions.merge()
+                if (localMode) {
+                    saveLocalArray("notifications", combined)
+                } else {
+                    Tasks.await(
+                        cloudDocument!!.set(
+                            mapOf(
+                                "notifications" to combined
+                            ),
+                            SetOptions.merge()
+                        )
                     )
-                )
+                }
 
                 for (notification in newNotifications) {
                     sendNotification(
@@ -246,7 +283,6 @@ class NoticeWorker(
             Result.success()
 
         } catch (e: Exception) {
-
             Log.e(TAG, "Notice monitoring failed", e)
 
             if (runAttemptCount < 3) {
@@ -257,10 +293,82 @@ class NoticeWorker(
         }
     }
 
+    // --------------------------------------------------
+    // LOCAL STORAGE FOR GUEST MODE
+    // --------------------------------------------------
+
+    private fun readLocalArray(
+        key: String
+    ): List<Map<String, Any>> {
+        return try {
+            val array = JSONArray(
+                prefs.getString(key, "[]")
+            )
+
+            val result =
+                mutableListOf<Map<String, Any>>()
+
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                result.add(jsonToMap(obj))
+            }
+
+            result
+        } catch (e: Exception) {
+            Log.e(TAG, "Local data read failed: $key", e)
+            emptyList()
+        }
+    }
+
+    private fun saveLocalArray(
+        key: String,
+        items: List<Map<String, Any>>
+    ) {
+        val array = JSONArray()
+
+        for (item in items) {
+            val obj = JSONObject()
+
+            for ((name, value) in item) {
+                obj.put(name, value)
+            }
+
+            array.put(obj)
+        }
+
+        prefs.edit()
+            .putString(key, array.toString())
+            .apply()
+    }
+
+    private fun jsonToMap(
+        obj: JSONObject
+    ): Map<String, Any> {
+        val result = mutableMapOf<String, Any>()
+
+        val keys = obj.keys()
+
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = obj.opt(key)
+
+            if (value != null && value != JSONObject.NULL) {
+                result[key] = value.toString()
+            }
+        }
+
+        return result
+    }
+
+    // --------------------------------------------------
+    // WEBSITE SCANNING
+    // --------------------------------------------------
+
     private fun scanSource(
         source: String,
         organization: String,
         post: String,
+        roll: String,
         applicationDate: Date
     ): List<FoundNotice> {
 
@@ -286,9 +394,7 @@ class NoticeWorker(
             "written",
             "viva",
             "archive",
-            "older",
-            "next",
-            "page",
+            "pagination",
             "নোটিশ",
             "নিয়োগ",
             "পরীক্ষা",
@@ -297,22 +403,21 @@ class NoticeWorker(
             "মৌখিক",
             "লিখিত",
             "আর্কাইভ",
-            "পরবর্তী",
             "পুরাতন"
         )
 
         val maxPages = 8
         var scannedPages = 0
 
-        while (queue.isNotEmpty() && scannedPages < maxPages) {
-
+        while (
+            queue.isNotEmpty() &&
+            scannedPages < maxPages
+        ) {
             val pageUrl = queue.removeFirst()
 
-            if (pageUrl in visited) {
+            if (!visited.add(pageUrl)) {
                 continue
             }
-
-            visited.add(pageUrl)
 
             if (!isSafeHttpUrl(pageUrl)) {
                 continue
@@ -324,7 +429,6 @@ class NoticeWorker(
                 continue
             }
 
-            // Only follow pages on the original website host.
             if (pageHost != originalHost) {
                 continue
             }
@@ -350,34 +454,81 @@ class NoticeWorker(
                 normalizedText.contains(normalizedPost)
 
             if (organizationMatches && postMatches) {
-
-                val publishedDate = extractDate(pageText)
+                val publishedDate =
+                    extractPublishedDate(document)
 
                 if (
                     publishedDate != null &&
                     !publishedDate.before(applicationDate)
                 ) {
-
                     val title = document.title()
-                        .ifBlank { "$organization - $post Notice" }
+                        .ifBlank {
+                            "$organization - $post Notice"
+                        }
 
-                    found.add(
-                        FoundNotice(
-                            title = title,
-                            url = pageUrl,
-                            date = formatDate(publishedDate),
-                            organization = organization,
-                            post = post
-                        )
+                    val type = classifyNotice(
+                        title,
+                        pageText
                     )
+
+                    val rollMatches =
+                        roll.isNotBlank() &&
+                        containsExactRoll(pageText, roll)
+
+                    val hasRollList =
+                        hasRollReferences(pageText)
+
+                    // Never claim a result without a roll match.
+                    if (type == "RESULT" && !rollMatches) {
+                        // Skip unconfirmed result.
+                    } else if (
+                        (type == "EXAM" || type == "RESULT") &&
+                        hasRollList &&
+                        !rollMatches
+                    ) {
+                        // A candidate/roll list exists but
+                        // the saved roll number was not found.
+                    } else {
+                        val dateText =
+                            formatDate(publishedDate)
+
+                        val message = when (type) {
+                            "RESULT" ->
+                                "$organization - $post\n" +
+                                "ফলাফল সংক্রান্ত নোটিশ প্রকাশিত হয়েছে।\n" +
+                                "প্রকাশের তারিখ: $dateText\n" +
+                                "Roll: $roll"
+
+                            "EXAM" ->
+                                "$organization - $post\n" +
+                                "পরীক্ষা সংক্রান্ত নোটিশ পাওয়া গেছে।\n" +
+                                "প্রকাশের তারিখ: $dateText"
+
+                            else ->
+                                "$organization - $post\n" +
+                                "নতুন নোটিশ প্রকাশিত হয়েছে।\n" +
+                                "প্রকাশের তারিখ: $dateText"
+                        }
+
+                        found.add(
+                            FoundNotice(
+                                title = title,
+                                url = pageUrl,
+                                publishedDate = formatIsoDate(publishedDate),
+                                type = type,
+                                organization = organization,
+                                post = post,
+                                message = message
+                            )
+                        )
+                    }
                 }
             }
 
-            // Explore relevant archive and pagination links.
+            // Follow relevant links on the same host only.
             val links = document.select("a[href]")
 
             for (link in links) {
-
                 val href = link.absUrl("href")
                 val linkText = link.text().lowercase(Locale.ROOT)
                 val linkUrl = href.lowercase(Locale.ROOT)
@@ -411,21 +562,111 @@ class NoticeWorker(
             }
         }
 
-        return found.distinctBy { it.url }
+        return found.distinctBy {
+            "${it.url}|${it.type}"
+        }
     }
 
-    private fun fetchPage(url: String) =
-        try {
+    // --------------------------------------------------
+    // NOTICE TYPE DETECTION
+    // --------------------------------------------------
+
+    private fun classifyNotice(
+        title: String,
+        body: String
+    ): String {
+        val text = normalize("$title $body")
+
+        val resultWords = listOf(
+            "result",
+            "merit list",
+            "selected candidates",
+            "final result",
+            "লিখিত পরীক্ষার ফলাফল",
+            "মৌখিক পরীক্ষার ফলাফল",
+            "চূড়ান্ত ফলাফল",
+            "ফলাফল প্রকাশ"
+        )
+
+        val examWords = listOf(
+            "exam schedule",
+            "examination date",
+            "admit card",
+            "written examination",
+            "viva examination",
+            "পরীক্ষার সময়সূচি",
+            "প্রবেশপত্র",
+            "লিখিত পরীক্ষা",
+            "মৌখিক পরীক্ষা",
+            "পরীক্ষার তারিখ"
+        )
+
+        return when {
+            resultWords.any {
+                text.contains(normalize(it))
+            } -> "RESULT"
+
+            examWords.any {
+                text.contains(normalize(it))
+            } -> "EXAM"
+
+            else -> "NOTICE"
+        }
+    }
+
+    private fun containsExactRoll(
+        text: String,
+        roll: String
+    ): Boolean {
+        if (roll.isBlank()) return false
+
+        val normalizedText = convertBanglaDigits(text)
+        val normalizedRoll = convertBanglaDigits(roll).trim()
+
+        val pattern = Regex(
+            "(?<![\\p{L}\\p{N}])" +
+            Regex.escape(normalizedRoll) +
+            "(?![\\p{L}\\p{N}])",
+            RegexOption.IGNORE_CASE
+        )
+
+        return pattern.containsMatchIn(normalizedText)
+    }
+
+    private fun hasRollReferences(text: String): Boolean {
+        val normalized = normalize(text)
+
+        val markers = listOf(
+            "roll",
+            "roll no",
+            "roll number",
+            "রোল",
+            "রোল নম্বর",
+            "রোল নং",
+            "candidate list",
+            "প্রার্থী তালিকা"
+        )
+
+        return markers.any {
+            normalized.contains(normalize(it))
+        }
+    }
+
+    // --------------------------------------------------
+    // FETCH WEBSITE
+    // --------------------------------------------------
+
+    private fun fetchPage(url: String): Document? {
+        return try {
             val request = Request.Builder()
                 .url(url)
                 .header(
                     "User-Agent",
-                    "Mozilla/5.0 (compatible; AliJobTracker/1.0)"
+                    "Mozilla/5.0 (compatible; ALIJOBMATE/2.0)"
                 )
                 .build()
 
             client.newCall(request).execute().use { response ->
-
                 if (!response.isSuccessful) {
                     return null
                 }
@@ -442,67 +683,98 @@ class NoticeWorker(
 
                 Jsoup.parse(html, url)
             }
-
         } catch (e: Exception) {
             Log.w(TAG, "Unable to read page: $url", e)
             null
         }
+    }
 
     private fun isSafeHttpUrl(value: String): Boolean {
         return try {
             val url = URL(value)
 
             url.protocol.equals("https", true) &&
-            !url.host.isNullOrBlank()
-
+            url.host.isNotBlank()
         } catch (e: Exception) {
             false
         }
     }
 
-    private fun normalize(value: String): String {
-        return value.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-    }
+    // --------------------------------------------------
+    // PUBLICATION DATE DETECTION
+    // --------------------------------------------------
 
-    private fun parseDate(value: String): Date? {
+    private fun extractPublishedDate(
+        document: Document
+    ): Date? {
 
-        val formats = listOf(
-            "yyyy-MM-dd",
-            "dd-MM-yyyy",
-            "dd/MM/yyyy",
-            "yyyy/MM/dd",
-            "d MMMM yyyy",
-            "dd MMMM yyyy",
-            "d MMM yyyy",
-            "dd MMM yyyy"
+        val metadataSelectors = listOf(
+            "meta[property=article:published_time]",
+            "meta[property=og:published_time]",
+            "meta[name=date]",
+            "meta[name=pubdate]",
+            "meta[name=publishdate]",
+            "meta[name=DC.date]"
         )
 
-        for (format in formats) {
-            try {
-                val parser = SimpleDateFormat(
-                    format,
-                    Locale.ENGLISH
-                )
-                parser.isLenient = false
-                val parsed = parser.parse(value)
+        for (selector in metadataSelectors) {
+            val value = document.selectFirst(selector)
+                ?.attr("content")
+                ?.takeIf { it.isNotBlank() }
 
-                if (parsed != null) {
-                    return parsed
-                }
-            } catch (_: Exception) {
-                // Try the next format.
+            if (value != null) {
+                parseDateFromText(value)?.let { return it }
             }
         }
 
+        for (element in document.select("time[datetime]")) {
+            parseDateFromText(
+                element.attr("datetime")
+            )?.let { return it }
+        }
+
+        val labels = listOf(
+            "published",
+            "publication date",
+            "published on",
+            "date of publication",
+            "প্রকাশের তারিখ",
+            "প্রকাশিত",
+            "প্রকাশের সময়",
+            "নোটিশের তারিখ"
+        )
+
+        val elements = document.select(
+            "time, .date, .published, .post-date, " +
+            ".entry-date, .news-date, .notice-date, p, span"
+        )
+
+        for (element in elements.take(300)) {
+            val text = element.text().trim()
+
+            if (text.isBlank() || text.length > 180) {
+                continue
+            }
+
+            val normalized = normalize(text)
+
+            if (
+                labels.any {
+                    normalized.contains(normalize(it))
+                }
+            ) {
+                parseDateFromText(text)?.let {
+                    return it
+                }
+            }
+        }
+
+        // No reliable publication date: do not create an alert.
         return null
     }
 
-    private fun extractDate(text: String): Date? {
-
-        val normalized = convertBanglaDigits(text)
+    private fun parseDateFromText(value: String): Date? {
+        val text = convertBanglaDigits(value)
 
         val patterns = listOf(
             Regex("""\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b"""),
@@ -518,20 +790,58 @@ class NoticeWorker(
         )
 
         for (pattern in patterns) {
+            val match = pattern.find(text) ?: continue
 
-            val match = pattern.find(normalized) ?: continue
-            val parsed = parseDate(match.value)
-
-            if (parsed != null) {
-                return parsed
+            parseDate(match.value)?.let {
+                return it
             }
         }
 
         return null
     }
 
-    private fun convertBanglaDigits(value: String): String {
+    private fun parseDate(value: String): Date? {
+        val text = convertBanglaDigits(value).trim()
 
+        val formats = listOf(
+            "yyyy-MM-dd",
+            "yyyy/MM/dd",
+            "dd-MM-yyyy",
+            "dd/MM/yyyy",
+            "d MMMM yyyy",
+            "dd MMMM yyyy",
+            "d MMM yyyy",
+            "dd MMM yyyy",
+            "MMM dd yyyy"
+        )
+
+        for (format in formats) {
+            try {
+                val parser = SimpleDateFormat(
+                    format,
+                    Locale.ENGLISH
+                )
+
+                parser.isLenient = false
+
+                val parsed = parser.parse(text)
+
+                if (parsed != null) {
+                    return parsed
+                }
+            } catch (_: Exception) {
+                // Try next date format.
+            }
+        }
+
+        return null
+    }
+
+    // --------------------------------------------------
+    // DATE HELPERS
+    // --------------------------------------------------
+
+    private fun convertBanglaDigits(value: String): String {
         val bangla = "০১২৩৪৫৬৭৮৯"
         val english = "0123456789"
 
@@ -547,6 +857,14 @@ class NoticeWorker(
         return result
     }
 
+    private fun normalize(value: String): String {
+        return convertBanglaDigits(value)
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
     private fun formatDate(date: Date): String {
         return SimpleDateFormat(
             "dd MMM yyyy",
@@ -554,19 +872,29 @@ class NoticeWorker(
         ).format(date)
     }
 
+    private fun formatIsoDate(date: Date): String {
+        return SimpleDateFormat(
+            "yyyy-MM-dd",
+            Locale.US
+        ).format(date)
+    }
+
     private fun today(): String {
         return SimpleDateFormat(
             "yyyy-MM-dd",
-            Locale.ENGLISH
+            Locale.US
         ).format(Date())
     }
+
+    // --------------------------------------------------
+    // ANDROID NOTIFICATIONS
+    // --------------------------------------------------
 
     private fun sendNotification(
         title: String,
         message: String,
         url: String
     ) {
-
         try {
             if (
                 Build.VERSION.SDK_INT >= 33 &&
@@ -593,14 +921,15 @@ class NoticeWorker(
                     PendingIntent.FLAG_IMMUTABLE
             )
 
-            val builder = if (Build.VERSION.SDK_INT >= 26) {
-                Notification.Builder(
-                    applicationContext,
-                    CHANNEL_ID
-                )
-            } else {
-                Notification.Builder(applicationContext)
-            }
+            val builder =
+                if (Build.VERSION.SDK_INT >= 26) {
+                    Notification.Builder(
+                        applicationContext,
+                        CHANNEL_ID
+                    )
+                } else {
+                    Notification.Builder(applicationContext)
+                }
 
             val notification = builder
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -630,17 +959,15 @@ class NoticeWorker(
     }
 
     private fun createNotificationChannel() {
-
         if (Build.VERSION.SDK_INT >= 26) {
-
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Job Notice Alerts",
-                NotificationManager.IMPORTANCE_DEFAULT
+                "ALI JOBMATE Alerts",
+                NotificationManager.IMPORTANCE_HIGH
             )
 
             channel.description =
-                "Notifications about relevant job circulars and notices"
+                "Job exam, result and notice notifications"
 
             val manager =
                 applicationContext.getSystemService(
