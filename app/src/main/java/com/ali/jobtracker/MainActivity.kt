@@ -8,9 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.provider.MediaStore
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -44,6 +47,9 @@ class MainActivity : Activity() {
 
     private var currentPage = "Home"
     private var webView: WebView? = null
+    private var pendingResizeWidth = 0
+    private var pendingResizeHeight = 0
+    private var pendingResizeLabel = "Image"
 
     private val navy = Color.rgb(0, 76, 190)
 private val navyLight = Color.rgb(0, 105, 230)
@@ -836,6 +842,7 @@ root.addView(header)
             "Profile" -> showProfile()
             "Jobs" -> showJobs()
             "Notices" -> showNotices()
+            "Job Builder" -> showJobBuilder()
         }
 
         root.addView(bottomNavigation())
@@ -966,7 +973,8 @@ private fun showHome() {
         "🏆\nResults" to { requireLogin { showPage("Notices") } },
         "📝\nMy Profile" to { requireLogin { showPage("Profile") } },
         "🌐\nTeletalk Auto Fill" to { requireLogin { showTeletalk() } },
-        "🤖\nAI Career Assistant" to { requireLogin { showCareerAssistant() } }
+        "🤖\nAI Career Assistant" to { requireLogin { showCareerAssistant() } },
+        "🧰\nJob Builder" to { requireLogin { showPage("Job Builder") } }
     )
 
     shortcuts.chunked(2).forEach { pair ->
@@ -1595,6 +1603,115 @@ private fun showHome() {
         """.trimIndent()
 
         webView?.evaluateJavascript(script, null)
+    }
+
+    // --------------------------------------------------
+    // JOB BUILDER + IMAGE RESIZER
+    // --------------------------------------------------
+
+    private fun showJobBuilder() {
+        heading("Job Builder")
+        paragraph("Create your CV/Resume and prepare job-application photos and signatures.")
+
+        content.addView(button("📄  CV / Resume Builder") { showCV() })
+        content.addView(button("🖼️  Photo Resize") { showResizeOptions("Photo") })
+        content.addView(button("✍️  Signature Resize") { showResizeOptions("Signature") })
+        paragraph("Choose a standard size or enter your own width and height in pixels.")
+    }
+
+    private fun showResizeOptions(kind: String) {
+        val presets = if (kind == "Photo") {
+            arrayOf("Standard: 300 × 300 px", "High quality: 600 × 600 px", "Custom size")
+        } else {
+            arrayOf("Standard: 300 × 80 px", "High quality: 600 × 160 px", "Custom size")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("$kind Resize")
+            .setItems(presets) { _, which ->
+                when (which) {
+                    0 -> chooseImageForResize(300, if (kind == "Photo") 300 else 80, kind)
+                    1 -> chooseImageForResize(600, if (kind == "Photo") 600 else 160, kind)
+                    2 -> showCustomResizeDialog(kind)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showCustomResizeDialog(kind: String) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 12, 24, 4)
+        }
+        val widthField = editField("Width (pixels)").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText("300")
+        }
+        val heightField = editField("Height (pixels)").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(if (kind == "Photo") "300" else "80")
+        }
+        panel.addView(widthField)
+        panel.addView(heightField)
+        AlertDialog.Builder(this)
+            .setTitle("Custom $kind Size")
+            .setMessage("Enter the exact output dimensions in pixels.")
+            .setView(panel)
+            .setPositiveButton("Choose Image") { _, _ ->
+                val w = widthField.text.toString().toIntOrNull()
+                val h = heightField.text.toString().toIntOrNull()
+                if (w == null || h == null || w !in 1..5000 || h !in 1..5000) {
+                    toast("Width and height must be between 1 and 5000.")
+                } else {
+                    chooseImageForResize(w, h, kind)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun chooseImageForResize(width: Int, height: Int, kind: String) {
+        pendingResizeWidth = width
+        pendingResizeHeight = height
+        pendingResizeLabel = kind
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, 702)
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 702 || resultCode != RESULT_OK) return
+        val source = data?.data ?: return
+        try {
+            val original = contentResolver.openInputStream(source)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: throw IllegalStateException("Could not open selected image.")
+            val resized = Bitmap.createScaledBitmap(original, pendingResizeWidth, pendingResizeHeight, true)
+            val filename = "ALI_JOBMATE_${pendingResizeLabel}_${System.currentTimeMillis()}.png"
+            val savedUri = MediaStore.Images.Media.insertImage(
+                contentResolver, resized, filename,
+                "$pendingResizeLabel resized to ${pendingResizeWidth}x${pendingResizeHeight}"
+            ) ?: throw IllegalStateException("Could not save resized image.")
+            if (resized !== original) resized.recycle()
+            original.recycle()
+            AlertDialog.Builder(this)
+                .setTitle("Resize Complete")
+                .setMessage("$pendingResizeLabel saved successfully.\nSize: ${pendingResizeWidth} × ${pendingResizeHeight} px\nSaved in your device Gallery.")
+                .setPositiveButton("Open Image") { _, _ ->
+                    startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(Uri.parse(savedUri), "image/*")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    })
+                }
+                .setNegativeButton("Done", null)
+                .show()
+        } catch (e: Exception) {
+            toast(e.message ?: "Image resize failed.")
+        }
     }
 
     // --------------------------------------------------
