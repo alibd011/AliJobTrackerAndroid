@@ -345,7 +345,137 @@ override fun onCreate(savedInstanceState: Bundle?) {
         }
     }
     // --------------------------------------------------
+// --------------------------------------------------
+// LOGIN CHECK
+// --------------------------------------------------
 
+private fun requireLogin(action: () -> Unit) {
+    val user = auth.currentUser
+
+    if (user == null || !user.isEmailVerified) {
+        showLogin()
+        toast("Please login and verify your email first.")
+    } else {
+        action()
+    }
+}
+
+// --------------------------------------------------
+// LOGIN SCREEN
+// --------------------------------------------------
+
+private fun showLogin() {
+    currentPage = "Login"
+
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(22, 20, 22, 20)
+        setBackgroundColor(this@MainActivity.background)
+    }
+
+    val logo = ImageView(this).apply {
+        setImageResource(R.drawable.ic_launcher)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+    }
+
+    root.addView(logo, LinearLayout.LayoutParams(90, 90))
+
+    root.addView(label("ALI JOBMATE", 27f, navy, true))
+    root.addView(label("Find • Apply • Track", 14f, muted, false))
+
+    val card = verticalCard()
+    card.setPadding(18, 18, 18, 18)
+
+    card.addView(label("Welcome Back!", 23f, ink, true))
+    card.addView(label("Login to continue", 14f, muted, false))
+
+    val email = editField("Email Address")
+    card.addView(email)
+
+    val password = editField("Password")
+    password.inputType =
+        android.text.InputType.TYPE_CLASS_TEXT or
+        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+    card.addView(password)
+
+    card.addView(button("Login →") {
+        val e = email.text.toString().trim()
+        val p = password.text.toString()
+
+        if (e.isBlank() || p.isBlank()) {
+            toast("Enter email and password")
+            return@button
+        }
+
+        auth.signInWithEmailAndPassword(e, p)
+            .addOnSuccessListener {
+                if (auth.currentUser?.isEmailVerified == true) {
+                    syncCloudData()
+                    showPage("Home")
+                } else {
+                    toast("Please verify your email first.")
+                }
+            }
+            .addOnFailureListener {
+                toast(it.message ?: "Login failed")
+            }
+    })
+
+    card.addView(label("OR CONTINUE WITH", 12f, muted, false))
+
+    card.addView(button("🌐 Continue with Google") {
+        toast("Google Sign-In will be activated after Firebase setup.")
+    })
+
+    card.addView(button("Forgot Password?") {
+        val e = email.text.toString().trim()
+
+        if (e.isBlank()) {
+            toast("Enter your email first")
+            return@button
+        }
+
+        auth.sendPasswordResetEmail(e)
+            .addOnSuccessListener {
+                toast("Password reset email sent")
+            }
+            .addOnFailureListener {
+                toast(it.message ?: "Reset failed")
+            }
+    })
+
+    card.addView(button("Create Account") {
+        val e = email.text.toString().trim()
+        val p = password.text.toString()
+
+        if (e.isBlank() || p.length < 6) {
+            toast("Enter valid email and password (minimum 6 characters)")
+            return@button
+        }
+
+        auth.createUserWithEmailAndPassword(e, p)
+            .addOnSuccessListener {
+                auth.currentUser?.sendEmailVerification()
+                    ?.addOnSuccessListener {
+                        saveCloudData()
+                        toast("Account created. Verify your email.")
+                    }
+                    ?.addOnFailureListener {
+                        toast("Verification email failed.")
+                    }
+            }
+            .addOnFailureListener {
+                toast(it.message ?: "Account creation failed")
+            }
+    })
+
+    card.addView(label("✓ Verify your email for full access", 12f, navy, true))
+
+    root.addView(card, LinearLayout.LayoutParams(-1, -2))
+
+    setContentView(root)
+}
     // --------------------------------------------------
     // --------------------------------------------------
     // MAIN PAGE
