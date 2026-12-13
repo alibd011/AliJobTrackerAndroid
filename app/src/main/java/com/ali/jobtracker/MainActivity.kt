@@ -671,7 +671,7 @@ quickAccess("AI Career Assistant") {
         showCareerAssistant()
     }
 }
-
+}
 
     // --------------------------------------------------
     // BOTTOM NAVIGATION
