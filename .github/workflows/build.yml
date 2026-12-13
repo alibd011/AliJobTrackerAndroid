@@ -1,5 +1,5 @@
 
-name: Build Ali Job Tracker APK
+name: Build ALI JOBMATE APK
 
 on:
   push:
@@ -43,7 +43,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ali-Job-Tracker-debug-apk
+          name: ALI-JOBMATE-debug-apk
           path: '**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
           
