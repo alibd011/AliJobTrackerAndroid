@@ -291,14 +291,15 @@ override fun onCreate(savedInstanceState: Bundle?) {
 
     createNotificationChannel()
 
-    // Start background notice monitoring
+    // Always open Home first
+    showPage("Home")
+
+    // Start background monitoring
     NoticeWorker.schedule(this, 15)
 
-    if (auth.currentUser == null) {
-        showLogin()
-    } else {
+    // Sync data if user is logged in
+    if (auth.currentUser != null) {
         syncCloudData()
-        showPage("Home")
     }
 
     requestNotificationPermission()
@@ -347,7 +348,16 @@ override fun onCreate(savedInstanceState: Bundle?) {
     // --------------------------------------------------
     // LOGIN / GUEST MODE
     // --------------------------------------------------
+private fun requireLogin(action: () -> Unit) {
+    val user = auth.currentUser
 
+    if (user == null || !user.isEmailVerified) {
+        showLogin()
+        toast("Please login and verify your email first.")
+    } else {
+        action()
+    }
+}
     private fun showLogin() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -427,15 +437,7 @@ setBackgroundColor(this@MainActivity.background)        }
                 }
         })
 
-        root.addView(button("Continue as Guest") {
-            auth.signInAnonymously()
-                .addOnSuccessListener {
-                    showPage("Home")
-                }
-                .addOnFailureListener {
-                    toast(it.message ?: "Guest mode failed")
-                }
-        })
+    
 
         setContentView(root)
     }
@@ -445,33 +447,93 @@ setBackgroundColor(this@MainActivity.background)        }
     // --------------------------------------------------
 
     private fun showPage(page: String) {
+        if (page != "Home") {
+    val user = auth.currentUser
+
+    if (user == null || !user.isEmailVerified) {
+        showLogin()
+        toast("Login and verify your email first.")
+        return
+    }
+}
         currentPage = page
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
 setBackgroundColor(this@MainActivity.background)        }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 20, 20, 18)
-            setBackgroundColor(navy)
+val header = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding(16, 14, 16, 14)
+    setBackgroundColor(navy)
+}
+
+val menuButton = TextView(this).apply {
+    text = "☰"
+    textSize = 30f
+    setTextColor(white)
+    gravity = Gravity.CENTER
+    setPadding(8, 4, 18, 4)
+
+    setOnClickListener {
+        val user = auth.currentUser
+
+        if (user == null || !user.isEmailVerified) {
+            showLogin()
+        } else {
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("ALI JOBMATE Menu")
+                .setItems(arrayOf(
+                    "Home",
+                    "Applications",
+                    "Notifications",
+                    "Profile",
+                    "Logout"
+                )) { _, which ->
+                    when (which) {
+                        0 -> showPage("Home")
+                        1 -> showPage("Jobs")
+                        2 -> showPage("Notices")
+                        3 -> showPage("Profile")
+                        4 -> {
+                            auth.signOut()
+                            showPage("Home")
+                            toast("Logged out successfully")
+                        }
+                    }
+                }
+                .show()
         }
+    }
+}
 
-        header.addView(label(
-            "ALI JOBMATE",
-            22f,
-            white,
-            true
-        ))
+header.addView(menuButton)
 
-        header.addView(label(
-            "Your Smart Career Companion",
-            12f,
-            Color.LTGRAY,
-            false
-        ))
+val titleBox = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+}
 
-        root.addView(header)
+titleBox.addView(label(
+    "ALI JOBMATE",
+    22f,
+    white,
+    true
+))
+
+titleBox.addView(label(
+    "Your Smart Career Companion",
+    12f,
+    Color.LTGRAY,
+    false
+))
+
+header.addView(
+    titleBox,
+    LinearLayout.LayoutParams(0, -2, 1f)
+)
+
+root.addView(header)
 
         val scroll = ScrollView(this)
 
@@ -529,7 +591,27 @@ setBackgroundColor(this@MainActivity.background)        }
                 showCV()
             }
         }
+val updateCard = verticalCard()
 
+updateCard.addView(label(
+    "App Update",
+    17f,
+    navy,
+    true
+))
+
+updateCard.addView(label(
+    "Check GitHub for the latest ALI JOBMATE version.",
+    13f,
+    muted,
+    false
+))
+
+updateCard.addView(button("Check for Updates") {
+    toast("GitHub update checking will be activated in the next step.")
+})
+
+content.addView(updateCard)
         heading("Overview")
 
         val jobs = applications()
@@ -595,15 +677,21 @@ statCard("Total Applications", jobs.length().toString()),            LinearLayou
         }
 
         val pages = listOf(
-            "Home",
-            "Profile",
-            "Jobs",
-            "Notices"
-        )
+    "Home",
+    "Jobs",
+    "Notices",
+    "Profile"
+)
 
         pages.forEach { page ->
             val item = TextView(this).apply {
-                text = page
+                text = when (page) {
+    "Home" -> "⌂\nHome"
+    "Jobs" -> "▤\nApplications"
+    "Notices" -> "♧\nNotifications"
+    "Profile" -> "●\nProfile"
+    else -> page
+}
                 textSize = 12f
                 gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD
