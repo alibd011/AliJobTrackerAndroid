@@ -440,7 +440,7 @@ private fun showEmailLogin() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(16, 18, 16, 24)
+        setPadding(12, 18, 12, 24)
     }
 
     val header = LinearLayout(this).apply {
@@ -461,7 +461,7 @@ private fun showEmailLogin() {
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(16, 24, 16, 22)
+        setPadding(12, 24, 12, 22)
         background = rounded(white, 24)
     }
     card.addView(centerLabel("Welcome Back!", 27f, ink, true))
@@ -607,7 +607,7 @@ private fun showCreateAccount() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(16, 18, 16, 24)
+        setPadding(12, 18, 12, 24)
     }
 
     val header = LinearLayout(this).apply {
@@ -628,7 +628,7 @@ private fun showCreateAccount() {
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(16, 24, 16, 22)
+        setPadding(12, 24, 12, 22)
         background = rounded(white, 24)
     }
     card.addView(centerLabel("Create Account", 27f, ink, true))
@@ -692,18 +692,19 @@ private fun authField(icon: String, hintText: String): EditText {
         setHintTextColor(muted)
         setSingleLine(true)
         maxLines = 1
-        // Keep the input on one line without horizontal text scrolling.
+        // Keep the full field visible; avoid the text field becoming a scroll area.
         setHorizontallyScrolling(false)
+        ellipsize = android.text.TextUtils.TruncateAt.END
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         includeFontPadding = true
-        minHeight = 74
-        setPadding(20, 20, 20, 20)
+        minHeight = 82
+        setPadding(22, 22, 22, 22)
         background = rounded(Color.rgb(247, 249, 255), 18)
         setCompoundDrawablesWithIntrinsicBounds(
             null, null, null, null
         )
-        val params = LinearLayout.LayoutParams(-1, 76)
-        params.bottomMargin = 18
+        val params = LinearLayout.LayoutParams(-1, 84)
+        params.bottomMargin = 24
         layoutParams = params
     }
 }
