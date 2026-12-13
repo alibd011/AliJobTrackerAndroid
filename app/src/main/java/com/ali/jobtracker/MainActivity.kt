@@ -1371,34 +1371,34 @@ private fun showHome() {
 
         val p = profile()
 
-        val name = editField("Full Name (English)")
+        val name = editField("")
         name.setText(p.optString("name"))
 
-        val banglaName = editField("Full Name (Bangla)")
+        val banglaName = editField("")
         banglaName.setText(p.optString("banglaName"))
 
-        val father = editField("Father's Name")
+        val father = editField("")
         father.setText(p.optString("father"))
 
-        val mother = editField("Mother's Name")
+        val mother = editField("")
         mother.setText(p.optString("mother"))
 
-        val dob = editField("Date of Birth (DD-MM-YYYY)")
+        val dob = editField("")
         dob.setText(p.optString("dob"))
 
-        val mobile = editField("Mobile Number")
+        val mobile = editField("")
         mobile.setText(p.optString("mobile"))
 
-        val email = editField("Email")
+        val email = editField("")
         email.setText(p.optString("email"))
 
-        val nid = editField("NID Number")
+        val nid = editField("")
         nid.setText(p.optString("nid"))
 
-        val present = editField("Present Address")
+        val present = editField("")
         present.setText(p.optString("presentAddress"))
 
-        val permanent = editField("Permanent Address")
+        val permanent = editField("")
         permanent.setText(p.optString("permanentAddress"))
 
         val profileBox = verticalCard().apply {
@@ -1406,20 +1406,16 @@ private fun showHome() {
             background = rounded(white, 18)
         }
 
-        listOf(
-            name,
-            banglaName,
-            father,
-            mother,
-            dob,
-            mobile,
-            email,
-            nid,
-            present,
-            permanent
-        ).forEach {
-            profileBox.addView(it)
-        }
+        addLabeledField(profileBox, "Full Name (English)", name)
+        addLabeledField(profileBox, "Full Name (Bangla)", banglaName)
+        addLabeledField(profileBox, "Father's Name", father)
+        addLabeledField(profileBox, "Mother's Name", mother)
+        addLabeledField(profileBox, "Date of Birth (DD-MM-YYYY)", dob)
+        addLabeledField(profileBox, "Mobile Number", mobile)
+        addLabeledField(profileBox, "Email", email)
+        addLabeledField(profileBox, "NID Number", nid)
+        addLabeledField(profileBox, "Present Address", present)
+        addLabeledField(profileBox, "Permanent Address", permanent)
         content.addView(profileBox)
 
         heading("Education Information")
@@ -1518,38 +1514,34 @@ private fun showHome() {
             background = rounded(Color.WHITE, 12)
         }
 
-        val degree = editField("Degree / Exam (JSC / SSC / HSC / Diploma...)")
+        val degree = editField("")
         degree.setText(old.optString("degree"))
 
-        val institute = editField("Institute Name")
+        val institute = editField("")
         institute.setText(old.optString("institute"))
 
-        val board = editField("Board / University")
+        val board = editField("")
         board.setText(old.optString("board"))
 
-        val subject = editField("Group / Subject")
+        val subject = editField("")
         subject.setText(old.optString("subject"))
 
-        val year = editField("Passing Year")
+        val year = editField("")
         year.setText(old.optString("year"))
 
-        val result = editField("GPA / CGPA / Result")
+        val result = editField("")
         result.setText(old.optString("result"))
 
-        val roll = editField("Roll Number")
+        val roll = editField("")
         roll.setText(old.optString("roll"))
 
-        listOf(
-            degree,
-            institute,
-            board,
-            subject,
-            year,
-            result,
-            roll
-        ).forEach {
-            box.addView(it)
-        }
+        addLabeledField(box, "Degree / Exam (JSC / SSC / HSC / Diploma...)", degree)
+        addLabeledField(box, "Institute Name", institute)
+        addLabeledField(box, "Board / University", board)
+        addLabeledField(box, "Group / Subject", subject)
+        addLabeledField(box, "Passing Year", year)
+        addLabeledField(box, "GPA / CGPA / Result", result)
+        addLabeledField(box, "Roll Number", roll)
 
         box.addView(button("Remove Education") {
             container.removeView(box)
@@ -2103,16 +2095,16 @@ private fun showHome() {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 12, 24, 4)
         }
-        val widthField = editField("Width (pixels)").apply {
+        val widthField = editField("").apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setText("300")
         }
-        val heightField = editField("Height (pixels)").apply {
+        val heightField = editField("").apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setText(if (kind == "Photo") "300" else "80")
         }
-        panel.addView(widthField)
-        panel.addView(heightField)
+        addLabeledField(panel, "Width (pixels)", widthField)
+        addLabeledField(panel, "Height (pixels)", heightField)
         AlertDialog.Builder(this)
             .setTitle("Custom $kind Size")
             .setMessage("Enter the exact output dimensions in pixels.")
@@ -2184,15 +2176,20 @@ private fun showHome() {
 
         val p = profile()
 
-        val objective = editField("Career Objective")
-        val skills = editField("Skills")
-        val experience = editField("Work Experience")
-        val languages = editField("Languages")
+        val objective = editField("")
+        val skills = editField("")
+        val experience = editField("")
+        val languages = editField("")
 
-        content.addView(objective)
-        content.addView(skills)
-        content.addView(experience)
-        content.addView(languages)
+        val cvFields = verticalCard().apply {
+            setPadding(16, 18, 16, 8)
+            background = rounded(white, 18)
+        }
+        addLabeledField(cvFields, "Career Objective", objective)
+        addLabeledField(cvFields, "Skills", skills)
+        addLabeledField(cvFields, "Work Experience", experience)
+        addLabeledField(cvFields, "Languages", languages)
+        content.addView(cvFields)
 
         content.addView(button("Preview CV") {
             val cv = buildString {
@@ -2325,6 +2322,15 @@ private fun showHome() {
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
+    }
+
+    private fun addLabeledField(container: LinearLayout, title: String, field: EditText) {
+        val fieldLabel = label(title, 13f, Color.rgb(55, 76, 105), true)
+        fieldLabel.setPadding(2, 5, 2, 6)
+        container.addView(fieldLabel, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = (2 * resources.displayMetrics.density).toInt()
+        })
+        container.addView(field)
     }
 
     private fun editField(hintText: String): EditText {
