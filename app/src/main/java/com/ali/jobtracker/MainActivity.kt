@@ -762,15 +762,85 @@ val menuButton = TextView(this).apply {
         val user = auth.currentUser
         val loggedIn = user != null && user.isEmailVerified
         val menuItems = if (loggedIn) {
-            arrayOf("Home", "Jobs", "Notification", "Job Builder", "Profile", "About", "Logout")
+            listOf(
+                Triple("⌂", "Home", "Dashboard"),
+                Triple("▣", "Jobs", "Saved job applications"),
+                Triple("♢", "Notification", "Job updates and alerts"),
+                Triple("▤", "Job Builder", "CV, photo and signature tools"),
+                Triple("♙", "Profile", "Personal information"),
+                Triple("ⓘ", "About", "About ALI JOBMATE"),
+                Triple("⇥", "Logout", "Sign out from your account")
+            )
         } else {
-            arrayOf("Home", "Login", "Create Account", "About")
+            listOf(
+                Triple("⌂", "Home", "Dashboard"),
+                Triple("⇥", "Login", "Login to your account"),
+                Triple("+", "Create Account", "Create a new account"),
+                Triple("ⓘ", "About", "About ALI JOBMATE")
+            )
         }
 
-        AlertDialog.Builder(this@MainActivity)
-            .setTitle("ALI JOBMATE Menu")
-            .setItems(menuItems) { _, which ->
-                when (menuItems[which]) {
+        val dialogContent = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(white, 22)
+            clipToOutline = true
+        }
+        val menuHeader = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 20, 22, 18)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(navy, navyLight)
+            ).apply { cornerRadius = 22f }
+        }
+        menuHeader.addView(label("ALI JOBMATE", 21f, white, true))
+        menuHeader.addView(label(
+            if (loggedIn) "Your account menu" else "Welcome! Choose an option",
+            13f, Color.WHITE, false
+        ))
+        dialogContent.addView(menuHeader)
+
+        val menuList = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 10, 12, 10)
+        }
+        menuItems.forEachIndexed { index, item ->
+            val menuRow = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12, 10, 12, 10)
+                background = rounded(
+                    if (item.second == "Logout") Color.rgb(255, 244, 244)
+                    else Color.rgb(247, 249, 255), 14
+                )
+                isClickable = true
+                isFocusable = true
+            }
+            val menuIcon = TextView(this@MainActivity).apply {
+                text = item.first
+                textSize = 23f
+                gravity = Gravity.CENTER
+                setTextColor(if (item.second == "Logout") red else navy)
+                background = rounded(white, 12)
+            }
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(46, 46))
+            val menuText = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(14, 0, 0, 0)
+            }
+            menuText.addView(label(
+                item.second, 15f,
+                if (item.second == "Logout") red else ink, true
+            ))
+            menuText.addView(label(item.third, 11f, muted, false))
+            menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
+            menuRow.addView(label("›", 25f, muted, false))
+            val rowParams = LinearLayout.LayoutParams(-1, -2)
+            rowParams.bottomMargin = if (index == menuItems.lastIndex) 0 else 8
+            menuList.addView(menuRow, rowParams)
+            menuRow.setOnClickListener {
+                menuDialog.dismiss()
+                when (item.second) {
                     "Home" -> showPage("Home")
                     "Login" -> showEmailLogin()
                     "Create Account" -> showCreateAccount()
@@ -786,7 +856,18 @@ val menuButton = TextView(this).apply {
                     }
                 }
             }
-            .show()
+        }
+        dialogContent.addView(menuList)
+
+        val menuDialog = AlertDialog.Builder(this@MainActivity)
+            .setView(dialogContent)
+            .create()
+        menuDialog.show()
+        menuDialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        menuDialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.88f).toInt(),
+            -2
+        )
     }
 }
 
