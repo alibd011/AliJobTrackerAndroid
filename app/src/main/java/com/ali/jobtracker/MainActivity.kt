@@ -697,8 +697,7 @@ private fun authField(icon: String, hintText: String): EditText {
         hint = "$icon  $hintText"
         textSize = 17f
         setTextColor(ink)
-        setHintTextColor(muted)
-        setSingleLine(true)
+        setHintTextColor(muted)        setSingleLine(true)
         maxLines = 1
         // Give the input more usable width and height so long text scrolls less.
         setHorizontallyScrolling(true)
@@ -730,15 +729,14 @@ private fun authField(icon: String, hintText: String): EditText {
     }
 
     private fun showPage(page: String) {
-        if (page != "Home") {
-    val user = auth.currentUser
-
-    if (user == null || !user.isEmailVerified) {
-        showLogin()
-        toast("Login and verify your email first.")
-        return
-    }
-}
+        if (page != "Home" && page != "About") {
+            val user = auth.currentUser
+            if (user == null || !user.isEmailVerified) {
+                showLogin()
+                toast("Login and verify your email first.")
+                return
+            }
+        }
         currentPage = page
 
         root = LinearLayout(this).apply {
@@ -761,33 +759,33 @@ val menuButton = TextView(this).apply {
 
     setOnClickListener {
         val user = auth.currentUser
-
-        if (user == null || !user.isEmailVerified) {
-            showLogin()
+        val loggedIn = user != null && user.isEmailVerified
+        val menuItems = if (loggedIn) {
+            arrayOf("Home", "Jobs", "Notification", "Job Builder", "Profile", "About", "Logout")
         } else {
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle("ALI JOBMATE Menu")
-                .setItems(arrayOf(
-                    "Home",
-                    "Applications",
-                    "Notifications",
-                    "Profile",
-                    "Logout"
-                )) { _, which ->
-                    when (which) {
-                        0 -> showPage("Home")
-                        1 -> showPage("Jobs")
-                        2 -> showPage("Notices")
-                        3 -> showPage("Profile")
-                        4 -> {
-                            auth.signOut()
-                            showPage("Home")
-                            toast("Logged out successfully")
-                        }
+            arrayOf("Home", "Login", "Create Account", "About")
+        }
+
+        AlertDialog.Builder(this@MainActivity)
+            .setTitle("ALI JOBMATE Menu")
+            .setItems(menuItems) { _, which ->
+                when (menuItems[which]) {
+                    "Home" -> showPage("Home")
+                    "Login" -> showEmailLogin()
+                    "Create Account" -> showCreateAccount()
+                    "Jobs" -> showPage("Jobs")
+                    "Notification" -> showPage("Notices")
+                    "Job Builder" -> showPage("Job Builder")
+                    "Profile" -> showPage("Profile")
+                    "About" -> showPage("About")
+                    "Logout" -> {
+                        auth.signOut()
+                        showPage("Home")
+                        toast("Logged out successfully")
                     }
                 }
-                .show()
-        }
+            }
+            .show()
     }
 }
 
@@ -842,6 +840,7 @@ root.addView(header)
             "Jobs" -> showJobs()
             "Notices" -> showNotices()
             "Job Builder" -> showJobBuilder()
+            "About" -> showAbout()
         }
 
         root.addView(bottomNavigation())
@@ -1014,6 +1013,22 @@ private fun showHome() {
     content.addView(updateCard)
 }
 
+
+    // --------------------------------------------------
+    // ABOUT
+    // --------------------------------------------------
+
+    private fun showAbout() {
+        heading("About ALI JOBMATE")
+        paragraph("ALI JOBMATE helps you organize job applications, track notices and prepare for your career.")
+
+        val card = verticalCard()
+        card.addView(centerLabel("ALI JOBMATE", 23f, navy, true))
+        card.addView(centerLabel("Find • Apply • Track", 15f, ink, true))
+        card.addView(centerLabel("Keep your profile and application details together, view job-related notices, and use Job Builder tools.", 14f, muted, false))
+        content.addView(card)
+        paragraph("Some features, including automatic result detection and Google Sign-In, may require additional setup and are not yet fully active.")
+    }
 
     // --------------------------------------------------
     // BOTTOM NAVIGATION
@@ -1397,8 +1412,7 @@ private fun showHome() {
             val job = JSONObject()
 
             job.put("organization", organization.text.toString().trim())
-            job.put("post", post.text.toString().trim())
-            job.put("url", website)
+            job.put("post", post.text.toString().trim())            job.put("url", website)
             job.put("roll", roll.text.toString().trim())
             job.put("userId", userId.text.toString().trim())
             job.put("examDate", examDate.text.toString().trim())
