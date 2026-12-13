@@ -1963,23 +1963,54 @@ private fun showHome() {
     }
 
     private fun openTeletalk(url: String) {
-        heading("Teletalk Application")
+        // Keep one saved applicant profile; do not ask for separate Teletalk details.
+        val browserHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(4, 10, 4, 10)
+        }
+        browserHeader.addView(
+            label("Teletalk Application", 18f, navy, true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        val closeButton = TextView(this).apply {
+            text = "✕"
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(navy)
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(235, 241, 249), 12)
+            isClickable = true
+            isFocusable = true
+            setPadding(12, 6, 12, 6)
+            setOnClickListener {
+                webView?.stopLoading()
+                webView?.destroy()
+                webView = null
+                showPage("Teletalk")
+            }
+        }
+        browserHeader.addView(
+            closeButton,
+            LinearLayout.LayoutParams(
+                (44 * resources.displayMetrics.density).toInt(),
+                (44 * resources.displayMetrics.density).toInt()
+            )
+        )
+        content.addView(browserHeader)
 
         val browser = WebView(this)
-
         webView = browser
 
         browser.settings.javaScriptEnabled = true
         browser.settings.domStorageEnabled = true
 
         browser.webViewClient = object : WebViewClient() {
-
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: android.webkit.WebResourceRequest?
             ): Boolean {
                 val host = request?.url?.host ?: return true
-
                 return !(
                     host == "teletalk.com.bd" ||
                     host.endsWith(".teletalk.com.bd")
@@ -1996,12 +2027,8 @@ private fun showHome() {
 
         content.addView(
             browser,
-            LinearLayout.LayoutParams(
-                -1,
-                650
-            )
+            LinearLayout.LayoutParams(-1, 650)
         )
-
         browser.loadUrl(url)
     }
 
