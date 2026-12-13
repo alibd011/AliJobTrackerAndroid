@@ -580,17 +580,21 @@ root.addView(header)
             "Stay organized. Stay prepared. Move closer to your career goals."
         )
 
-        rowButtons(
-            "＋ Add Job",
-            "Create CV"
-        ) {
-            if (it == 0) {
-                showPage("Jobs")
-                showAddJob()
-            } else {
-                showCV()
-            }
+        
+rowButtons(
+    "＋ Add Job",
+    "Create CV"
+) {
+    requireLogin {
+        if (it == 0) {
+            showPage("Jobs")
+            showAddJob()
+        } else {
+            showCV()
         }
+    }
+}
+
 val updateCard = verticalCard()
 
 updateCard.addView(label(
@@ -655,14 +659,19 @@ statCard("Total Applications", jobs.length().toString()),            LinearLayou
             showPage("Notices")
         }
 
-        quickAccess("Teletalk Auto Fill") {
-            showTeletalk()
-        }
-
-        quickAccess("AI Career Assistant") {
-            showCareerAssistant()
-        }
+        
+quickAccess("Teletalk Auto Fill") {
+    requireLogin {
+        showTeletalk()
     }
+}
+
+quickAccess("AI Career Assistant") {
+    requireLogin {
+        showCareerAssistant()
+    }
+}
+
 
     // --------------------------------------------------
     // BOTTOM NAVIGATION
