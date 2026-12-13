@@ -358,11 +358,14 @@ private fun requireLogin(action: () -> Unit) {
     }
 }
     private fun showLogin() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 30, 28, 30)
-setBackgroundColor(this@MainActivity.background)        }
+    currentPage = "Login"
+
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(28, 30, 28, 30)
+        setBackgroundColor(this@MainActivity.background)
+    }
 
         val logo = TextView(this).apply {
             text = "ALI JOBMATE"
