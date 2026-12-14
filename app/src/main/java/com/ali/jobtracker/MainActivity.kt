@@ -1247,55 +1247,61 @@ private fun showHome() {
         content.addView(row)
     }
 
-    // Rotating recent notification titles (one title at a time)
+    // Latest notifications: keep the section visible even when the inbox is empty
     val recentNotices = notices()
-    if (recentNotices.length() > 0) {
-        heading("Latest Notifications")
-        val recentTitles = mutableListOf<String>()
-        for (index in recentNotices.length() - 1 downTo 0) {
-            val title = recentNotices.optJSONObject(index)
-                ?.optString("title", "Job Notice")
-                ?.ifBlank { "Job Notice" } ?: continue
-            if (title !in recentTitles) recentTitles.add(title)
-            if (recentTitles.size == 3) break
+    heading("Latest Notifications")
+    val recentTitles = mutableListOf<String>()
+    for (index in recentNotices.length() - 1 downTo 0) {
+        val title = recentNotices.optJSONObject(index)
+            ?.optString("title", "Job Notice")
+            ?.ifBlank { "Job Notice" } ?: continue
+        if (title !in recentTitles) recentTitles.add(title)
+        if (recentTitles.size == 3) break
+    }
+    val noticeCard = verticalCard().apply {
+        setPadding(14, 12, 14, 12)
+        background = rounded(Color.rgb(242, 247, 255), 14)
+        isClickable = true
+        isFocusable = true
+    }
+    noticeCard.addView(label("ALI JOBMATE", 10f, Color.rgb(67, 112, 177), true))
+    val titleLine = TextView(this).apply {
+        text = recentTitles.firstOrNull() ?: "No new notifications yet"
+        textSize = 13f
+        setTextColor(ink)
+        typeface = Typeface.DEFAULT_BOLD
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, 5, 0, 0)
+    }
+    noticeCard.addView(titleLine, LinearLayout.LayoutParams(-1, -2))
+    if (recentTitles.isEmpty()) {
+        noticeCard.addView(label(
+            "New job updates will appear here.",
+            11f,
+            Color.rgb(112, 129, 151),
+            false
+        ).apply { setPadding(0, 4, 0, 0) })
+    }
+    noticeCard.setOnClickListener { showPage("Notices") }
+    titleLine.setOnClickListener { showPage("Notices") }
+    content.addView(noticeCard)
+    if (recentTitles.size > 1) {
+        val rotating = object : Runnable {
+            var current = 0
+            override fun run() {
+                if (currentPage != "Home" || isFinishing) return
+                current = (current + 1) % recentTitles.size
+                titleLine.animate().alpha(0f).setDuration(180).withEndAction {
+                    titleLine.text = recentTitles[current]
+                    titleLine.animate().alpha(1f).setDuration(180).start()
+                }.start()
+                dashboardNoticeHandler.postDelayed(this, 4000L)
+            }
         }
-        if (recentTitles.isNotEmpty()) {
-            val noticeCard = verticalCard().apply {
-                setPadding(14, 14, 14, 14)
-                background = rounded(Color.rgb(242, 247, 255), 14)
-                isClickable = true
-                isFocusable = true
-            }
-            val titleLine = TextView(this).apply {
-                text = recentTitles.first()
-                textSize = 13f
-                setTextColor(ink)
-                typeface = Typeface.DEFAULT_BOLD
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            noticeCard.addView(titleLine, LinearLayout.LayoutParams(-1, -2))
-            noticeCard.setOnClickListener { showPage("Notices") }
-            titleLine.setOnClickListener { showPage("Notices") }
-            content.addView(noticeCard)
-            if (recentTitles.size > 1) {
-                val rotating = object : Runnable {
-                    var current = 0
-                    override fun run() {
-                        if (currentPage != "Home" || isFinishing) return
-                        current = (current + 1) % recentTitles.size
-                        titleLine.animate().alpha(0f).setDuration(180).withEndAction {
-                            titleLine.text = recentTitles[current]
-                            titleLine.animate().alpha(1f).setDuration(180).start()
-                        }.start()
-                        dashboardNoticeHandler.postDelayed(this, 4000L)
-                    }
-                }
-                dashboardNoticeRunnable = rotating
-                dashboardNoticeHandler.postDelayed(rotating, 4000L)
-            }
-        }
+        dashboardNoticeRunnable = rotating
+        dashboardNoticeHandler.postDelayed(rotating, 4000L)
     }
 
     // Career support banner
