@@ -942,7 +942,7 @@ val menuButton = TextView(this).apply {
                 isClickable = false
                 isFocusable = false
             }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(56), drawerDp(56)))
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(60), drawerDp(60)))
             val menuText = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(drawerDp(10), 0, 0, 0)
@@ -996,7 +996,7 @@ val menuButton = TextView(this).apply {
             setPadding(2, 2, 2, 2)
             isClickable = false
         }
-        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(56), drawerDp(56)))
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(60), drawerDp(60)))
         val updateText = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(7, 0, 0, 0)
@@ -1409,51 +1409,60 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun bottomNavigation(): LinearLayout {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(5, 8, 5, 8)
+            setPadding(dp(5), dp(6), dp(5), dp(6))
             setBackgroundColor(white)
+            elevation = dp(8).toFloat()
         }
 
         val pages = listOf(
-    "Home",
-    "Jobs",
-    "Notices",
-    "Profile"
-)
+            Triple("Home", android.R.drawable.ic_menu_view, "Home"),
+            Triple("Jobs", android.R.drawable.ic_menu_edit, "Application"),
+            Triple("Notices", android.R.drawable.ic_popup_reminder, "Notification"),
+            Triple("Profile", android.R.drawable.ic_menu_myplaces, "Profile")
+        )
 
-        pages.forEach { page ->
-            val item = TextView(this).apply {
-                text = when (page) {
-    "Home" -> "⌂\nHome"
-    "Jobs" -> "▤\nApplications"
-    "Notices" -> "♧\nNotifications"
-    "Profile" -> "●\nProfile"
-    else -> page
-}
-                textSize = 12f
+        pages.forEach { (page, iconRes, title) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showPage(page) }
+            }
+            val active = currentPage == page
+            val icon = ImageView(this).apply {
+                setImageResource(iconRes)
+                setColorFilter(if (active) teal else Color.rgb(105, 122, 145))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = title
+                isClickable = false
+            }
+            item.addView(icon, LinearLayout.LayoutParams(dp(30), dp(30)))
+            val caption = TextView(this).apply {
+                text = title
+                textSize = 10f
+                maxLines = 1
+                includeFontPadding = false
                 gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(
-                    if (currentPage == page) teal else muted
-                )
-                setPadding(4, 10, 4, 10)
-
-                setOnClickListener {
-                    showPage(page)
-                }
+                setTextColor(if (active) teal else muted)
+                setPadding(0, dp(3), 0, 0)
+                isSingleLine = true
+                isClickable = false
             }
-
-            nav.addView(
-                item,
-                LinearLayout.LayoutParams(0, -2, 1f)
-            )
+            item.addView(caption, LinearLayout.LayoutParams(-1, -2))
+            nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
-
         return nav
     }
-        // --------------------------------------------------
+
+    // --------------------------------------------------
     // PROFILE
     // --------------------------------------------------
 
