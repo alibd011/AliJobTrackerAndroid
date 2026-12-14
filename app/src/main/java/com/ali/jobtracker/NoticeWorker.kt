@@ -540,8 +540,22 @@ class NoticeWorker(
                 if (imageUrl.isBlank() || !isSafeHttpUrl(imageUrl)) continue
                 val imageContext = img.attr("alt") + " " + img.attr("title") + " " +
                     img.parent()?.parent()?.text().orEmpty()
-                if (matchesPostAndResult(imageContext, post) && organizationMatches(imageContext)) {
-                    addMatchedNotice(imageContext, imageContext, imageUrl, parseDateFromText(imageContext) ?: pagePublishedDate)
+                var searchableImageText = imageContext
+                if (ocrAttachmentsChecked < 4 &&
+                    (imageUrl.substringBefore("?").lowercase(Locale.ROOT).matches(Regex(".*\\.(png|jpe?g|webp)$")))
+                ) {
+                    ocrAttachmentsChecked++
+                    searchableImageText += " " + ocrAttachmentText(imageUrl)
+                }
+                if (matchesPostAndResult(searchableImageText, post) &&
+                    organizationMatches(searchableImageText)
+                ) {
+                    addMatchedNotice(
+                        searchableImageText.take(150),
+                        searchableImageText,
+                        imageUrl,
+                        parseDateFromText(searchableImageText) ?: pagePublishedDate
+                    )
                 }
             }
             // Follow relevant links on the same host only.
