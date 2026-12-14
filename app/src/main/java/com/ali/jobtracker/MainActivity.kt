@@ -1493,8 +1493,9 @@ private fun showHome() {
             isClickable = true
             hint = "Select date of birth"
             setOnClickListener {
+                val target = this
                 val cal = java.util.Calendar.getInstance()
-                val saved = dob.text.toString().split("-")
+                val saved = target.text.toString().split("-")
                 if (saved.size == 3) {
                     try {
                         cal.set(saved[2].toInt(), saved[1].toInt() - 1, saved[0].toInt())
@@ -1503,7 +1504,7 @@ private fun showHome() {
                 android.app.DatePickerDialog(
                     this@MainActivity,
                     { _, year, month, day ->
-                        setText(String.format(Locale.US, "%02d-%02d-%04d", day, month + 1, year))
+                        target.setText(String.format(Locale.US, "%02d-%02d-%04d", day, month + 1, year))
                     },
                     cal.get(java.util.Calendar.YEAR),
                     cal.get(java.util.Calendar.MONTH),
