@@ -9,6 +9,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -33,6 +39,9 @@ import org.jsoup.nodes.Document
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
+import java.io.File
+import java.io.FileOutputStream
+import com.googlecode.tesseract.android.TessBaseAPI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -474,7 +483,8 @@ class NoticeWorker(
                 addMatchedNotice(document.title(), pageText, pageUrl, pagePublishedDate)
             }
 
-            // Inspect notice rows and View / Download / PDF / image links.
+            // Inspect notice rows and OCR linked scans where text is embedded in a PDF/image.
+            var ocrAttachmentsChecked = 0
             for (link in document.select("a[href]")) {
                 val href = link.absUrl("href")
                 if (href.isBlank() || !isSafeHttpUrl(href)) continue
@@ -498,6 +508,29 @@ class NoticeWorker(
                         href,
                         parseDateFromText(rowText) ?: pagePublishedDate
                     )
+                }
+
+                val isScannedAttachment = Regex(
+                    """(?i)\\.(pdf|png|jpe?g|webp)(?:[?#].*)?$"""
+                ).containsMatchIn(href)
+                if (isScannedAttachment && ocrAttachmentsChecked < 4) {
+                    ocrAttachmentsChecked++
+                    val ocrText = ocrAttachmentText(href)
+                    if (ocrText.isNotBlank() &&
+                        matchesPostAndResult(ocrText, post) &&
+                        organizationMatches(rowText + " " + ocrText)
+                    ) {
+                        val titleFromOcr = ocrText.lines()
+                            .firstOrNull { it.isNotBlank() }
+                            ?.take(150)
+                            ?: "$post - OCR notice"
+                        addMatchedNotice(
+                            titleFromOcr,
+                            rowText + " " + ocrText,
+                            href,
+                            parseDateFromText(rowText + " " + ocrText) ?: pagePublishedDate
+                        )
+                    }
                 }
             }
 
@@ -571,6 +604,110 @@ class NoticeWorker(
             "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "ফলাফল", "রেজাল্ট"
         )
         return resultTerms.any { normalized.contains(normalize(it)) }
+    }
+
+    // --------------------------------------------------
+    // BENGALI + ENGLISH OCR FOR IMAGE / SCANNED PDF
+    // --------------------------------------------------
+
+    private fun ocrAttachmentText(url: String): String {
+        var api: TessBaseAPI? = null
+        var downloadedFile: File? = null
+        var descriptor: ParcelFileDescriptor? = null
+        var renderer: PdfRenderer? = null
+        try {
+            val request = Request.Builder().url(url).get().build()
+            val response = client.newCall(request).execute()
+            val bytes = response.use { res ->
+                if (!res.isSuccessful) return ""
+                val body = res.body ?: return ""
+                if (body.contentLength() > 12L * 1024L * 1024L) return ""
+                body.bytes()
+            }
+            if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) return ""
+
+            val tessRoot = ensureBengaliOcrData() ?: return ""
+            api = TessBaseAPI()
+            if (!api.init(tessRoot.absolutePath, "ben+eng")) return ""
+
+            val output = StringBuilder()
+            val isPdf = url.substringBefore("?").lowercase(Locale.ROOT).endsWith(".pdf")
+            if (isPdf) {
+                downloadedFile = File.createTempFile("ali_notice_ocr_", ".pdf", applicationContext.cacheDir)
+                FileOutputStream(downloadedFile).use { it.write(bytes) }
+                descriptor = ParcelFileDescriptor.open(downloadedFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                renderer = PdfRenderer(descriptor)
+                val pageCount = minOf(renderer.pageCount, 3)
+                for (pageIndex in 0 until pageCount) {
+                    val page = renderer.openPage(pageIndex)
+                    val scale = minOf(2f, 1400f / page.width.toFloat())
+                    val bitmap = Bitmap.createBitmap(
+                        (page.width * scale).toInt().coerceAtLeast(1),
+                        (page.height * scale).toInt().coerceAtLeast(1),
+                        Bitmap.Config.ARGB_8888
+                    )
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    api.setImage(bitmap)
+                    output.append(api.utF8Text).append("\n")
+                    bitmap.recycle()
+                    page.close()
+                }
+            } else {
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return ""
+                val maxSide = maxOf(bitmap.width, bitmap.height)
+                val scaled = if (maxSide > 2000) {
+                    val ratio = 2000f / maxSide
+                    Bitmap.createScaledBitmap(
+                        bitmap,
+                        (bitmap.width * ratio).toInt().coerceAtLeast(1),
+                        (bitmap.height * ratio).toInt().coerceAtLeast(1),
+                        true
+                    )
+                } else bitmap
+                api.setImage(scaled)
+                output.append(api.utF8Text)
+                if (scaled !== bitmap) scaled.recycle()
+                bitmap.recycle()
+            }
+            return output.toString().take(12000)
+        } catch (e: Exception) {
+            Log.w(TAG, "OCR attachment could not be read: $url", e)
+            return ""
+        } finally {
+            try { renderer?.close() } catch (_: Exception) { }
+            try { descriptor?.close() } catch (_: Exception) { }
+            try { downloadedFile?.delete() } catch (_: Exception) { }
+            try { api?.end() } catch (_: Exception) { }
+        }
+    }
+
+    private fun ensureBengaliOcrData(): File? {
+        val root = File(applicationContext.filesDir, "tesseract")
+        val dataDir = File(root, "tessdata")
+        if (!dataDir.exists() && !dataDir.mkdirs()) return null
+
+        for (language in listOf("ben", "eng")) {
+            val model = File(dataDir, "$language.traineddata")
+            if (model.exists() && model.length() > 100_000L) continue
+            val modelUrl = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/$language.traineddata"
+            try {
+                val request = Request.Builder().url(modelUrl).get().build()
+                val response = client.newCall(request).execute()
+                response.use { res ->
+                    if (!res.isSuccessful) return null
+                    val body = res.body ?: return null
+                    if (body.contentLength() > 20L * 1024L * 1024L) return null
+                    val modelBytes = body.bytes()
+                    if (modelBytes.size < 100_000) return null
+                    FileOutputStream(model).use { it.write(modelBytes) }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not download OCR model: $language", e)
+                return null
+            }
+        }
+        return root
     }
 
     // --------------------------------------------------
