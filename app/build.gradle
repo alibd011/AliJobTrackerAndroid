@@ -41,5 +41,8 @@ dependencies {
 
     implementation 'org.jsoup:jsoup:1.18.3'
 
+    // On-device Bengali + English OCR for scanned notice images and PDFs.
+    implementation 'com.rmtheis:tess-two:9.1.0'
+
     implementation 'androidx.core:core-ktx:1.15.0'
 }
