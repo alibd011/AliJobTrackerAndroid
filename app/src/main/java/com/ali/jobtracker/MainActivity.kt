@@ -1648,9 +1648,24 @@ private fun showHome() {
             background = rounded(Color.WHITE, 16)
         }
         val browser = WebView(this).apply {
+            // Official result portal relies on session cookies, JavaScript and CAPTCHA images.
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.databaseEnabled = true
             settings.loadsImagesAutomatically = true
+            settings.blockNetworkImage = false
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.setSupportZoom(true)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            isVerticalScrollBarEnabled = true
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webChromeClient = android.webkit.WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
@@ -1682,8 +1697,9 @@ private fun showHome() {
             }
         }
         webView = browser
-        browserHolder.addView(browser, LinearLayout.LayoutParams(-1, px(560)))
+        browserHolder.addView(browser, LinearLayout.LayoutParams(-1, px(760)))
         content.addView(browserHolder)
+        content.addView(label("Tip: Scroll inside the official portal to reach the CAPTCHA image and its input box. You can zoom in/out using pinch gestures.", 12f, muted, false))
 
         content.addView(button("Open Official SSC Result Portal") {
             val rollValue = roll.text.toString().trim()
