@@ -2190,8 +2190,6 @@ private fun showHome() {
 
     private fun showNotices() {
         heading("Notice Center")
-        paragraph("Your job-related notice aprivate fun showNotices() {
-        heading("Notice Center")
         paragraph("Your job-related notice and alert history.")
 
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
@@ -2208,6 +2206,7 @@ private fun showHome() {
             true
         ))
 
+        // Keep the two actions at the top; the notice cards scroll underneath.
         val noticeActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2236,58 +2235,29 @@ private fun showHome() {
         content.addView(noticeActions)
 
         val array = notices()
-
         if (array.length() == 0) {
             paragraph("No notices available yet.")
         }
 
         for (i in array.length() - 1 downTo 0) {
             val obj = array.optJSONObject(i) ?: continue
-
             val card = verticalCard()
-
-            card.addView(label(
-                obj.optString("title", "Job Notice"),
-                16f,
-                ink,
-                true
-            ))
-
-            card.addView(label(
-                obj.optString("organization", ""),
-                13f,
-                muted,
-                false
-            ))
-
-            card.addView(label(
-                obj.optString("date", ""),
-                12f,
-                muted,
-                false
-            ))
-
+            card.addView(label(obj.optString("title", "Job Notice"), 16f, ink, true))
+            card.addView(label(obj.optString("organization", ""), 13f, muted, false))
+            card.addView(label(obj.optString("date", ""), 12f, muted, false))
             val link = obj.optString("url")
-
             card.addView(button("Open Notice") {
                 if (link.startsWith("https://")) {
-                    startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(link))
-                    )
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
                 } else {
                     toast("Notice link is unavailable")
                 }
             })
-
             content.addView(card)
         }
-
-
     }
 
-
-    // --------------------------------------------------
-     private fun showNotificationSettings() {
+    private fun showNotificationSettings() {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val soundItems = mutableListOf<Pair<String, String>>()
