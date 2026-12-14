@@ -1614,6 +1614,7 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showStudentVerification(p: JSONObject) {
+        fun px(value: Int): Int = (value * resources.displayMetrics.density).toInt()
         heading("Student Verification")
         paragraph("Verify your SSC result using the official Education Board website. Complete the CAPTCHA yourself; your Profile form will unlock only after a matching result is found.")
 
@@ -1627,7 +1628,7 @@ private fun showHome() {
         val boardSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, boards)
         }
-        panel.addView(boardSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        panel.addView(boardSpinner, LinearLayout.LayoutParams(-1, px(48)))
         panel.addView(label("Examination Year", 13f, ink, true))
         val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
         val years = (currentYear downTo currentYear - 15).map { it.toString() }
@@ -1681,7 +1682,7 @@ private fun showHome() {
             }
         }
         webView = browser
-        browserHolder.addView(browser, LinearLayout.LayoutParams(-1, dp(560)))
+        browserHolder.addView(browser, LinearLayout.LayoutParams(-1, px(560)))
         content.addView(browserHolder)
 
         content.addView(button("Open Official SSC Result Portal") {
