@@ -1921,6 +1921,7 @@ private fun showHome() {
         val organization = editField("").apply { hint = "" }
         val post = editField("").apply { hint = "" }
         val url = editField("").apply { hint = "" }
+        val noticeUrl = editField("").apply { hint = "" }
         val roll = editField("").apply { hint = "" }
         val userId = editField("").apply { hint = "" }
         val examDate = editField("").apply { hint = "" }
@@ -1969,6 +1970,7 @@ private fun showHome() {
         addLabeledField("Organization / Department", organization)
         addLabeledField("Post Name", post)
         addLabeledField("Official Application Website", url)
+        addLabeledField("Notice / Result Website (Optional)", noticeUrl)
         addLabeledField("Applicant Roll Number", roll)
         addLabeledField("User ID", userId)
         addLabeledField("Exam Date (if announced)", examDate)
@@ -1990,11 +1992,18 @@ private fun showHome() {
                 return@button
             }
 
+            val noticeWebsite = noticeUrl.text.toString().trim()
+            if (noticeWebsite.isNotBlank() && !noticeWebsite.startsWith("https://")) {
+                toast("Notice website must use HTTPS")
+                return@button
+            }
+
             val job = JSONObject()
 
             job.put("organization", organization.text.toString().trim())
             job.put("post", post.text.toString().trim())
             job.put("url", website)
+            job.put("noticeUrl", noticeWebsite)
             job.put("roll", roll.text.toString().trim())
             job.put("userId", userId.text.toString().trim())
             job.put("examDate", examDate.text.toString().trim())
@@ -2024,7 +2033,7 @@ private fun showHome() {
 
         content.addView(button("🔄  Check for New Notices Now") {
             NoticeWorker.checkNow(this)
-            toast("Notice check started. Last check time will update when it begins.")
+            toast("Notice check started. Last check time updates after it finishes.")
         })
 
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
@@ -2035,7 +2044,7 @@ private fun showHome() {
             "Not checked yet"
         }
         content.addView(label(
-            "Last check: $lastCheckText",
+            "Last completed check: $lastCheckText",
             13f,
             muted,
             true
