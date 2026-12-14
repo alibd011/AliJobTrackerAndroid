@@ -30,6 +30,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import org.json.JSONArray
@@ -405,7 +406,11 @@ private fun finishGoogleSignIn(data: Intent?) {
             }
             .addOnFailureListener { toast(it.message ?: "Firebase Google Login failed.") }
     } catch (e: ApiException) {
-        if (e.statusCode != 12501) toast("Google Login failed: " + e.statusCode)
+        if (e.statusCode == 12501) {
+            toast("Google sign-in was cancelled. Please try again.")
+        } else {
+            toast("Google Login failed (" + e.statusCode + "): " + GoogleSignInStatusCodes.getStatusCodeString(e.statusCode))
+        }
     } catch (e: Exception) {
         toast(e.message ?: "Google Login failed.")
     }
@@ -2249,7 +2254,9 @@ private fun showHome() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == googleSignInRequestCode) {
-            if (resultCode == RESULT_OK) finishGoogleSignIn(data)
+            // Always inspect the returned task, even when Android reports RESULT_CANCELED.
+            // This exposes the real Google Sign-In status instead of silently returning to Login.
+            finishGoogleSignIn(data)
             return
         }
         if (requestCode != 702 || resultCode != RESULT_OK) return
