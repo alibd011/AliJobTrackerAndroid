@@ -1754,16 +1754,29 @@ private fun showHome() {
         fun fieldValue(vararg keys: String): String =
             resultFields.entries.firstOrNull { entry -> keys.any { entry.key.contains(it) } }?.value.orEmpty()
         val resultName = fieldValue("studentname", "name")
+        val resultFather = fieldValue("fathername", "father")
+        val resultMother = fieldValue("mothername", "mother")
         val resultRoll = fieldValue("rollnumber", "rollno", "roll")
         val resultRegistration = fieldValue("registrationnumber", "registrationno", "registration")
-        // In the official portal layout shown in the user's screenshot, GPA is rendered
-        // as the VALUE of the "Result" cell (for example, "GPA=4.39"), not as a GPA label.
+        // The portal may show GPA as the value of the Result cell (GPA=4.39).
         val gpaMatch = Regex("(?i)\\bGPA\\s*[:=]\\s*([0-5](?:\\.\\d{1,2})?)").find(pageText)
         val resultGpa = fieldValue("gpa", "gradepointaverage")
             .ifBlank { gpaMatch?.groupValues?.getOrNull(1).orEmpty() }
         val resultBoard = fieldValue("board")
         val resultYear = fieldValue("year", "session")
         val resultGroup = fieldValue("group", "subject")
+        val resultGender = fieldValue("gender").let {
+            when {
+                it.contains("male", true) && !it.contains("female", true) -> "Male"
+                it.contains("female", true) -> "Female"
+                else -> ""
+            }
+        }
+        val dobMatch = Regex("(?i)\\b(\\d{2}-\\d{2}-\\d{4})\\b").find(
+            resultFields.entries.firstOrNull { it.key.contains("dateofbirth") || it.key == "dob" }?.value.orEmpty()
+                .ifBlank { pageText.substringAfter("Date of Birth", "").take(40) }
+        )
+        val resultDob = dobMatch?.groupValues?.getOrNull(1).orEmpty()
         val instituteMatch = Regex("(?im)Name\\s+of\\s+Institute\\s*[:：]?\\s*([^\\n]+)").find(pageText)
         val resultInstitute = instituteMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
         val hasSubjectGrades = pageText.contains("Subject-wise Grade", ignoreCase = true) ||
@@ -1782,6 +1795,10 @@ private fun showHome() {
             put("rawText", pageText.take(18000))
             put("tableRows", rows)
             put("name", resultName)
+            put("father", resultFather)
+            put("mother", resultMother)
+            put("gender", resultGender)
+            put("dob", resultDob)
             put("roll", resultRoll)
             put("registration", resultRegistration)
             put("gpa", resultGpa)
@@ -1802,28 +1819,30 @@ private fun showHome() {
         if (resultRegistration.isNotBlank()) p.put("studentRegistration", resultRegistration)
         if (resultBoard.isNotBlank()) p.put("studentBoard", resultBoard)
         if (resultYear.isNotBlank()) p.put("studentYear", resultYear)
-        if (p.optString("name").isBlank() && resultName.isNotBlank()) p.put("name", resultName)
-        if (p.optString("father").isBlank()) p.put("father", fieldValue("father"))
-        if (p.optString("mother").isBlank()) p.put("mother", fieldValue("mother"))
+        // Officially returned identity fields replace old profile values; absent fields are left untouched.
+        if (resultName.isNotBlank()) p.put("name", resultName)
+        if (resultFather.isNotBlank()) p.put("father", resultFather)
+        if (resultMother.isNotBlank()) p.put("mother", resultMother)
+        if (resultGender.isNotBlank()) p.put("gender", resultGender)
+        if (resultDob.isNotBlank()) p.put("dob", resultDob)
 
         // Add the SSC result to the existing education list without deleting other qualifications.
         val education = p.optJSONArray("education") ?: JSONArray()
-        val hasSsc = (0 until education.length()).any { index ->
-            val item = education.optJSONObject(index)
-            item?.optString("degree").equals("SSC", ignoreCase = true)
+        val verifiedSsc = JSONObject().apply {
+            put("degree", "SSC")
+            put("institute", resultInstitute)
+            put("board", resultBoard.ifBlank { p.optString("studentBoard") })
+            put("subject", resultGroup)
+            put("year", resultYear.ifBlank { p.optString("studentYear") })
+            put("result", "GPA $resultGpa")
+            put("roll", resultRoll)
+            put("registration", resultRegistration)
         }
-        if (!hasSsc) {
-            education.put(JSONObject().apply {
-                put("degree", "SSC")
-                put("institute", resultInstitute)
-                put("board", resultBoard.ifBlank { p.optString("studentBoard") })
-                put("subject", resultGroup)
-                put("year", resultYear.ifBlank { p.optString("studentYear") })
-                put("result", "GPA $resultGpa")
-                put("roll", resultRoll)
-                put("registration", resultRegistration)
-            })
+        val oldSscIndex = (0 until education.length()).firstOrNull { index ->
+            education.optJSONObject(index)?.optString("degree").equals("SSC", ignoreCase = true)
         }
+        if (oldSscIndex != null) education.put(oldSscIndex, verifiedSsc)
+        else education.put(verifiedSsc)
         p.put("education", education)
         saveProfile(p)
 
@@ -1876,29 +1895,6 @@ private fun showHome() {
         }
         heading("My Profile")
         paragraph("Keep your personal details, photo and signature ready for job applications.")
-
-        val savedResultRows = p.optJSONArray("studentResultRows")
-        if (savedResultRows != null && savedResultRows.length() > 0) {
-            heading("SSC Result Details")
-            val resultCard = verticalCard().apply {
-                setPadding(14, 12, 14, 12)
-                background = rounded(Color.WHITE, 16)
-            }
-            for (i in 0 until savedResultRows.length()) {
-                val row = savedResultRows.optJSONArray(i) ?: continue
-                val cells = mutableListOf<String>()
-                for (j in 0 until row.length()) {
-                    row.optString(j).trim().takeIf { it.isNotBlank() }?.let { cells.add(it) }
-                }
-                if (cells.isNotEmpty()) {
-                    resultCard.addView(label(cells.joinToString("  •  "), 13f, ink, false).apply {
-                        setPadding(0, 5, 0, 5)
-                    })
-                }
-            }
-            content.addView(resultCard)
-            content.addView(label("Verified from the official Education Board result page.", 11f, muted, false))
-        }
 
         heading("Photo & Signature")
         paragraph("Keep your photo and signature ready for applications.")
