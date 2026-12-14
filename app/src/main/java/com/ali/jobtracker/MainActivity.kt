@@ -1194,9 +1194,16 @@ private fun showHome() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    welcomeText.addView(label("WELCOME BACK 👋", 12f, Color.LTGRAY, true))
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val timeGreeting = when {
+        hour in 5..11 -> "Good morning"
+        hour in 12..16 -> "Good afternoon"
+        hour in 17..20 -> "Good evening"
+        else -> "Welcome back"
+    }
+    welcomeText.addView(label("WELCOME BACK 👋", 11f, Color.LTGRAY, true))
     welcomeText.addView(label(name, 21f, white, true))
-    welcomeText.addView(label("Your career journey starts here.", 12f, white, false))
+    welcomeText.addView(label("$timeGreeting! Your career journey starts here.", 12f, white, false))
     welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
 
     val avatarSize = (68 * resources.displayMetrics.density).toInt()
@@ -1329,58 +1336,65 @@ private fun showHome() {
         content.addView(row)
     }
 
-    // Latest notifications: keep the section visible even when the inbox is empty
+    // Latest notices rotate one at a time with a gentle centered fade animation.
     val recentNotices = notices()
     heading("Latest Notice")
-    val recentTitles = mutableListOf<String>()
-    for (index in recentNotices.length() - 1 downTo 0) {
-        val title = recentNotices.optJSONObject(index)
-            ?.optString("title", "Job Notice")
-            ?.ifBlank { "Job Notice" } ?: continue
-        if (title !in recentTitles) recentTitles.add(title)
-        if (recentTitles.size == 3) break
+    val noticeMessages = mutableListOf<String>()
+    if (recentNotices.length() == 0) {
+        noticeMessages.add("ALI JOBMATE")
+        noticeMessages.add("No notification yet")
+        noticeMessages.add("New jobs update")
+    } else {
+        for (index in recentNotices.length() - 1 downTo 0) {
+            val notice = recentNotices.optJSONObject(index) ?: continue
+            val title = notice.optString("title", "Job Notice").trim().ifBlank { "Job Notice" }
+            if (title !in noticeMessages) noticeMessages.add(title)
+        }
+    }
+    if (noticeMessages.isEmpty()) {
+        noticeMessages.add("ALI JOBMATE")
+        noticeMessages.add("No notification yet")
+        noticeMessages.add("New jobs update")
     }
     val noticeCard = verticalCard().apply {
-        setPadding(14, 12, 14, 12)
-        background = rounded(Color.rgb(242, 247, 255), 14)
+        setPadding(14, 14, 14, 14)
+        background = rounded(Color.rgb(242, 247, 255), 16)
         isClickable = true
         isFocusable = true
+        gravity = Gravity.CENTER
+        minimumHeight = (78 * resources.displayMetrics.density).toInt()
     }
-    noticeCard.addView(label("ALI JOBMATE", 10f, Color.rgb(67, 112, 177), true))
-    val titleLine = TextView(this).apply {
-        // Show notice details as one continuous right-to-left ticker.
-        text = if (recentTitles.isNotEmpty()) recentTitles.joinToString("     •     ") else "No new notifications yet"
-        textSize = 13f
+    val tickerTitle = TextView(this).apply {
+        text = noticeMessages.first()
+        textSize = 14f
         setTextColor(ink)
         typeface = Typeface.DEFAULT_BOLD
-        setSingleLine(true)
-        setHorizontallyScrolling(true)
-        ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
-        marqueeRepeatLimit = -1
-        isFocusable = true
-        isFocusableInTouchMode = true
-        isSelected = true
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, 5, 0, 0)
+        gravity = Gravity.CENTER
+        textAlignment = View.TEXT_ALIGNMENT_CENTER
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        alpha = 1f
     }
-    noticeCard.addView(titleLine, LinearLayout.LayoutParams(-1, -2))
-    // Re-activate marquee after the dashboard card has been measured and attached.
-    titleLine.post {
-        titleLine.isSelected = false
-        titleLine.isSelected = true
-    }
-    if (recentTitles.isEmpty()) {
-        noticeCard.addView(label(
-            "New job updates will appear here.",
-            11f,
-            Color.rgb(112, 129, 151),
-            false
-        ).apply { setPadding(0, 4, 0, 0) })
-    }
+    noticeCard.addView(tickerTitle, LinearLayout.LayoutParams(-1, -2))
     noticeCard.setOnClickListener { showPage("Notices") }
-    titleLine.setOnClickListener { showPage("Notices") }
     content.addView(noticeCard)
-    // The marquee itself continuously scrolls the notice details from right to left.
+
+    var noticeIndex = 0
+    val tickerRunnable = object : Runnable {
+        override fun run() {
+            if (currentPage != "Home" || !tickerTitle.isAttachedToWindow) return
+            tickerTitle.animate().alpha(0f).setDuration(350).withEndAction {
+                noticeIndex = (noticeIndex + 1) % noticeMessages.size
+                tickerTitle.text = noticeMessages[noticeIndex]
+                tickerTitle.animate().alpha(1f).setDuration(450).start()
+                dashboardNoticeHandler.postDelayed(this, 2300)
+            }.start()
+        }
+    }
+    if (noticeMessages.size > 1) {
+        dashboardNoticeRunnable = tickerRunnable
+        dashboardNoticeHandler.postDelayed(tickerRunnable, 2300)
+    }
 
     // Career support banner
     val career = verticalCard()
