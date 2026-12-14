@@ -16,6 +16,7 @@ import android.graphics.drawable.GradientDrawable
 import android.media.RingtoneManager
 import android.provider.Settings
 import android.net.Uri
+import android.util.Base64
 import android.provider.MediaStore
 import android.os.Build
 import android.os.Bundle
@@ -162,8 +163,12 @@ private val red = Color.rgb(230, 55, 65)
         val user = auth.currentUser ?: return
         if (user.isAnonymous) return
 
+        val cloudProfile = profile().apply {
+            remove("profilePictureUri")
+            remove("signatureUri")
+        }
         val data = hashMapOf(
-            "profiles" to listOf(profile().toMap()),
+            "profiles" to listOf(cloudProfile.toMap()),
             "applications" to jsonArrayToList(applications()),
             "notifications" to jsonArrayToList(notices()),
             "updatedAt" to System.currentTimeMillis()
@@ -174,6 +179,79 @@ private val red = Color.rgb(230, 55, 65)
             .collection("private")
             .document("data")
             .set(data, SetOptions.merge())
+    }
+
+    // Compressed images are stored in separate Firestore documents (Spark plan).
+    private fun uploadProfileImageToCloud(uri: Uri, isSignature: Boolean) {
+        val user = auth.currentUser ?: return
+        if (user.isAnonymous) return
+        try {
+            val original = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                ?: throw IllegalStateException("Could not read selected image.")
+            val maxSide = if (isSignature) 640 else 512
+            val scale = minOf(1f, maxSide.toFloat() / maxOf(original.width, original.height).toFloat())
+            val scaled = if (scale < 1f) Bitmap.createScaledBitmap(original,
+                (original.width * scale).toInt().coerceAtLeast(1),
+                (original.height * scale).toInt().coerceAtLeast(1), true) else original
+            var quality = 78
+            var bytes: ByteArray
+            do {
+                val stream = java.io.ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, quality, stream)
+                bytes = stream.toByteArray()
+                quality -= 8
+            } while (bytes.size > 280 * 1024 && quality >= 38)
+            if (scaled !== original) scaled.recycle()
+            if (original !== scaled) original.recycle()
+            if (bytes.size > 300 * 1024) {
+                toast("Image too large. Choose a smaller image.")
+                return
+            }
+            val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            val docName = if (isSignature) "media_signature" else "media_photo"
+            db.collection("users").document(user.uid).collection("private").document(docName)
+                .set(mapOf("imageBase64" to encoded, "updatedAt" to System.currentTimeMillis()))
+                .addOnSuccessListener { toast(if (isSignature) "Signature synced to your account" else "Photo synced to your account") }
+                .addOnFailureListener { toast("Cloud sync unavailable. Image remains on this phone.") }
+        } catch (_: Exception) {
+            toast("Could not prepare image for cloud sync. Local image is saved.")
+        }
+    }
+
+    private fun syncProfileImagesFromCloud(onComplete: (() -> Unit)? = null) {
+        val user = auth.currentUser
+        if (user == null || user.isAnonymous) { onComplete?.invoke(); return }
+        val privateRef = db.collection("users").document(user.uid).collection("private")
+        var remaining = 2
+        fun finished() { remaining--; if (remaining <= 0) onComplete?.invoke() }
+        listOf("media_photo" to "profile_picture_cloud_b64", "media_signature" to "signature_cloud_b64").forEach { (docName, prefKey) ->
+            privateRef.document(docName).get()
+                .addOnSuccessListener { doc ->
+                    val encoded = doc.getString("imageBase64")
+                    if (!encoded.isNullOrBlank() && encoded.length <= 420_000) {
+                        prefs.edit().putString(prefKey, encoded).apply()
+                    }
+                    finished()
+                }
+                .addOnFailureListener { finished() }
+        }
+    }
+
+    private fun profileImageBitmap(isSignature: Boolean): Bitmap? {
+        val uriKey = if (isSignature) "signatureUri" else "profilePictureUri"
+        val localUri = profile().optString(uriKey)
+        if (localUri.isNotBlank()) {
+            try {
+                val local = contentResolver.openInputStream(Uri.parse(localUri))?.use { BitmapFactory.decodeStream(it) }
+                if (local != null) return local
+            } catch (_: Exception) { }
+        }
+        val prefKey = if (isSignature) "signature_cloud_b64" else "profile_picture_cloud_b64"
+        val encoded = prefs.getString(prefKey, null) ?: return null
+        return try {
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (_: Exception) { null }
     }
 
     private fun jsonArrayToList(
@@ -226,7 +304,9 @@ private val red = Color.rgb(230, 55, 65)
             .addOnSuccessListener { document ->
                 if (!document.exists()) {
                     saveCloudData()
-                    if (onComplete != null) onComplete() else showPage("Home")
+                    syncProfileImagesFromCloud {
+                        if (onComplete != null) onComplete() else showPage("Home")
+                    }
                     return@addOnSuccessListener
                 }
 
@@ -270,8 +350,9 @@ private val red = Color.rgb(230, 55, 65)
                     editor.putString("notifications", it.toString())
                 }
                 editor.apply()
-
-                if (onComplete != null) onComplete() else showPage("Home")
+                syncProfileImagesFromCloud {
+                    if (onComplete != null) onComplete() else showPage("Home")
+                }
             }
             .addOnFailureListener {
                 if (onComplete != null) onComplete()
@@ -1138,25 +1219,14 @@ private fun showHome() {
         setTextColor(navy)
     }
     avatarFrame.addView(defaultAvatar, FrameLayout.LayoutParams(-1, -1))
-    val photoUri = p.optString("profilePictureUri")
-    if (photoUri.isNotBlank()) {
-        try {
-            val avatarImage = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.WHITE)
-                }
-                clipToOutline = true
-            }
-            contentResolver.openInputStream(Uri.parse(photoUri))?.use {
-                val bitmap = BitmapFactory.decodeStream(it)
-                if (bitmap != null) {
-                    avatarImage.setImageBitmap(bitmap)
-                    avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
-                }
-            }
-        } catch (_: Exception) { }
+    profileImageBitmap(false)?.let { bitmap ->
+        val avatarImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
+            clipToOutline = true
+            setImageBitmap(bitmap)
+        }
+        avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
     }
     welcomeRow.addView(avatarFrame)
     welcome.addView(welcomeRow)
@@ -1580,17 +1650,10 @@ private fun showHome() {
                 setPadding(if (isSignature) px(8) else 0, px(5), if (isSignature) px(8) else 0, px(5))
             }
             previewFrame.addView(preview, FrameLayout.LayoutParams(-1, -1))
-            val savedUri = p.optString(key)
             var loaded = false
-            if (savedUri.isNotBlank()) {
-                try {
-                    contentResolver.openInputStream(Uri.parse(savedUri))?.use {
-                        BitmapFactory.decodeStream(it)?.let { bitmap ->
-                            preview.setImageBitmap(bitmap)
-                            loaded = true
-                        }
-                    }
-                } catch (_: Exception) { }
+            profileImageBitmap(isSignature)?.let { bitmap ->
+                preview.setImageBitmap(bitmap)
+                loaded = true
             }
             if (!loaded && isSignature) {
                 val defaultSignature = TextView(this).apply {
@@ -2736,7 +2799,8 @@ private fun showHome() {
                 updatedProfile.put("signatureUri", selectedUri.toString())
             }
             saveProfile(updatedProfile)
-            toast(if (requestCode == 703) "Profile picture uploaded" else "Signature uploaded")
+            uploadProfileImageToCloud(selectedUri, requestCode == 704)
+            toast(if (requestCode == 703) "Profile picture saved on this phone" else "Signature saved on this phone")
             showPage("Profile")
             return
         }
