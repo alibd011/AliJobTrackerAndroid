@@ -1258,7 +1258,7 @@ private fun showHome() {
 
     // Latest notifications: keep the section visible even when the inbox is empty
     val recentNotices = notices()
-    heading("On New Notification")
+    heading("Latest Notice")
     val recentTitles = mutableListOf<String>()
     for (index in recentNotices.length() - 1 downTo 0) {
         val title = recentNotices.optJSONObject(index)
@@ -1284,11 +1284,18 @@ private fun showHome() {
         setHorizontallyScrolling(true)
         ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
         marqueeRepeatLimit = -1
+        isFocusable = true
+        isFocusableInTouchMode = true
         isSelected = true
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, 5, 0, 0)
     }
     noticeCard.addView(titleLine, LinearLayout.LayoutParams(-1, -2))
+    // Re-activate marquee after the dashboard card has been measured and attached.
+    titleLine.post {
+        titleLine.isSelected = false
+        titleLine.isSelected = true
+    }
     if (recentTitles.isEmpty()) {
         noticeCard.addView(label(
             "New job updates will appear here.",
