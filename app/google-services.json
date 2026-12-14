@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "216806166625-itbgv7lccsjimebcvgiclt426jca2eq0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ali.jobtracker",
+            "certificate_hash": "16ccaf68c9490152d4731d28054c66cfd8caecf1"
+          }
+        },
+        {
           "client_id": "216806166625-28uquk4llh94q7fng8ctibap8tlm7frf.apps.googleusercontent.com",
           "client_type": 3
         }
