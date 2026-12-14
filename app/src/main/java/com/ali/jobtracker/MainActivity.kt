@@ -775,24 +775,22 @@ val menuButton = TextView(this).apply {
         val loggedIn = user != null && user.isEmailVerified
         val menuItems = if (loggedIn) {
             listOf(
-                Triple("⌂", "Home", "Dashboard"),
-                Triple("▣", "My Jobs", "Saved job applications"),
-                Triple("♢", "Notifications", "Job updates and alerts"),
-                Triple("▦", "Exam Schedule", "Upcoming exams"),
-                Triple("▥", "Results", "Application results"),
-                Triple("▤", "Job Builder", "CV, photo and signature tools"),
-                Triple("♙", "My Profile", "Personal information"),
-                Triple("◎", "Teletalk Auto Fill", "Fill applications with your profile"),
-                Triple("✧", "AI Career Assistant", "Career guidance and support"),
-                Triple("ⓘ", "About", "About ALI JOBMATE"),
-                Triple("⇥", "Logout", "Sign out from your account")
+                Triple("home", "Home", "Dashboard"),
+                Triple("jobs", "My Jobs", "Saved job applications"),
+                Triple("bell", "Notifications", "Job updates and alerts"),
+                Triple("builder", "Job Builder", "CV, photo and signature tools"),
+                Triple("profile", "My Profile", "Personal information"),
+                Triple("globe", "Teletalk Auto Fill", "Fill applications with your profile"),
+                Triple("sparkles", "AI Career Assistant", "Career guidance and support"),
+                Triple("info", "About", "About ALI JOBMATE"),
+                Triple("logout", "Logout", "Sign out from your account")
             )
         } else {
             listOf(
-                Triple("⌂", "Home", "Dashboard"),
-                Triple("⇥", "Login", "Login to your account"),
-                Triple("+", "Create Account", "Create a new account"),
-                Triple("ⓘ", "About", "About ALI JOBMATE")
+                Triple("home", "Home", "Dashboard"),
+                Triple("profile", "Login", "Login to your account"),
+                Triple("profile", "Create Account", "Create a new account"),
+                Triple("info", "About", "About ALI JOBMATE")
             )
         }
 
@@ -841,13 +839,13 @@ val menuButton = TextView(this).apply {
                     letterSpacing = 0.08f
                 })
             }
-            if (loggedIn && index == 5) {
+            if (loggedIn && index == 3) {
                 menuList.addView(label("CAREER TOOLS", 10f, Color.rgb(112, 132, 158), true).apply {
                     setPadding(8, 12, 8, 10)
                     letterSpacing = 0.08f
                 })
             }
-            if (loggedIn && index == 9) {
+            if (loggedIn && index == 7) {
                 menuList.addView(label("MORE", 10f, Color.rgb(112, 132, 158), true).apply {
                     setPadding(8, 12, 8, 10)
                     letterSpacing = 0.08f
@@ -866,11 +864,22 @@ val menuButton = TextView(this).apply {
                 isFocusable = true
                 descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             }
-            val menuIcon = TextView(this@MainActivity).apply {
-                text = item.first
-                textSize = 24f
-                gravity = Gravity.CENTER
-                setTextColor(if (item.second == "Logout") Color.rgb(202, 104, 104) else Color.rgb(36, 107, 193))
+            val iconRes = when (item.first) {
+                "home" -> android.R.drawable.ic_menu_view
+                "jobs" -> android.R.drawable.ic_menu_agenda
+                "bell" -> android.R.drawable.ic_menu_recent_history
+                "builder" -> android.R.drawable.ic_menu_edit
+                "profile" -> android.R.drawable.ic_menu_myplaces
+                "globe" -> android.R.drawable.ic_menu_compass
+                "sparkles" -> android.R.drawable.ic_menu_search
+                "info" -> android.R.drawable.ic_menu_info_details
+                else -> android.R.drawable.ic_lock_power_off
+            }
+            val menuIcon = ImageView(this@MainActivity).apply {
+                setImageResource(iconRes)
+                setColorFilter(if (item.second == "Logout") Color.rgb(202, 104, 104) else Color.rgb(36, 107, 193))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(7, 7, 7, 7)
                 isClickable = false
                 isFocusable = false
             }
@@ -897,8 +906,6 @@ val menuButton = TextView(this).apply {
                     "Create Account" -> showCreateAccount()
                     "My Jobs" -> showPage("Jobs")
                     "Notifications" -> showPage("Notices")
-                    "Exam Schedule" -> showPage("Exam Schedule")
-                    "Results" -> showPage("Results")
                     "Job Builder" -> showPage("Job Builder")
                     "My Profile" -> showPage("Profile")
                     "Teletalk Auto Fill" -> showTeletalk()
@@ -923,11 +930,11 @@ val menuButton = TextView(this).apply {
             isClickable = true
             isFocusable = true
         }
-        val updateIcon = TextView(this@MainActivity).apply {
-            text = "↻"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(83, 137, 205))
+        val updateIcon = ImageView(this@MainActivity).apply {
+            setImageResource(android.R.drawable.ic_popup_sync)
+            setColorFilter(Color.rgb(83, 137, 205))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(7, 7, 7, 7)
             isClickable = false
         }
         updateRow.addView(updateIcon, LinearLayout.LayoutParams(36, 40))
