@@ -126,6 +126,10 @@ class NoticeWorker(
     // --------------------------------------------------
 
     override fun doWork(): Result {
+        // Record when the background check actually starts.
+        prefs.edit()
+            .putLong("last_notice_check_time", System.currentTimeMillis())
+            .apply()
         return try {
             val user = auth.currentUser
 
