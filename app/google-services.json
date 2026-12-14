@@ -12,7 +12,12 @@
           "package_name": "com.ali.jobtracker"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "216806166625-28uquk4llh94q7fng8ctibap8tlm7frf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDd6Fc1wEz2KsBga4TKM5kJoyzS3IJqhy0"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "216806166625-28uquk4llh94q7fng8ctibap8tlm7frf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
