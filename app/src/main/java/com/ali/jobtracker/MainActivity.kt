@@ -1655,6 +1655,13 @@ private fun showHome() {
                     super.onPageFinished(view, url)
                     if (url?.startsWith("https://www.educationboardresults.gov.bd/") == true) {
                         val boardName = boards[boardSpinner.selectedItemPosition]
+                        val boardOption = when (boardName) {
+                            "Cumilla" -> "Comilla"
+                            "Jashore" -> "Jessore"
+                            "Chattogram" -> "Chittagong"
+                            "Barishal" -> "Barisal"
+                            else -> boardName
+                        }
                         val yearValue = years[yearSpinner.selectedItemPosition]
                         val rollValue = roll.text.toString().trim()
                         val regValue = registration.text.toString().trim()
@@ -1662,7 +1669,7 @@ private fun showHome() {
                             (function(){
                               const selects=[...document.querySelectorAll('select')];
                               const setSelect=(needle)=>{const s=selects.find(x=>[...x.options].some(o=>o.text.toLowerCase().includes(needle.toLowerCase())));if(!s)return;const o=[...s.options].find(o=>o.text.toLowerCase().includes(needle.toLowerCase()));if(o){s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));}};
-                              setSelect('$boardName'); setSelect('SSC'); setSelect('$yearValue');
+                              setSelect('$boardOption'); setSelect('SSC'); setSelect('$yearValue'); setSelect('Individual');
                               const inputs=[...document.querySelectorAll('input')];
                               const setInput=(terms,value)=>{const x=inputs.find(i=>terms.some(t=>((i.name||'')+' '+(i.id||'')+' '+(i.placeholder||'')).toLowerCase().includes(t)));if(x&&value){x.value=value;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));}};
                               setInput(['roll'],'$rollValue'); setInput(['reg'],'$regValue');
@@ -1701,7 +1708,7 @@ private fun showHome() {
                 try {
                     val pageText = JSONObject("{\"value\":$raw}").optString("value")
                     val hasRoll = pageText.contains(rollValue)
-                    val hasResult = pageText.contains("GPA", true) || pageText.contains("Grade Point", true) || pageText.contains("Result", true)
+                    val hasResult = pageText.contains("GPA", true) || pageText.contains("Grade Point", true) || pageText.contains("Letter Grade", true)
                     if (!hasRoll || !hasResult || pageText.contains("Please provide the following information", true)) {
                         toast("Result not verified. Check your details, CAPTCHA and submit the official form.")
                         return@evaluateJavascript
