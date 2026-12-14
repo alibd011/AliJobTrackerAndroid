@@ -776,10 +776,14 @@ val menuButton = TextView(this).apply {
         val menuItems = if (loggedIn) {
             listOf(
                 Triple("⌂", "Home", "Dashboard"),
-                Triple("▣", "Jobs", "Saved job applications"),
-                Triple("♢", "Notification", "Job updates and alerts"),
+                Triple("▣", "My Jobs", "Saved job applications"),
+                Triple("♢", "Notifications", "Job updates and alerts"),
+                Triple("▦", "Exam Schedule", "Upcoming exams"),
+                Triple("▥", "Results", "Application results"),
                 Triple("▤", "Job Builder", "CV, photo and signature tools"),
-                Triple("♙", "Profile", "Personal information"),
+                Triple("♙", "My Profile", "Personal information"),
+                Triple("◎", "Teletalk Auto Fill", "Fill applications with your profile"),
+                Triple("✧", "AI Career Assistant", "Career guidance and support"),
                 Triple("ⓘ", "About", "About ALI JOBMATE"),
                 Triple("⇥", "Logout", "Sign out from your account")
             )
@@ -830,7 +834,25 @@ val menuButton = TextView(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(10, 14, 10, 12)
         }
-        menuItems.forEach { item ->
+        menuItems.forEachIndexed { index, item ->
+            if (loggedIn && index == 0) {
+                menuList.addView(label("MAIN MENU", 10f, Color.rgb(112, 132, 158), true).apply {
+                    setPadding(8, 2, 8, 10)
+                    letterSpacing = 0.08f
+                })
+            }
+            if (loggedIn && index == 5) {
+                menuList.addView(label("CAREER TOOLS", 10f, Color.rgb(112, 132, 158), true).apply {
+                    setPadding(8, 12, 8, 10)
+                    letterSpacing = 0.08f
+                })
+            }
+            if (loggedIn && index == 9) {
+                menuList.addView(label("MORE", 10f, Color.rgb(112, 132, 158), true).apply {
+                    setPadding(8, 12, 8, 10)
+                    letterSpacing = 0.08f
+                })
+            }
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -846,9 +868,9 @@ val menuButton = TextView(this).apply {
             }
             val menuIcon = TextView(this@MainActivity).apply {
                 text = item.first
-                textSize = 22f
+                textSize = 24f
                 gravity = Gravity.CENTER
-                setTextColor(if (item.second == "Logout") Color.rgb(202, 104, 104) else Color.rgb(88, 137, 195))
+                setTextColor(if (item.second == "Logout") Color.rgb(202, 104, 104) else Color.rgb(36, 107, 193))
                 isClickable = false
                 isFocusable = false
             }
@@ -861,7 +883,7 @@ val menuButton = TextView(this).apply {
             }
             menuText.addView(label(
                 item.second, 14f,
-                if (item.second == "Logout") Color.rgb(185, 82, 82) else Color.rgb(44, 62, 86), true
+                if (item.second == "Logout") Color.rgb(185, 82, 82) else Color.rgb(35, 55, 82), true
             ))
             menuText.addView(label(item.third, 10f, Color.rgb(135, 147, 163), false))
             menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
@@ -873,10 +895,14 @@ val menuButton = TextView(this).apply {
                     "Home" -> showPage("Home")
                     "Login" -> showEmailLogin()
                     "Create Account" -> showCreateAccount()
-                    "Jobs" -> showPage("Jobs")
-                    "Notification" -> showPage("Notices")
+                    "My Jobs" -> showPage("Jobs")
+                    "Notifications" -> showPage("Notices")
+                    "Exam Schedule" -> showPage("Exam Schedule")
+                    "Results" -> showPage("Results")
                     "Job Builder" -> showPage("Job Builder")
-                    "Profile" -> showPage("Profile")
+                    "My Profile" -> showPage("Profile")
+                    "Teletalk Auto Fill" -> showTeletalk()
+                    "AI Career Assistant" -> showCareerAssistant()
                     "About" -> showPage("About")
                     "Logout" -> {
                         auth.signOut()
