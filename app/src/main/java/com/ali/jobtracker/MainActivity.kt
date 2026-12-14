@@ -1249,7 +1249,7 @@ private fun showHome() {
 
     // Latest notifications: keep the section visible even when the inbox is empty
     val recentNotices = notices()
-    heading("Latest Notifications")
+    heading("On New Notification")
     val recentTitles = mutableListOf<String>()
     for (index in recentNotices.length() - 1 downTo 0) {
         val title = recentNotices.optJSONObject(index)
@@ -1270,8 +1270,10 @@ private fun showHome() {
         textSize = 13f
         setTextColor(ink)
         typeface = Typeface.DEFAULT_BOLD
-        maxLines = 2
-        ellipsize = android.text.TextUtils.TruncateAt.END
+        setSingleLine(true)
+        ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+        marqueeRepeatLimit = -1
+        isSelected = true
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, 5, 0, 0)
     }
@@ -1287,21 +1289,29 @@ private fun showHome() {
     noticeCard.setOnClickListener { showPage("Notices") }
     titleLine.setOnClickListener { showPage("Notices") }
     content.addView(noticeCard)
-    if (recentTitles.size > 1) {
+    if (recentTitles.isNotEmpty()) {
         val rotating = object : Runnable {
             var current = 0
+            var showing = true
             override fun run() {
                 if (currentPage != "Home" || isFinishing) return
-                current = (current + 1) % recentTitles.size
-                titleLine.animate().alpha(0f).setDuration(180).withEndAction {
-                    titleLine.text = recentTitles[current]
-                    titleLine.animate().alpha(1f).setDuration(180).start()
-                }.start()
-                dashboardNoticeHandler.postDelayed(this, 4000L)
+                if (showing) {
+                    titleLine.animate().alpha(0f).setDuration(350).withEndAction {
+                        current = (current + 1) % recentTitles.size
+                        titleLine.text = recentTitles[current]
+                        titleLine.animate().alpha(1f).setDuration(350).start()
+                    }.start()
+                    showing = false
+                    dashboardNoticeHandler.postDelayed(this, 4200L)
+                } else {
+                    titleLine.animate().alpha(1f).setDuration(350).start()
+                    showing = true
+                    dashboardNoticeHandler.postDelayed(this, 2600L)
+                }
             }
         }
         dashboardNoticeRunnable = rotating
-        dashboardNoticeHandler.postDelayed(rotating, 4000L)
+        dashboardNoticeHandler.postDelayed(rotating, 2600L)
     }
 
     // Career support banner
@@ -2026,7 +2036,7 @@ private fun showHome() {
         }
         listOf("All", "Applied", "Exam", "Result").forEach { name ->
             val tab = TextView(this).apply {
-                text = name; gravity = Gravity.CENTER; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setPadding(9, 11, 9, 11); isClickable = true; isFocusable = true
+                text = name; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setPadding(12, 14, 12, 14); minHeight = (50 * resources.displayMetrics.density).toInt(); isClickable = true; isFocusable = true
                 setOnClickListener {
                     selectedFilter = name
                     tabs.forEach { (key, view) -> view.setTextColor(if (key == selectedFilter) Color.WHITE else navy); view.background = rounded(if (key == selectedFilter) Color.rgb(15, 103, 242) else Color.rgb(235, 241, 250), 20) }
@@ -2048,6 +2058,8 @@ private fun showHome() {
     }
 
     private fun showAddJob(editIndex: Int? = null) {
+        // Open the editor as its own page instead of appending it below the job list.
+        content.removeAllViews()
         val existingArray = applications()
         val existingJob = editIndex?.let { existingArray.optJSONObject(it) }
         val organization = editField(existingJob?.optString("organization", "") ?: "").apply { hint = "Organization / Department" }
@@ -2057,6 +2069,8 @@ private fun showHome() {
         val roll = editField(existingJob?.optString("roll", "") ?: "").apply { hint = "Applicant roll number" }
         val userId = editField(existingJob?.optString("userId", "") ?: "").apply { hint = "User ID" }
         val examDate = editField(existingJob?.optString("examDate", "") ?: "").apply { hint = "Exam date" }
+        val applicationStatus = editField(existingJob?.optString("status", "Applied") ?: "Applied").apply { hint = "Applied / Exam / Completed" }
+        val resultStatus = editField(existingJob?.optString("resultStatus", "Awaiting") ?: "Awaiting").apply { hint = "Awaiting / Passed / Failed / Published" }
 
         val box = verticalCard().apply {
             setPadding(16, 18, 16, 8)
@@ -2106,6 +2120,8 @@ private fun showHome() {
         addLabeledField("Applicant Roll Number", roll)
         addLabeledField("User ID", userId)
         addLabeledField("Exam Date (if announced)", examDate)
+        addLabeledField("Application Status", applicationStatus)
+        addLabeledField("Result Status", resultStatus)
 
         box.addView(button(if (editIndex == null) "Save Application" else "Update Application") {
             if (
@@ -2139,8 +2155,8 @@ private fun showHome() {
             job.put("roll", roll.text.toString().trim())
             job.put("userId", userId.text.toString().trim())
             job.put("examDate", examDate.text.toString().trim())
-            job.put("status", existingJob?.optString("status", "Applied") ?: "Applied")
-            job.put("resultStatus", existingJob?.optString("resultStatus", "Awaiting") ?: "Awaiting")
+            job.put("status", applicationStatus.text.toString().trim().ifBlank { "Applied" })
+            job.put("resultStatus", resultStatus.text.toString().trim().ifBlank { "Awaiting" })
             job.put("applicationDate", existingJob?.optString("applicationDate", today) ?: today)
             job.put("createdAt", existingJob?.optLong("createdAt", System.currentTimeMillis()) ?: System.currentTimeMillis())
 
