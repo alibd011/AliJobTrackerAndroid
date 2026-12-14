@@ -1052,7 +1052,7 @@ root.addView(header)
 
         scroll.addView(
             content,
-            ScrollView.LayoutParams(
+            android.widget.FrameLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 if (page == "Notices") LinearLayout.LayoutParams.MATCH_PARENT
                 else LinearLayout.LayoutParams.WRAP_CONTENT
