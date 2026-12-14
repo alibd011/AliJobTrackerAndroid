@@ -1127,26 +1127,65 @@ private fun showHome() {
         cornerRadius = 22f
     }
 
-    welcome.addView(centerLabel(
-        "WELCOME BACK 👋",
-        12f,
-        Color.LTGRAY,
-        true
-    ))
+    val welcomeRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    val welcomeText = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    welcomeText.addView(label("WELCOME BACK 👋", 12f, Color.LTGRAY, true))
+    welcomeText.addView(label(name, 21f, white, true))
+    welcomeText.addView(label("Your career journey starts here.", 12f, white, false))
+    welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
 
-    welcome.addView(centerLabel(
-        name,
-        23f,
-        white,
-        true
-    ))
-
-    welcome.addView(centerLabel(
-        "Your career journey starts here.",
-        13f,
-        white,
-        false
-    ))
+    val avatarSize = (68 * resources.displayMetrics.density).toInt()
+    val avatarFrame = FrameLayout(this).apply {
+        layoutParams = LinearLayout.LayoutParams(avatarSize, avatarSize).apply {
+            marginStart = (10 * resources.displayMetrics.density).toInt()
+        }
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.rgb(229, 240, 255))
+            setStroke((2 * resources.displayMetrics.density).toInt(), Color.WHITE)
+        }
+        clipToOutline = true
+    }
+    val genderIcon = when (p.optString("gender")) {
+        "Male" -> "👨"
+        "Female" -> "👩"
+        else -> "👤"
+    }
+    val defaultAvatar = TextView(this).apply {
+        text = genderIcon
+        textSize = 34f
+        gravity = Gravity.CENTER
+        setTextColor(navy)
+    }
+    avatarFrame.addView(defaultAvatar, FrameLayout.LayoutParams(-1, -1))
+    val photoUri = p.optString("profilePictureUri")
+    if (photoUri.isNotBlank()) {
+        try {
+            val avatarImage = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.WHITE)
+                }
+                clipToOutline = true
+            }
+            contentResolver.openInputStream(Uri.parse(photoUri))?.use {
+                val bitmap = BitmapFactory.decodeStream(it)
+                if (bitmap != null) {
+                    avatarImage.setImageBitmap(bitmap)
+                    avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
+                }
+            }
+        } catch (_: Exception) { }
+    }
+    welcomeRow.addView(avatarFrame)
+    welcome.addView(welcomeRow)
 
     content.addView(welcome)
 
