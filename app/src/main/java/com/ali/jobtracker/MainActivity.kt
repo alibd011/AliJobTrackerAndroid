@@ -942,7 +942,7 @@ val menuButton = TextView(this).apply {
                 isClickable = false
                 isFocusable = false
             }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(60), drawerDp(60)))
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(48), drawerDp(48)))
             val menuText = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(drawerDp(10), 0, 0, 0)
@@ -996,7 +996,7 @@ val menuButton = TextView(this).apply {
             setPadding(2, 2, 2, 2)
             isClickable = false
         }
-        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(60), drawerDp(60)))
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(48), drawerDp(48)))
         val updateText = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(7, 0, 0, 0)
@@ -1283,14 +1283,14 @@ private fun showHome() {
                 shortcut.second,
                 shortcutColors[colorIndex.coerceAtMost(shortcutColors.lastIndex)]
             )
-            val params = LinearLayout.LayoutParams(0, (164 * resources.displayMetrics.density).toInt(), 1f)
+            val params = LinearLayout.LayoutParams(0, 148, 1f)
             if (index == 0) params.marginEnd = 8
             else params.marginStart = 8
             params.bottomMargin = 16
             shortcutRow.addView(tile, params)
         }
         if (pair.size == 1) {
-            shortcutRow.addView(View(this), LinearLayout.LayoutParams(0, (164 * resources.displayMetrics.density).toInt(), 1f).apply {
+            shortcutRow.addView(View(this), LinearLayout.LayoutParams(0, 126, 1f).apply {
                 marginStart = 8
             })
         }
@@ -2538,12 +2538,12 @@ private fun showHome() {
     ): TextView {
         return TextView(this).apply {
             text = title
-            textSize = 16f
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ink)
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
-            setPadding(14, 18, 14, 18)
+            setPadding(12, 16, 12, 16)
             background = rounded(tileColor, 18).apply {
                 setStroke(
                     (resources.displayMetrics.density).toInt().coerceAtLeast(1),
