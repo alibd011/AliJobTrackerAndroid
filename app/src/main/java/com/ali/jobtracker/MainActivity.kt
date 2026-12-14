@@ -26,6 +26,10 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import org.json.JSONArray
@@ -40,6 +44,8 @@ class MainActivity : Activity() {
 
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
+
+    private val googleSignInRequestCode = 9001
 
     private val prefs by lazy {
         getSharedPreferences("ali_job_tracker", MODE_PRIVATE)
@@ -362,6 +368,49 @@ override fun onCreate(savedInstanceState: Bundle?) {
 // --------------------------------------------------
 
 
+private fun startGoogleSignIn() {
+    val webClientIdResource = resources.getIdentifier("default_web_client_id", "string", packageName)
+    if (webClientIdResource == 0) {
+        toast("Google Login setup is incomplete. Enable Google in Firebase Authentication and add the updated google-services.json.")
+        return
+    }
+    try {
+        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail()
+            .requestIdToken(getString(webClientIdResource))
+            .build()
+        val client = GoogleSignIn.getClient(this, options)
+        startActivityForResult(client.signInIntent, googleSignInRequestCode)
+    } catch (e: Exception) {
+        toast(e.message ?: "Could not start Google Login.")
+    }
+}
+
+private fun finishGoogleSignIn(data: Intent?) {
+    try {
+        val task = GoogleSignIn.getSignedInAccountFromIntent(data)
+        val account = task.getResult(ApiException::class.java)
+        val idToken = account.idToken
+        if (idToken.isNullOrBlank()) {
+            toast("Google did not return an ID token. Check Firebase Web Client ID.")
+            return
+        }
+        val credential = GoogleAuthProvider.getCredential(idToken, null)
+        auth.signInWithCredential(credential)
+            .addOnSuccessListener {
+                saveCloudData()
+                syncCloudData()
+                toast("Google Login successful.")
+                showPage("Home")
+            }
+            .addOnFailureListener { toast(it.message ?: "Firebase Google Login failed.") }
+    } catch (e: ApiException) {
+        if (e.statusCode != 12501) toast("Google Login failed: " + e.statusCode)
+    } catch (e: Exception) {
+        toast(e.message ?: "Google Login failed.")
+    }
+}
+
 private fun showLogin() {
     currentPage = "Login"
 
@@ -424,7 +473,7 @@ private fun showLogin() {
         14f, muted, false))
 
     val googleButton = button("🌐  Continue with Google") {
-        toast("Google Sign-In needs Firebase Google provider setup.")
+        startGoogleSignIn()
     }
     googleButton.setTextColor(ink)
     googleButton.background = rounded(white, 16)
@@ -536,7 +585,7 @@ private fun showEmailLogin() {
         setPadding(0, 8, 0, 8)
     })
     val google = button("🌐  Continue with Google") {
-        toast("Google Sign-In needs Firebase Google provider setup.")
+        startGoogleSignIn()
     }
     google.setTextColor(navy)
     google.background = rounded(Color.rgb(239, 245, 255), 16)
@@ -2199,6 +2248,10 @@ private fun showHome() {
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == googleSignInRequestCode) {
+            if (resultCode == RESULT_OK) finishGoogleSignIn(data)
+            return
+        }
         if (requestCode != 702 || resultCode != RESULT_OK) return
         val source = data?.data ?: return
         try {
