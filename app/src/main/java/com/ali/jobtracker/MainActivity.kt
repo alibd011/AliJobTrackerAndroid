@@ -1643,135 +1643,37 @@ private fun showHome() {
         content.addView(panel)
 
         content.addView(label("Open the official portal below. Select SSC and Individual Result, enter the same details, complete CAPTCHA, then submit.", 12f, muted, false))
-        val browserHolder = verticalCard().apply {
-            setPadding(8, 8, 8, 8)
-            background = rounded(Color.WHITE, 16)
-        }
-        val browser = WebView(this).apply {
-            // Official result portal relies on session cookies, JavaScript and CAPTCHA images.
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.blockNetworkImage = false
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.setSupportZoom(true)
-            settings.builtInZoomControls = true
-            settings.displayZoomControls = false
-            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-            isVerticalScrollBarEnabled = true
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            android.webkit.CookieManager.getInstance().setAcceptCookie(true)
-            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            webChromeClient = android.webkit.WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    super.onPageFinished(view, url)
-                    if (url?.startsWith("https://www.educationboardresults.gov.bd/") == true) {
-                        val boardName = boards[boardSpinner.selectedItemPosition]
-                        val boardOption = when (boardName) {
-                            "Cumilla" -> "Comilla"
-                            "Jashore" -> "Jessore"
-                            "Chattogram" -> "Chittagong"
-                            "Barishal" -> "Barisal"
-                            else -> boardName
-                        }
-                        val yearValue = years[yearSpinner.selectedItemPosition]
-                        val rollValue = roll.text.toString().trim()
-                        val regValue = registration.text.toString().trim()
-                        val fillScript = """
-                            (function(){
-                              const selects=[...document.querySelectorAll('select')];
-                              const setSelect=(needle)=>{const s=selects.find(x=>[...x.options].some(o=>o.text.toLowerCase().includes(needle.toLowerCase())));if(!s)return;const o=[...s.options].find(o=>o.text.toLowerCase().includes(needle.toLowerCase()));if(o){s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));}};
-                              setSelect('$boardOption'); setSelect('SSC'); setSelect('$yearValue'); setSelect('Individual');
-                              const inputs=[...document.querySelectorAll('input')];
-                              const setInput=(terms,value)=>{const x=inputs.find(i=>terms.some(t=>((i.name||'')+' '+(i.id||'')+' '+(i.placeholder||'')).toLowerCase().includes(t)));if(x&&value){x.value=value;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));}};
-                              setInput(['roll'],'$rollValue'); setInput(['reg'],'$regValue');
-                            })();
-                        """.trimIndent()
-                        view?.evaluateJavascript(fillScript, null)
-                    }
-                }
-            }
-        }
-        webView = browser
-        browserHolder.addView(browser, LinearLayout.LayoutParams(-1, px(760)))
-        content.addView(browserHolder)
-        content.addView(label("Tip: Scroll inside the official portal to reach the CAPTCHA image and its input box. You can zoom in/out using pinch gestures.", 12f, muted, false))
+        content.addView(label("The official Education Board website will open automatically after you finish entering Roll and Registration. Complete CAPTCHA and submit there, then return to ALI JOBMATE.", 12f, muted, false))
 
-        content.addView(button("Open Official SSC Result Portal") {
+        var portalOpenedForThisForm = false
+        fun openOfficialPortalAutomatically() {
+            if (portalOpenedForThisForm) return
             val rollValue = roll.text.toString().trim()
             val regValue = registration.text.toString().trim()
-            if (rollValue.isBlank() || regValue.isBlank() || !rollValue.all { it.isDigit() } || !regValue.all { it.isDigit() }) {
-                toast("Enter valid numeric SSC Roll and Registration first")
-                return@button
+            if (rollValue.isBlank() || regValue.isBlank() ||
+                !rollValue.all { it.isDigit() } || !regValue.all { it.isDigit() }) return
+            portalOpenedForThisForm = true
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.educationboardresults.gov.bd/v2/home"))
+                startActivity(intent)
+            } catch (_: Exception) {
+                portalOpenedForThisForm = false
+                toast("No browser found. Please install or enable Chrome.")
             }
-            browser.loadUrl("https://www.educationboardresults.gov.bd/v2/home")
-        })
-        content.addView(button("Verify Result on This Page") {
-            val rollValue = roll.text.toString().trim()
-            val regValue = registration.text.toString().trim()
-            if (!browser.url.orEmpty().startsWith("https://www.educationboardresults.gov.bd/")) {
-                toast("Open the official Education Board result page first")
-                return@button
-            }
-            if (rollValue.isBlank() || regValue.isBlank()) {
-                toast("Enter your SSC Roll and Registration above")
-                return@button
-            }
-            browser.evaluateJavascript("(function(){return document.body ? document.body.innerText : '';})()") { raw ->
-                try {
-                    val pageText = JSONObject("{\"value\":$raw}").optString("value")
-                    val hasRoll = pageText.contains(rollValue)
-                    val hasResult = pageText.contains("GPA", true) || pageText.contains("Grade Point", true) || pageText.contains("Letter Grade", true)
-                    if (!hasRoll || !hasResult || pageText.contains("Please provide the following information", true)) {
-                        toast("Result not verified. Check your details, CAPTCHA and submit the official form.")
-                        return@evaluateJavascript
-                    }
-                    fun extract(vararg fieldLabels: String): String {
-                        for (fieldLabel in fieldLabels) {
-                            val pattern = Regex("(?im)^\\s*" + Regex.escape(fieldLabel) + "\\s*[:：]\\s*(.+?)\\s*$")
-                            val match = pattern.find(pageText)
-                            if (match != null) return match.groupValues[1].trim()
-                        }
-                        return ""
-                    }
-                    val verified = profile()
-                    val studentName = extract("Name of Student", "Student Name", "Name")
-                    val fatherName = extract("Father's Name", "Father Name")
-                    val motherName = extract("Mother's Name", "Mother Name")
-                    val dobValue = extract("Date of Birth", "Birth Date")
-                    val genderValue = extract("Gender")
-                    if (studentName.isNotBlank()) verified.put("name", studentName)
-                    if (fatherName.isNotBlank()) verified.put("father", fatherName)
-                    if (motherName.isNotBlank()) verified.put("mother", motherName)
-                    if (dobValue.isNotBlank()) verified.put("dob", dobValue)
-                    if (genderValue.isNotBlank()) {
-                        val normalized = genderValue.lowercase(Locale.ROOT)
-                        if (normalized.contains("male") && !normalized.contains("female")) verified.put("gender", "Male")
-                        else if (normalized.contains("female")) verified.put("gender", "Female")
-                    }
-                    verified.put("studentVerified", true)
-                    verified.put("studentBoard", boards[boardSpinner.selectedItemPosition])
-                    verified.put("studentYear", years[yearSpinner.selectedItemPosition])
-                    verified.put("studentRoll", rollValue)
-                    verified.put("studentRegistration", regValue)
-                    verified.put("studentVerifiedAt", System.currentTimeMillis())
-                    saveProfile(verified)
-                    browser.stopLoading()
-                    browser.destroy()
-                    webView = null
-                    toast("SSC result verified. Your Profile form is now unlocked.")
-                    showPage("Profile")
-                } catch (_: Exception) {
-                    toast("Could not read the result page. Please submit the official result again.")
-                }
-            }
-        })
-        content.addView(button("Reload Official Portal") {
-            browser.loadUrl("https://www.educationboardresults.gov.bd/v2/home")
+        }
+        registration.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        registration.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                actionId == android.view.inputmethod.EditorInfo.IME_NULL) {
+                openOfficialPortalAutomatically()
+                true
+            } else false
+        }
+        registration.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) openOfficialPortalAutomatically()
+        }
+        content.addView(button("Return to Profile") {
+            toast("Submit your SSC result on the official website, then return here.")
         }.apply {
             setTextColor(Color.rgb(45, 102, 166))
             background = rounded(Color.rgb(229, 241, 255), 12)
