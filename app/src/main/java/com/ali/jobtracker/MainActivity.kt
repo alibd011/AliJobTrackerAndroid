@@ -2049,14 +2049,16 @@ private fun showHome() {
         }
     }
 
-    private fun showAddJob() {
-        val organization = editField("").apply { hint = "" }
-        val post = editField("").apply { hint = "" }
-        val url = editField("").apply { hint = "" }
-        val noticeUrl = editField("").apply { hint = "" }
-        val roll = editField("").apply { hint = "" }
-        val userId = editField("").apply { hint = "" }
-        val examDate = editField("").apply { hint = "" }
+    private fun showAddJob(editIndex: Int? = null) {
+        val existingArray = applications()
+        val existingJob = editIndex?.let { existingArray.optJSONObject(it) }
+        val organization = editField(existingJob?.optString("organization", "") ?: "").apply { hint = "Organization / Department" }
+        val post = editField(existingJob?.optString("post", "") ?: "").apply { hint = "Post Name" }
+        val url = editField(existingJob?.optString("url", "") ?: "").apply { hint = "https://..." }
+        val noticeUrl = editField(existingJob?.optString("noticeUrl", "") ?: "").apply { hint = "Optional notice/result link" }
+        val roll = editField(existingJob?.optString("roll", "") ?: "").apply { hint = "Applicant roll number" }
+        val userId = editField(existingJob?.optString("userId", "") ?: "").apply { hint = "User ID" }
+        val examDate = editField(existingJob?.optString("examDate", "") ?: "").apply { hint = "Exam date" }
 
         val box = verticalCard().apply {
             setPadding(16, 18, 16, 8)
@@ -2068,7 +2070,7 @@ private fun showHome() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(2, 4, 2, 12)
         }
-        val formTitle = label("New Job Application", 19f, navy, true)
+        val formTitle = label(if (editIndex == null) "New Job Application" else "Edit Job Application", 19f, navy, true)
         formHeader.addView(formTitle, LinearLayout.LayoutParams(0, -2, 1f))
         val closeButton = TextView(this).apply {
             text = "✕"
@@ -2107,7 +2109,7 @@ private fun showHome() {
         addLabeledField("User ID", userId)
         addLabeledField("Exam Date (if announced)", examDate)
 
-        box.addView(button("Save Application") {
+        box.addView(button(if (editIndex == null) "Save Application" else "Update Application") {
             if (
                 organization.text.isBlank() ||
                 post.text.isBlank() ||
@@ -2139,17 +2141,20 @@ private fun showHome() {
             job.put("roll", roll.text.toString().trim())
             job.put("userId", userId.text.toString().trim())
             job.put("examDate", examDate.text.toString().trim())
-            job.put("status", "Applied")
-            job.put("resultStatus", "Awaiting")
-            job.put("applicationDate", today)
-            job.put("createdAt", System.currentTimeMillis())
+            job.put("status", existingJob?.optString("status", "Applied") ?: "Applied")
+            job.put("resultStatus", existingJob?.optString("resultStatus", "Awaiting") ?: "Awaiting")
+            job.put("applicationDate", existingJob?.optString("applicationDate", today) ?: today)
+            job.put("createdAt", existingJob?.optLong("createdAt", System.currentTimeMillis()) ?: System.currentTimeMillis())
 
-            val array = applications()
-            array.put(job)
+            val updatedArray = applications()
+            if (editIndex != null && editIndex in 0 until updatedArray.length()) {
+                updatedArray.put(editIndex, job)
+            } else {
+                updatedArray.put(job)
+            }
+            saveApplications(updatedArray)
 
-            saveApplications(array)
-
-            toast("Job application saved")
+            toast(if (editIndex == null) "Job application saved" else "Application updated")
             showPage("Jobs")
         })
 
