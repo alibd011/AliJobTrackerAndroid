@@ -29,6 +29,7 @@ import android.widget.*
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -207,9 +208,15 @@ private val red = Color.rgb(230, 55, 65)
         return map
     }
 
-    private fun syncCloudData() {
-        val user = auth.currentUser ?: return
-        if (user.isAnonymous) return
+    private fun syncCloudData(onComplete: (() -> Unit)? = null) {
+        val user = auth.currentUser ?: run {
+            onComplete?.invoke()
+            return
+        }
+        if (user.isAnonymous) {
+            onComplete?.invoke()
+            return
+        }
 
         db.collection("users")
             .document(user.uid)
@@ -217,94 +224,58 @@ private val red = Color.rgb(230, 55, 65)
             .document("data")
             .get()
             .addOnSuccessListener { document ->
-
                 if (!document.exists()) {
                     saveCloudData()
+                    if (onComplete != null) onComplete() else showPage("Home")
                     return@addOnSuccessListener
                 }
 
-                val cloudProfiles =
-                    document.get("profiles") as? List<*>
-
+                val editor = prefs.edit()
+                val cloudProfiles = document.get("profiles") as? List<*>
                 if (!cloudProfiles.isNullOrEmpty()) {
                     val first = cloudProfiles[0] as? Map<*, *>
-
                     if (first != null) {
                         val obj = JSONObject()
-
                         first.forEach { (key, value) ->
-                            if (key != null) {
-                                obj.put(
-                                    key.toString(),
-                                    value ?: JSONObject.NULL
-                                )
-                            }
+                            if (key != null) obj.put(key.toString(), value ?: JSONObject.NULL)
                         }
-
-                        val array = JSONArray()
-                        array.put(obj)
-
-                        prefs.edit()
-                            .putString("profiles", array.toString())
-                            .apply()
+                        // Preserve this device's persisted photo/signature permissions.
+                        prefs.getString("profile_picture_uri_local", null)
+                            ?.takeIf { it.isNotBlank() }?.let { obj.put("profilePictureUri", it) }
+                        prefs.getString("signature_uri_local", null)
+                            ?.takeIf { it.isNotBlank() }?.let { obj.put("signatureUri", it) }
+                        val array = JSONArray().put(obj)
+                        editor.putString("profiles", array.toString())
                     }
                 }
 
-                val cloudJobs =
-                    document.get("applications") as? List<*>
-
-                if (cloudJobs != null) {
+                fun listToJson(value: List<*>?): JSONArray? {
+                    if (value == null) return null
                     val array = JSONArray()
-
-                    cloudJobs.forEach {
-                        val map = it as? Map<*, *> ?: return@forEach
+                    value.forEach { item ->
+                        val map = item as? Map<*, *> ?: return@forEach
                         val obj = JSONObject()
-
-                        map.forEach { (key, value) ->
-                            if (key != null) {
-                                obj.put(
-                                    key.toString(),
-                                    value ?: JSONObject.NULL
-                                )
-                            }
+                        map.forEach { (key, field) ->
+                            if (key != null) obj.put(key.toString(), field ?: JSONObject.NULL)
                         }
-
                         array.put(obj)
                     }
-
-                    prefs.edit()
-                        .putString("applications", array.toString())
-                        .apply()
+                    return array
                 }
 
-                val cloudNotices =
-                    document.get("notifications") as? List<*>
-
-                if (cloudNotices != null) {
-                    val array = JSONArray()
-
-                    cloudNotices.forEach {
-                        val map = it as? Map<*, *> ?: return@forEach
-                        val obj = JSONObject()
-
-                        map.forEach { (key, value) ->
-                            if (key != null) {
-                                obj.put(
-                                    key.toString(),
-                                    value ?: JSONObject.NULL
-                                )
-                            }
-                        }
-
-                        array.put(obj)
-                    }
-
-                    prefs.edit()
-                        .putString("notifications", array.toString())
-                        .apply()
+                listToJson(document.get("applications") as? List<*>)?.let {
+                    editor.putString("applications", it.toString())
                 }
+                listToJson(document.get("notifications") as? List<*>)?.let {
+                    editor.putString("notifications", it.toString())
+                }
+                editor.apply()
 
-                showPage("Home")
+                if (onComplete != null) onComplete() else showPage("Home")
+            }
+            .addOnFailureListener {
+                if (onComplete != null) onComplete()
+                else toast("Could not refresh account data. Check your internet connection.")
             }
     }
 
@@ -945,7 +916,14 @@ val menuButton = TextView(this).apply {
                     "AI Career Assistant" -> showCareerAssistant()
                     "About" -> showPage("About")
                     "Logout" -> {
+                        // Clear the previous account's cached data, but retain local photo/signature URI permissions.
+                        prefs.edit()
+                            .putString("profiles", "[]")
+                            .putString("applications", "[]")
+                            .putString("notifications", "[]")
+                            .apply()
                         auth.signOut()
+                        menuDialog?.dismiss()
                         showPage("Home")
                         toast("Logged out successfully")
                     }
@@ -1058,8 +1036,29 @@ root.addView(header)
             )
         )
 
-        root.addView(
+        val swipeRefresh = SwipeRefreshLayout(this).apply {
+            setColorSchemeColors(navy, navyLight)
+            setOnRefreshListener {
+                if (auth.currentUser != null && auth.currentUser?.isEmailVerified == true) {
+                    syncCloudData {
+                        isRefreshing = false
+                        showPage(page)
+                    }
+                } else {
+                    isRefreshing = false
+                    showPage(page)
+                }
+            }
+        }
+        swipeRefresh.addView(
             scroll,
+            SwipeRefreshLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        root.addView(
+            swipeRefresh,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
