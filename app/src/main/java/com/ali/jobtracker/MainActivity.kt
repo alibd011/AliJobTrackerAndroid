@@ -13,6 +13,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.RingtoneManager
+import android.provider.Settings
 import android.net.Uri
 import android.provider.MediaStore
 import android.os.Build
@@ -332,22 +334,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
     // --------------------------------------------------
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                 "ali_job_notices",
-                "ALI JOBMATE Alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            )
-
-            channel.description =
-                "Job exam, result and notice notifications"
-
-            val manager =
-                getSystemService(Context.NOTIFICATION_SERVICE)
-                    as NotificationManager
-
-            manager.createNotificationChannel(channel)
-        }
+        NoticeWorker.createNotificationChannel(this)
     }
 
     private fun requestNotificationPermission() {
@@ -2105,6 +2092,10 @@ private fun showHome() {
             toast("Notice check started. Last check time updates after it finishes.")
         })
 
+        content.addView(button("⚙  Notification Sound & Vibration") {
+            showNotificationSettings()
+        })
+
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
         val lastCheckText = if (lastCheckMillis > 0L) {
             SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
@@ -2165,6 +2156,105 @@ private fun showHome() {
 
             content.addView(card)
         }
+    }
+
+
+    // --------------------------------------------------
+    // NOTIFICATION SOUND & VIBRATION SETTINGS
+    // --------------------------------------------------
+
+    private fun showNotificationSettings() {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val soundItems = mutableListOf<Pair<String, String>>()
+        val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        soundItems.add("Phone default sound" to (defaultUri?.toString() ?: ""))
+        try {
+            val manager = RingtoneManager(this).apply {
+                setType(RingtoneManager.TYPE_NOTIFICATION)
+            }
+            val cursor = manager.cursor
+            if (cursor != null) {
+                var position = 0
+                while (cursor.moveToPosition(position)) {
+                    val uri = manager.getRingtoneUri(position)
+                    val title = cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX)
+                    if (uri != null && uri.toString() != defaultUri?.toString()) {
+                        soundItems.add((title ?: "Notification sound") to uri.toString())
+                    }
+                    position++
+                }
+                cursor.close()
+            }
+        } catch (_: Exception) { }
+
+        val savedSound = prefs.getString("notice_sound_uri", defaultUri?.toString() ?: "") ?: ""
+        val selectedIndex = soundItems.indexOfFirst { it.second == savedSound }.let {
+            if (it >= 0) it else 0
+        }
+        val labels = soundItems.map { it.first }.toTypedArray()
+        val soundSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, labels)
+            setSelection(selectedIndex)
+        }
+        val vibration = CheckBox(this).apply {
+            text = "Vibration on new notice"
+            textSize = 14f
+            setTextColor(ink)
+            isChecked = prefs.getBoolean("notice_vibration_enabled", true)
+        }
+        val silentOverride = CheckBox(this).apply {
+            text = "Play sound in Silent / Do Not Disturb mode"
+            textSize = 14f
+            setTextColor(ink)
+            isChecked = prefs.getBoolean("notice_silent_override", false)
+        }
+        val note = TextView(this).apply {
+            text = "Default: follow your phone's sound mode. If enabled, alerts use the phone's alarm volume. Android may still restrict sound; Do Not Disturb access may be needed."
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(TextView(this@MainActivity).apply {
+                text = "Choose notification sound"
+                textSize = 14f
+                setTextColor(ink)
+                setPadding(0, dp(4), 0, dp(4))
+            })
+            addView(soundSpinner)
+            addView(vibration)
+            addView(silentOverride)
+            addView(note)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Notification Settings")
+            .setView(layout)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val chosen = soundItems.getOrNull(soundSpinner.selectedItemPosition) ?: soundItems[0]
+                prefs.edit()
+                    .putString("notice_sound_uri", chosen.second)
+                    .putBoolean("notice_vibration_enabled", vibration.isChecked)
+                    .putBoolean("notice_silent_override", silentOverride.isChecked)
+                    .apply()
+                NoticeWorker.createNotificationChannel(this)
+                if (silentOverride.isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    if (!manager.isNotificationPolicyAccessGranted) {
+                        toast("Allow ALI JOBMATE on the next screen if you want DND bypass.")
+                        try {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                        } catch (_: Exception) {
+                            toast("Open phone Settings and allow Do Not Disturb access for ALI JOBMATE.")
+                        }
+                    }
+                }
+                toast("Notification settings saved.")
+            }
+            .show()
     }
 
     // --------------------------------------------------
