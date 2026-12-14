@@ -2209,39 +2209,8 @@ private fun showHome() {
             val savedEducation = JSONArray()
             for (i in 0 until educationContainer.childCount) {
                 val item = educationContainer.getChildAt(i) as? LinearLayout ?: continue
-                val fields = mutableListOf<EditText>()
-                for (j in 0 until item.childCount) {
-                    val child = item.getChildAt(j)
-                    if (child is EditText) fields.add(child)
-                }
-                if (fields.size >= 7) {
-                    val degree = fields[0].text.toString().trim()
-                    val year = fields[4].text.toString().trim()
-                    val roll = fields[6].text.toString().trim()
-                    if (degree.isNotBlank()) {
-                        if (year.isNotBlank() && !year.matches(Regex("^\\d{4}$"))) {
-                            fields[4].error = "Use 4 digit year"
-                            fields[4].requestFocus()
-                            toast("Passing year must be 4 digits")
-                            return@button
-                        }
-                        if (roll.isNotBlank() && !roll.all { it.isDigit() }) {
-                            fields[6].error = "Numbers only"
-                            fields[6].requestFocus()
-                            toast("Education roll number must contain digits only")
-                            return@button
-                        }
-                        val edu = JSONObject()
-                        edu.put("degree", degree)
-                        edu.put("institute", fields[1].text.toString().trim())
-                        edu.put("board", fields[2].text.toString().trim())
-                        edu.put("subject", fields[3].text.toString().trim())
-                        edu.put("year", year)
-                        edu.put("result", fields[5].text.toString().trim())
-                        edu.put("roll", roll)
-                        savedEducation.put(edu)
-                    }
-                }
+                val edu = item.tag as? JSONObject ?: continue
+                if (edu.optString("degree").isNotBlank()) savedEducation.put(JSONObject(edu.toString()))
             }
             updated.put("education", savedEducation)
             saveProfile(updated)
@@ -2348,51 +2317,91 @@ private fun showHome() {
         container: LinearLayout,
         old: JSONObject
     ) {
+        // Saved education is displayed as a read-only information card, not as a form.
+        // Users can update a record through its Edit button; there is intentionally no Remove option.
+        val record = JSONObject(old.toString())
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 12, 12, 12)
-            background = rounded(Color.WHITE, 12)
+            setPadding(14, 14, 14, 12)
+            background = rounded(Color.rgb(247, 250, 255), 16).apply {
+                setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(218, 231, 247))
+            }
+            tag = record
         }
-
-        val degree = editField("")
-        degree.setText(old.optString("degree"))
-
-        val institute = editField("")
-        institute.setText(old.optString("institute"))
-
-        val board = editField("")
-        board.setText(old.optString("board"))
-
-        val subject = editField("")
-        subject.setText(old.optString("subject"))
-
-        val year = editField("")
-        year.setText(old.optString("year"))
-
-        val result = editField("")
-        result.setText(old.optString("result"))
-
-        val roll = editField("")
-        roll.setText(old.optString("roll"))
-
-        addLabeledField(box, "Degree / Exam (JSC / SSC / HSC / Diploma...)", degree)
-        addLabeledField(box, "Institute Name", institute)
-        addLabeledField(box, "Board / University", board)
-        addLabeledField(box, "Group / Subject", subject)
-        addLabeledField(box, "Passing Year", year)
-        addLabeledField(box, "GPA / CGPA / Result", result)
-        addLabeledField(box, "Roll Number", roll)
-
-        box.addView(button("Remove Education") {
-            container.removeView(box)
+        val title = label(record.optString("degree").ifBlank { "Education record" }, 16f, navy, true)
+        box.addView(title)
+        val details = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.rgb(75, 91, 112))
+            setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, (8 * resources.displayMetrics.density).toInt())
+        }
+        fun updateCard() {
+            title.text = record.optString("degree").ifBlank { "Education record" }
+            val lines = listOf(
+                "Institute" to "institute",
+                "Board / University" to "board",
+                "Group / Subject" to "subject",
+                "Passing Year" to "year",
+                "GPA / Result" to "result",
+                "Roll Number" to "roll"
+            ).mapNotNull { (caption, key) ->
+                record.optString(key).takeIf { it.isNotBlank() }?.let { "$caption: $it" }
+            }
+            details.text = if (lines.isEmpty()) "No details added yet" else lines.joinToString("\n")
+        }
+        updateCard()
+        box.addView(details)
+        box.addView(button("Edit") {
+            val dialogBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(20, 8, 20, 0)
+            }
+            val fields = linkedMapOf(
+                "Degree / Exam" to "degree",
+                "Institute Name" to "institute",
+                "Board / University" to "board",
+                "Group / Subject" to "subject",
+                "Passing Year" to "year",
+                "GPA / CGPA / Result" to "result",
+                "Roll Number" to "roll"
+            )
+            val edits = linkedMapOf<String, EditText>()
+            fields.forEach { (caption, key) ->
+                val input = editField("").apply {
+                    hint = caption
+                    setText(record.optString(key))
+                }
+                edits[key] = input
+                dialogBox.addView(input)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Edit Education")
+                .setView(dialogBox)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save") { _, _ ->
+                    val year = edits["year"]?.text?.toString()?.trim().orEmpty()
+                    val roll = edits["roll"]?.text?.toString()?.trim().orEmpty()
+                    if (year.isNotBlank() && !year.matches(Regex("^\\d{4}$"))) {
+                        toast("Passing year must be 4 digits")
+                        return@setPositiveButton
+                    }
+                    if (roll.isNotBlank() && !roll.all { it.isDigit() }) {
+                        toast("Education roll number must contain digits only")
+                        return@setPositiveButton
+                    }
+                    edits.forEach { (key, input) -> record.put(key, input.text.toString().trim()) }
+                    box.tag = record
+                    updateCard()
+                    toast("Education updated. Tap Save Profile to keep changes.")
+                }
+                .show()
+        }.apply {
+            setTextColor(Color.rgb(35, 99, 173))
+            background = rounded(Color.rgb(226, 239, 255), 12)
         })
-
-        val params = LinearLayout.LayoutParams(
-            -1,
-            -2
-        )
-        params.bottomMargin = 12
-
+        val params = LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = (10 * resources.displayMetrics.density).toInt()
+        }
         container.addView(box, params)
     }
 
