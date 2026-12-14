@@ -1987,8 +1987,8 @@ private fun showHome() {
             minHeight = (52 * resources.displayMetrics.density).toInt()
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
         applicationActions.addView(button("+  Add Application") { showAddJob() }.apply {
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(15, 103, 242), 16)
+            setTextColor(Color.rgb(185, 55, 65))
+            background = rounded(Color.rgb(255, 237, 238), 16)
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             minHeight = (52 * resources.displayMetrics.density).toInt()
@@ -2076,15 +2076,22 @@ private fun showHome() {
         content.removeAllViews()
         val existingArray = applications()
         val existingJob = editIndex?.let { existingArray.optJSONObject(it) }
-        val organization = editField(existingJob?.optString("organization", "") ?: "").apply { hint = "Organization / Department" }
-        val post = editField(existingJob?.optString("post", "") ?: "").apply { hint = "Post Name" }
-        val url = editField(existingJob?.optString("url", "") ?: "").apply { hint = "https://..." }
-        val noticeUrl = editField(existingJob?.optString("noticeUrl", "") ?: "").apply { hint = "Optional notice/result link" }
-        val roll = editField(existingJob?.optString("roll", "") ?: "").apply { hint = "Applicant roll number" }
-        val userId = editField(existingJob?.optString("userId", "") ?: "").apply { hint = "User ID" }
-        val examDate = editField(existingJob?.optString("examDate", "") ?: "").apply { hint = "Exam date" }
-        val applicationStatus = editField(existingJob?.optString("status", "Applied") ?: "Applied").apply { hint = "Applied / Exam / Completed" }
-        val resultStatus = editField(existingJob?.optString("resultStatus", "Awaiting") ?: "Awaiting").apply { hint = "Awaiting / Passed / Failed / Published" }
+        // Existing values must be placed in the editable text, not only used as hints.
+        fun savedField(key: String, hintText: String, defaultValue: String = ""): EditText {
+            return editField("").apply {
+                hint = hintText
+                setText(existingJob?.optString(key, defaultValue) ?: defaultValue)
+            }
+        }
+        val organization = savedField("organization", "Organization / Department")
+        val post = savedField("post", "Post Name")
+        val url = savedField("url", "https://...")
+        val noticeUrl = savedField("noticeUrl", "Optional notice/result link")
+        val roll = savedField("roll", "Applicant roll number")
+        val userId = savedField("userId", "User ID")
+        val examDate = savedField("examDate", "Exam date")
+        val applicationStatus = savedField("status", "Applied / Exam / Completed", "Applied")
+        val resultStatus = savedField("resultStatus", "Awaiting / Passed / Failed / Published", "Awaiting")
 
         val box = verticalCard().apply {
             setPadding(16, 18, 16, 8)
@@ -2160,7 +2167,8 @@ private fun showHome() {
                 return@button
             }
 
-            val job = JSONObject()
+            // Start from the saved record so any additional stored fields are preserved.
+            val job = if (existingJob != null) JSONObject(existingJob.toString()) else JSONObject()
 
             job.put("organization", organization.text.toString().trim())
             job.put("post", post.text.toString().trim())
@@ -2195,15 +2203,6 @@ private fun showHome() {
     private fun showNotices() {
         heading("Notice Center")
         paragraph("Your job-related notice and alert history.")
-
-        content.addView(button("🔄  Check for New Notices Now") {
-            NoticeWorker.checkNow(this)
-            toast("Notice check started. Last check time updates after it finishes.")
-        })
-
-        content.addView(button("⚙  Notification Sound & Vibration") {
-            showNotificationSettings()
-        })
 
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
         val lastCheckText = if (lastCheckMillis > 0L) {
@@ -2265,6 +2264,34 @@ private fun showHome() {
 
             content.addView(card)
         }
+
+        // Keep the two main notification actions together at the bottom of the page.
+        val noticeActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        noticeActions.addView(button("🔄  Check New Notices") {
+            NoticeWorker.checkNow(this)
+            toast("Notice check started. Last check time updates after it finishes.")
+        }.apply {
+            setTextColor(Color.rgb(28, 115, 76))
+            background = rounded(Color.rgb(230, 247, 237), 12)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (50 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginEnd = (6 * resources.displayMetrics.density).toInt()
+        })
+        noticeActions.addView(button("⚙  Sound & Vibration") {
+            showNotificationSettings()
+        }.apply {
+            setTextColor(Color.rgb(15, 91, 220))
+            background = rounded(Color.rgb(235, 243, 255), 12)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (50 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(noticeActions)
     }
 
 
