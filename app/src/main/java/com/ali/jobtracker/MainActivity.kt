@@ -1721,21 +1721,50 @@ private fun showHome() {
         if (pageText.isBlank()) return
         val rows = data.optJSONArray("rows") ?: JSONArray()
         val resultFields = linkedMapOf<String, String>()
+        fun normalizeKey(value: String) = value.lowercase(Locale.ROOT).replace(Regex("[^a-z]"), "")
+        fun addField(keyText: String, valueText: String) {
+            val key = normalizeKey(keyText)
+            val value = valueText.trim()
+            if (key.isNotBlank() && value.isNotBlank() &&
+                value.lowercase(Locale.ROOT) !in listOf("n/a", "na", "-", "not found")) {
+                resultFields[key] = value
+            }
+        }
+        // Education Board result pages may place several label/value pairs in one table row.
         for (i in 0 until rows.length()) {
             val row = rows.optJSONArray(i) ?: continue
-            if (row.length() < 2) continue
-            val key = row.optString(0).trim().lowercase(Locale.ROOT).replace(Regex("[^a-z]"), "")
-            val value = row.optString(1).trim()
-            if (key.isNotBlank() && value.isNotBlank()) resultFields[key] = value
+            var j = 0
+            while (j + 1 < row.length()) {
+                addField(row.optString(j), row.optString(j + 1))
+                j += 2
+            }
+        }
+        // Fallback for layouts that render each label and value as separate text lines.
+        val textLines = pageText.lines().map { it.trim() }.filter { it.isNotBlank() }
+        for (i in 0 until textLines.size - 1) {
+            val line = textLines[i].trimEnd(':', '：')
+            if (normalizeKey(line) in setOf(
+                    "name", "studentname", "fathername", "mothername", "roll", "rollno",
+                    "rollnumber", "registration", "registrationno", "registrationnumber",
+                    "gpa", "gradepointaverage", "board", "group", "year", "examination"
+                )) {
+                addField(line, textLines[i + 1])
+            }
         }
         fun fieldValue(vararg keys: String): String =
             resultFields.entries.firstOrNull { entry -> keys.any { entry.key.contains(it) } }?.value.orEmpty()
-        val resultName = fieldValue("name")
-        val resultRoll = fieldValue("roll")
-        val resultRegistration = fieldValue("registration")
+        val resultName = fieldValue("studentname", "name")
+        val resultRoll = fieldValue("rollnumber", "rollno", "roll")
+        val resultRegistration = fieldValue("registrationnumber", "registrationno", "registration")
         val resultGpa = fieldValue("gpa", "gradepointaverage")
-        if (rows.length() < 4 || resultName.isBlank() || resultRoll.isBlank() ||
-            resultRegistration.isBlank() || resultGpa.isBlank()) return
+        val resultBoard = fieldValue("board")
+        val resultYear = fieldValue("year")
+        val hasResultLayout = rows.length() > 0 &&
+            (pageText.contains("result", ignoreCase = true) ||
+             pageText.contains("ফলাফল") || pageText.contains("GPA", ignoreCase = true))
+        // Require actual result identifiers and GPA; name can be absent on some official formats.
+        if (!hasResultLayout || resultRoll.isBlank() || resultRegistration.isBlank() || resultGpa.isBlank()) return
+        if (resultRoll.any { !it.isDigit() } || resultRegistration.any { !it.isDigit() }) return
 
         val p = profile()
         val result = JSONObject().apply {
@@ -1745,6 +1774,8 @@ private fun showHome() {
             put("roll", resultRoll)
             put("registration", resultRegistration)
             put("gpa", resultGpa)
+            put("board", resultBoard)
+            put("year", resultYear)
             put("capturedAt", System.currentTimeMillis())
             put("sourceUrl", data.optString("url"))
         }
@@ -1756,7 +1787,9 @@ private fun showHome() {
         p.put("studentVerifiedAt", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
         p.put("studentRoll", resultRoll)
         p.put("studentRegistration", resultRegistration)
-        if (p.optString("name").isBlank()) p.put("name", resultName)
+        if (resultBoard.isNotBlank()) p.put("studentBoard", resultBoard)
+        if (resultYear.isNotBlank()) p.put("studentYear", resultYear)
+        if (p.optString("name").isBlank() && resultName.isNotBlank()) p.put("name", resultName)
         if (p.optString("father").isBlank()) p.put("father", fieldValue("father"))
         if (p.optString("mother").isBlank()) p.put("mother", fieldValue("mother"))
 
@@ -1770,9 +1803,9 @@ private fun showHome() {
             education.put(JSONObject().apply {
                 put("degree", "SSC")
                 put("institute", "")
-                put("board", fieldValue("board").ifBlank { p.optString("studentBoard") })
+                put("board", resultBoard.ifBlank { p.optString("studentBoard") })
                 put("subject", fieldValue("group", "subject"))
-                put("year", p.optString("studentYear"))
+                put("year", resultYear.ifBlank { p.optString("studentYear") })
                 put("result", "GPA $resultGpa")
                 put("roll", resultRoll)
                 put("registration", resultRegistration)
