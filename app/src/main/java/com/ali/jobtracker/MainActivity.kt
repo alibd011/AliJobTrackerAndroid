@@ -120,6 +120,7 @@ private val red = Color.rgb(230, 55, 65)
             .apply()
 
         saveCloudData()
+        NoticeWorker.checkNow(this)
     }
 
     private fun notices(): JSONArray {
@@ -311,8 +312,10 @@ override fun onCreate(savedInstanceState: Bundle?) {
     // Always open Home first
     showPage("Home")
 
-    // Start background monitoring
+    // Start automatic background monitoring every 15 minutes.
     NoticeWorker.schedule(this, 15)
+    // Also run the first check immediately.
+    NoticeWorker.checkNow(this)
 
     // Sync data if user is logged in
     if (auth.currentUser != null) {
