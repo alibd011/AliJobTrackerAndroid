@@ -2478,9 +2478,9 @@ private fun showHome() {
         }.apply {
             setTextColor(Color.rgb(28, 115, 76))
             background = rounded(Color.rgb(230, 247, 237), 16)
-            textSize = 15f
+            textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
-            minHeight = (52 * resources.displayMetrics.density).toInt()
+            minHeight = (104 * resources.displayMetrics.density).toInt()
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
         applicationActions.addView(button("+  Add Application") { showAddJob() }.apply {
             setTextColor(Color.rgb(15, 91, 190))
@@ -2495,7 +2495,7 @@ private fun showHome() {
         val search = editField("").apply {
             hint = "Search by organization or post"
             setSingleLine(true)
-            textSize = 14f
+            textSize = 18f
             background = null
             setPadding(8, 0, 8, 0)
         }
@@ -2508,8 +2508,8 @@ private fun showHome() {
             setPadding(14, 2, 14, 2)
             elevation = 1.5f
         }
-        searchBox.addView(centerLabel("⌕", 27f, navy, true), LinearLayout.LayoutParams(32, 52))
-        searchBox.addView(search, LinearLayout.LayoutParams(0, 52, 1f))
+        searchBox.addView(centerLabel("⌕", 36f, navy, true), LinearLayout.LayoutParams(48, 104))
+        searchBox.addView(search, LinearLayout.LayoutParams(0, 104, 1f))
         content.addView(searchBox, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = (14 * resources.displayMetrics.density).toInt()
             bottomMargin = (8 * resources.displayMetrics.density).toInt()
