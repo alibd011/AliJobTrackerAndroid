@@ -1672,12 +1672,6 @@ private fun showHome() {
         registration.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) openOfficialPortalAutomatically()
         }
-        content.addView(button("Return to Profile") {
-            toast("Submit your SSC result on the official website, then return here.")
-        }.apply {
-            setTextColor(Color.rgb(45, 102, 166))
-            background = rounded(Color.rgb(229, 241, 255), 12)
-        })
     }
 
     private fun showProfile() {
