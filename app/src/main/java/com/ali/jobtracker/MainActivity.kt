@@ -1613,11 +1613,156 @@ private fun showHome() {
     // PROFILE
     // --------------------------------------------------
 
+    private fun showStudentVerification(p: JSONObject) {
+        heading("Student Verification")
+        paragraph("Verify your SSC result using the official Education Board website. Complete the CAPTCHA yourself; your Profile form will unlock only after a matching result is found.")
+
+        val panel = verticalCard().apply {
+            setPadding(16, 16, 16, 14)
+            background = rounded(Color.WHITE, 18)
+        }
+        panel.addView(label("SSC Result Verification", 16f, navy, true))
+        panel.addView(label("Board", 13f, ink, true))
+        val boards = listOf("Dhaka", "Rajshahi", "Cumilla", "Jashore", "Chattogram", "Barishal", "Sylhet", "Dinajpur", "Mymensingh", "Madrasah", "Technical")
+        val boardSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, boards)
+        }
+        panel.addView(boardSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        panel.addView(label("Examination Year", 13f, ink, true))
+        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        val years = (currentYear downTo currentYear - 15).map { it.toString() }
+        val yearSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, years)
+        }
+        panel.addView(yearSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        val roll = editField("SSC Roll Number").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        val registration = editField("SSC Registration Number").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        addLabeledField(panel, "SSC Roll Number", roll)
+        addLabeledField(panel, "SSC Registration Number", registration)
+        content.addView(panel)
+
+        content.addView(label("Open the official portal below. Select SSC and Individual Result, enter the same details, complete CAPTCHA, then submit.", 12f, muted, false))
+        val browserHolder = verticalCard().apply {
+            setPadding(8, 8, 8, 8)
+            background = rounded(Color.WHITE, 16)
+        }
+        val browser = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            loadsImagesAutomatically = true
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (url?.startsWith("https://www.educationboardresults.gov.bd/") == true) {
+                        val boardName = boards[boardSpinner.selectedItemPosition]
+                        val yearValue = years[yearSpinner.selectedItemPosition]
+                        val rollValue = roll.text.toString().trim()
+                        val regValue = registration.text.toString().trim()
+                        val fillScript = """
+                            (function(){
+                              const selects=[...document.querySelectorAll('select')];
+                              const setSelect=(needle)=>{const s=selects.find(x=>[...x.options].some(o=>o.text.toLowerCase().includes(needle.toLowerCase())));if(!s)return;const o=[...s.options].find(o=>o.text.toLowerCase().includes(needle.toLowerCase()));if(o){s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));}};
+                              setSelect('$boardName'); setSelect('SSC'); setSelect('$yearValue');
+                              const inputs=[...document.querySelectorAll('input')];
+                              const setInput=(terms,value)=>{const x=inputs.find(i=>terms.some(t=>((i.name||'')+' '+(i.id||'')+' '+(i.placeholder||'')).toLowerCase().includes(t)));if(x&&value){x.value=value;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));}};
+                              setInput(['roll'],'$rollValue'); setInput(['reg'],'$regValue');
+                            })();
+                        """.trimIndent()
+                        view?.evaluateJavascript(fillScript, null)
+                    }
+                }
+            }
+        }
+        webView = browser
+        browserHolder.addView(browser, LinearLayout.LayoutParams(-1, dp(560)))
+        content.addView(browserHolder)
+
+        content.addView(button("Open Official SSC Result Portal") {
+            val rollValue = roll.text.toString().trim()
+            val regValue = registration.text.toString().trim()
+            if (rollValue.isBlank() || regValue.isBlank() || !rollValue.all { it.isDigit() } || !regValue.all { it.isDigit() }) {
+                toast("Enter valid numeric SSC Roll and Registration first")
+                return@button
+            }
+            browser.loadUrl("https://www.educationboardresults.gov.bd/v2/home")
+        })
+        content.addView(button("Verify Result on This Page") {
+            val rollValue = roll.text.toString().trim()
+            val regValue = registration.text.toString().trim()
+            if (!browser.url.orEmpty().startsWith("https://www.educationboardresults.gov.bd/")) {
+                toast("Open the official Education Board result page first")
+                return@button
+            }
+            if (rollValue.isBlank() || regValue.isBlank()) {
+                toast("Enter your SSC Roll and Registration above")
+                return@button
+            }
+            browser.evaluateJavascript("(function(){return document.body ? document.body.innerText : '';})()") { raw ->
+                try {
+                    val pageText = JSONObject("{\"value\":$raw}").optString("value")
+                    val hasRoll = pageText.contains(rollValue)
+                    val hasResult = pageText.contains("GPA", true) || pageText.contains("Grade Point", true) || pageText.contains("Result", true)
+                    if (!hasRoll || !hasResult || pageText.contains("Please provide the following information", true)) {
+                        toast("Result not verified. Check your details, CAPTCHA and submit the official form.")
+                        return@evaluateJavascript
+                    }
+                    fun extract(vararg fieldLabels: String): String {
+                        for (fieldLabel in fieldLabels) {
+                            val pattern = Regex("(?im)^\\s*" + Regex.escape(fieldLabel) + "\\s*[:：]\\s*(.+?)\\s*$")
+                            val match = pattern.find(pageText)
+                            if (match != null) return match.groupValues[1].trim()
+                        }
+                        return ""
+                    }
+                    val verified = profile()
+                    val studentName = extract("Name of Student", "Student Name", "Name")
+                    val fatherName = extract("Father's Name", "Father Name")
+                    val motherName = extract("Mother's Name", "Mother Name")
+                    val dobValue = extract("Date of Birth", "Birth Date")
+                    val genderValue = extract("Gender")
+                    if (studentName.isNotBlank()) verified.put("name", studentName)
+                    if (fatherName.isNotBlank()) verified.put("father", fatherName)
+                    if (motherName.isNotBlank()) verified.put("mother", motherName)
+                    if (dobValue.isNotBlank()) verified.put("dob", dobValue)
+                    if (genderValue.isNotBlank()) {
+                        val normalized = genderValue.lowercase(Locale.ROOT)
+                        if (normalized.contains("male") && !normalized.contains("female")) verified.put("gender", "Male")
+                        else if (normalized.contains("female")) verified.put("gender", "Female")
+                    }
+                    verified.put("studentVerified", true)
+                    verified.put("studentBoard", boards[boardSpinner.selectedItemPosition])
+                    verified.put("studentYear", years[yearSpinner.selectedItemPosition])
+                    verified.put("studentRoll", rollValue)
+                    verified.put("studentRegistration", regValue)
+                    verified.put("studentVerifiedAt", System.currentTimeMillis())
+                    saveProfile(verified)
+                    browser.stopLoading()
+                    browser.destroy()
+                    webView = null
+                    toast("SSC result verified. Your Profile form is now unlocked.")
+                    showPage("Profile")
+                } catch (_: Exception) {
+                    toast("Could not read the result page. Please submit the official result again.")
+                }
+            }
+        })
+        content.addView(button("Reload Official Portal") {
+            browser.loadUrl("https://www.educationboardresults.gov.bd/v2/home")
+        }.apply {
+            setTextColor(Color.rgb(45, 102, 166))
+            background = rounded(Color.rgb(229, 241, 255), 12)
+        })
+    }
+
     private fun showProfile() {
+        val p = profile()
+        if (!p.optBoolean("studentVerified", false)) {
+            showStudentVerification(p)
+            return
+        }
         heading("My Profile")
         paragraph("Keep your personal details, photo and signature ready for job applications.")
 
-        val p = profile()
         heading("Photo & Signature")
         paragraph("Keep your photo and signature ready for applications.")
 
@@ -1877,6 +2022,9 @@ private fun showHome() {
             updated.put("permanentAddress", permanent.text.toString().trim())
             updated.put("profilePictureUri", p.optString("profilePictureUri"))
             updated.put("signatureUri", p.optString("signatureUri"))
+            listOf("studentVerified", "studentBoard", "studentYear", "studentRoll", "studentRegistration", "studentVerifiedAt").forEach { key ->
+                if (p.has(key)) updated.put(key, p.opt(key))
+            }
 
             val savedEducation = JSONArray()
             for (i in 0 until educationContainer.childCount) {
@@ -1925,12 +2073,6 @@ private fun showHome() {
             minHeight = (48 * resources.displayMetrics.density).toInt()
         })
 
-        content.addView(button("Import from Education Board Result") {
-            toast("Education result import will be connected in the next integration step.")
-        }.apply {
-            setTextColor(Color.rgb(60, 112, 165))
-            background = rounded(Color.rgb(235, 244, 255), 12)
-        })
         content.addView(button("Logout") {
             AlertDialog.Builder(this)
                 .setTitle("Logout")
