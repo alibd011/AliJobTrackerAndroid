@@ -1345,7 +1345,9 @@ private fun showHome() {
         noticeMessages.add("No notification yet")
         noticeMessages.add("New jobs update")
     } else {
-        for (index in recentNotices.length() - 1 downTo 0) {
+        // Show only the three most recent notices, newest first.
+        val firstRecentIndex = (recentNotices.length() - 3).coerceAtLeast(0)
+        for (index in recentNotices.length() - 1 downTo firstRecentIndex) {
             val notice = recentNotices.optJSONObject(index) ?: continue
             val title = notice.optString("title", "Job Notice").trim().ifBlank { "Job Notice" }
             if (title !in noticeMessages) noticeMessages.add(title)
