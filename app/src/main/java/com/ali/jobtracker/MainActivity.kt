@@ -1189,7 +1189,8 @@ private fun showHome() {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(10, 12, 10, 12)
+                setPadding(8, 12, 8, 12)
+                minimumHeight = (112 * resources.displayMetrics.density).toInt()
                 background = rounded(overviewColors[j], 16).apply {
                     setStroke(
                         (2 * resources.displayMetrics.density).toInt().coerceAtLeast(2),
@@ -1209,13 +1210,13 @@ private fun showHome() {
                 }
                 addView(centerLabel(
                     "${overviewIcons[j]}  ${stats[j].first}",
-                    14f,
+                    12f,
                     ink,
                     true
                 ))
                 addView(centerLabel(
                     stats[j].second,
-                    32f,
+                    28f,
                     navy,
                     true
                 ))
@@ -1223,7 +1224,7 @@ private fun showHome() {
 
             row.addView(
                 card,
-                LinearLayout.LayoutParams(0, 160, 1f).apply {
+                LinearLayout.LayoutParams(0, -2, 1f).apply {
                     if (j == i) marginEnd = 6
                     else marginStart = 6
                     bottomMargin = 12
@@ -1858,8 +1859,9 @@ private fun showHome() {
         heading("Notice Center")
         paragraph("Your job-related notice and alert history.")
 
-        content.addView(button("Refresh Notices") {
-            toast("Background monitoring is handled by NoticeWorker.")
+        content.addView(button("🔄  Check for New Notices Now") {
+            NoticeWorker.checkNow(this)
+            toast("Notice check started. Please check this page again in about a minute.")
         })
 
         val array = notices()
