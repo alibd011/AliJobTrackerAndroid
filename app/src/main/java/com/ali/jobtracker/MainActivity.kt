@@ -1475,6 +1475,84 @@ private fun showHome() {
         paragraph("Keep your personal details, photo and signature ready for job applications.")
 
         val p = profile()
+        heading("Photo & Signature")
+        paragraph("Keep your photo and signature ready for applications.")
+
+        val uploadRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+
+        fun uploadCard(
+            title: String,
+            key: String,
+            requestCode: Int,
+            isSignature: Boolean
+        ): LinearLayout {
+            val card = verticalCard().apply {
+                setPadding(10, 12, 10, 12)
+                background = rounded(Color.WHITE, 18).apply {
+                    setStroke(
+                        (1 * resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                        Color.rgb(224, 233, 246)
+                    )
+                }
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+            val preview = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    if (isSignature) (118 * resources.displayMetrics.density).toInt() else (82 * resources.displayMetrics.density).toInt(),
+                    if (isSignature) (58 * resources.displayMetrics.density).toInt() else (82 * resources.displayMetrics.density).toInt()
+                ).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() }
+                scaleType = if (isSignature) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+                background = rounded(Color.rgb(241, 247, 255), 14)
+                setPadding(5, 5, 5, 5)
+            }
+            val savedUri = p.optString(key)
+            val status = TextView(this).apply {
+                textSize = 11f
+                setTextColor(muted)
+                gravity = Gravity.CENTER
+                text = if (savedUri.isBlank()) "Not added yet" else "Uploaded"
+            }
+            if (savedUri.isNotBlank()) {
+                try {
+                    contentResolver.openInputStream(Uri.parse(savedUri))?.use {
+                        preview.setImageBitmap(BitmapFactory.decodeStream(it))
+                    }
+                } catch (_: Exception) {
+                    status.text = "Select again"
+                }
+            }
+            card.addView(preview)
+            card.addView(label(title, 13f, ink, true).apply { gravity = Gravity.CENTER })
+            card.addView(status)
+            card.addView(button(if (savedUri.isBlank()) "＋ Add" else "↻ Change") {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, requestCode)
+            }.apply {
+                setTextColor(Color.rgb(35, 99, 173))
+                background = rounded(Color.rgb(231, 242, 255), 11)
+                textSize = 12f
+                isAllCaps = false
+            })
+            return card
+        }
+
+        uploadRow.addView(
+            uploadCard("Profile Photo", "profilePictureUri", 703, false),
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() }
+        )
+        uploadRow.addView(
+            uploadCard("Signature", "signatureUri", 704, true),
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = (6 * resources.displayMetrics.density).toInt() }
+        )
+        content.addView(uploadRow)
+
         val profileBox = verticalCard().apply {
             setPadding(16, 18, 16, 12)
             background = rounded(Color.WHITE, 18)
@@ -1486,6 +1564,15 @@ private fun showHome() {
 
         val name = field("name")
         val banglaName = field("banglaName")
+        val genderSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf("Select gender", "Male", "Female")
+            )
+            val savedGender = p.optString("gender")
+            setSelection(when (savedGender) { "Male" -> 1; "Female" -> 2; else -> 0 })
+        }
         val father = field("father")
         val mother = field("mother")
         val dob = field("dob").apply {
@@ -1520,6 +1607,7 @@ private fun showHome() {
 
         addLabeledField(profileBox, "Full Name (English)", name)
         addLabeledField(profileBox, "Full Name (Bangla)", banglaName)
+        addLabeledField(profileBox, "Gender", genderSpinner)
         addLabeledField(profileBox, "Father's Name", father)
         addLabeledField(profileBox, "Mother's Name", mother)
         addLabeledField(profileBox, "Date of Birth", dob)
@@ -1530,69 +1618,7 @@ private fun showHome() {
         addLabeledField(profileBox, "Permanent Address", permanent)
         content.addView(profileBox)
 
-        heading("Photo & Signature")
-        paragraph("Upload a clear profile picture and your signature.")
-        val imageBox = verticalCard().apply {
-            setPadding(14, 14, 14, 14)
-            background = rounded(Color.rgb(248, 251, 255), 16)
-        }
 
-        fun addUploadItem(title: String, key: String, requestCode: Int) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val preview = ImageView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    (64 * resources.displayMetrics.density).toInt(),
-                    (64 * resources.displayMetrics.density).toInt()
-                )
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = rounded(Color.rgb(232, 241, 252), 12)
-            }
-            val uriText = TextView(this).apply {
-                text = if (p.optString(key).isBlank()) "Not uploaded" else "Image selected"
-                textSize = 12f
-                setTextColor(muted)
-                setPadding(12, 0, 8, 0)
-            }
-            val savedUri = p.optString(key)
-            if (savedUri.isNotBlank()) {
-                try {
-                    contentResolver.openInputStream(Uri.parse(savedUri))?.use {
-                        preview.setImageBitmap(BitmapFactory.decodeStream(it))
-                    }
-                    uriText.text = "Uploaded"
-                } catch (_: Exception) {
-                    uriText.text = "Select again"
-                }
-            }
-            val details = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(label(title, 14f, ink, true))
-                addView(uriText)
-                addView(button("Upload $title") {
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "image/*"
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                    }
-                    startActivityForResult(intent, requestCode)
-                }.apply {
-                    setTextColor(Color.rgb(45, 102, 166))
-                    background = rounded(Color.rgb(226, 239, 255), 10)
-                    textSize = 12f
-                })
-            }
-            row.addView(preview)
-            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-            imageBox.addView(row)
-        }
-        addUploadItem("Profile Picture", "profilePictureUri", 703)
-        val gap = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, (12 * resources.displayMetrics.density).toInt()) }
-        imageBox.addView(gap)
-        addUploadItem("Signature", "signatureUri", 704)
-        content.addView(imageBox)
 
         heading("Education Information")
         val educationContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1668,6 +1694,7 @@ private fun showHome() {
             val updated = JSONObject()
             updated.put("name", name.text.toString().trim())
             updated.put("banglaName", banglaName.text.toString().trim())
+            updated.put("gender", if (genderSpinner.selectedItemPosition == 1) "Male" else if (genderSpinner.selectedItemPosition == 2) "Female" else "")
             updated.put("father", father.text.toString().trim())
             updated.put("mother", mother.text.toString().trim())
             updated.put("dob", dob.text.toString().trim())
