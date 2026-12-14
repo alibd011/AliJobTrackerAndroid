@@ -1472,50 +1472,56 @@ private fun showHome() {
 
     private fun showProfile() {
         heading("My Profile")
-        paragraph("Your single profile is used for job applications, CV and Teletalk Auto Fill.")
+        paragraph("Keep your personal details, photo and signature ready for job applications.")
 
         val p = profile()
-
-        val name = editField("")
-        name.setText(p.optString("name"))
-
-        val banglaName = editField("")
-        banglaName.setText(p.optString("banglaName"))
-
-        val father = editField("")
-        father.setText(p.optString("father"))
-
-        val mother = editField("")
-        mother.setText(p.optString("mother"))
-
-        val dob = editField("")
-        dob.setText(p.optString("dob"))
-
-        val mobile = editField("")
-        mobile.setText(p.optString("mobile"))
-
-        val email = editField("")
-        email.setText(p.optString("email"))
-
-        val nid = editField("")
-        nid.setText(p.optString("nid"))
-
-        val present = editField("")
-        present.setText(p.optString("presentAddress"))
-
-        val permanent = editField("")
-        permanent.setText(p.optString("permanentAddress"))
-
         val profileBox = verticalCard().apply {
-            setPadding(16, 18, 16, 8)
-            background = rounded(white, 18)
+            setPadding(16, 18, 16, 12)
+            background = rounded(Color.WHITE, 18)
         }
+
+        fun field(key: String): EditText = editField("").apply {
+            setText(p.optString(key))
+        }
+
+        val name = field("name")
+        val banglaName = field("banglaName")
+        val father = field("father")
+        val mother = field("mother")
+        val dob = field("dob").apply {
+            isFocusable = false
+            isClickable = true
+            hint = "Select date of birth"
+            setOnClickListener {
+                val cal = java.util.Calendar.getInstance()
+                val saved = dob.text.toString().split("-")
+                if (saved.size == 3) {
+                    try {
+                        cal.set(saved[2].toInt(), saved[1].toInt() - 1, saved[0].toInt())
+                    } catch (_: Exception) { }
+                }
+                android.app.DatePickerDialog(
+                    this@MainActivity,
+                    { _, year, month, day ->
+                        setText(String.format(Locale.US, "%02d-%02d-%04d", day, month + 1, year))
+                    },
+                    cal.get(java.util.Calendar.YEAR),
+                    cal.get(java.util.Calendar.MONTH),
+                    cal.get(java.util.Calendar.DAY_OF_MONTH)
+                ).show()
+            }
+        }
+        val mobile = field("mobile").apply { inputType = android.text.InputType.TYPE_CLASS_PHONE }
+        val email = field("email").apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS }
+        val nid = field("nid").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        val present = field("presentAddress")
+        val permanent = field("permanentAddress")
 
         addLabeledField(profileBox, "Full Name (English)", name)
         addLabeledField(profileBox, "Full Name (Bangla)", banglaName)
         addLabeledField(profileBox, "Father's Name", father)
         addLabeledField(profileBox, "Mother's Name", mother)
-        addLabeledField(profileBox, "Date of Birth (DD-MM-YYYY)", dob)
+        addLabeledField(profileBox, "Date of Birth", dob)
         addLabeledField(profileBox, "Mobile Number", mobile)
         addLabeledField(profileBox, "Email", email)
         addLabeledField(profileBox, "NID Number", nid)
@@ -1523,79 +1529,208 @@ private fun showHome() {
         addLabeledField(profileBox, "Permanent Address", permanent)
         content.addView(profileBox)
 
-        heading("Education Information")
-
-        val educationContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        heading("Photo & Signature")
+        paragraph("Upload a clear profile picture and your signature.")
+        val imageBox = verticalCard().apply {
+            setPadding(14, 14, 14, 14)
+            background = rounded(Color.rgb(248, 251, 255), 16)
         }
 
+        fun addUploadItem(title: String, key: String, requestCode: Int) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val preview = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    (64 * resources.displayMetrics.density).toInt(),
+                    (64 * resources.displayMetrics.density).toInt()
+                )
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = rounded(Color.rgb(232, 241, 252), 12)
+            }
+            val uriText = TextView(this).apply {
+                text = if (p.optString(key).isBlank()) "Not uploaded" else "Image selected"
+                textSize = 12f
+                setTextColor(muted)
+                setPadding(12, 0, 8, 0)
+            }
+            val savedUri = p.optString(key)
+            if (savedUri.isNotBlank()) {
+                try {
+                    contentResolver.openInputStream(Uri.parse(savedUri))?.use {
+                        preview.setImageBitmap(BitmapFactory.decodeStream(it))
+                    }
+                    uriText.text = "Uploaded"
+                } catch (_: Exception) {
+                    uriText.text = "Select again"
+                }
+            }
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label(title, 14f, ink, true))
+                addView(uriText)
+                addView(button("Upload $title") {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/*"
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    startActivityForResult(intent, requestCode)
+                }.apply {
+                    setTextColor(Color.rgb(45, 102, 166))
+                    background = rounded(Color.rgb(226, 239, 255), 10)
+                    textSize = 12f
+                })
+            }
+            row.addView(preview)
+            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+            imageBox.addView(row)
+        }
+        addUploadItem("Profile Picture", "profilePictureUri", 703)
+        val gap = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, (12 * resources.displayMetrics.density).toInt()) }
+        imageBox.addView(gap)
+        addUploadItem("Signature", "signatureUri", 704)
+        content.addView(imageBox)
+
+        heading("Education Information")
+        val educationContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(educationContainer)
-
-        val educationArray =
-            p.optJSONArray("education") ?: JSONArray()
-
+        val educationArray = p.optJSONArray("education") ?: JSONArray()
         for (i in 0 until educationArray.length()) {
             val obj = educationArray.optJSONObject(i) ?: continue
             addEducationForm(educationContainer, obj)
         }
-
         content.addView(button("+ Add Education") {
             addEducationForm(educationContainer, JSONObject())
+        }.apply {
+            setTextColor(Color.rgb(45, 102, 166))
+            background = rounded(Color.rgb(229, 241, 255), 12)
         })
 
         content.addView(button("Save Profile") {
-            val updated = JSONObject()
+            val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
+            val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
+            val digits = mobile.text.toString().filter { it.isDigit() }
+            val nidDigits = nid.text.toString().filter { it.isDigit() }
+            val emailValue = email.text.toString().trim()
 
+            if (name.text.isNotBlank() && !englishPattern.matches(name.text.toString().trim())) {
+                name.error = "Use English letters only"
+                name.requestFocus()
+                toast("Full Name (English) must contain English letters only")
+                return@button
+            }
+            if (banglaName.text.isNotBlank() && !banglaPattern.matches(banglaName.text.toString().trim())) {
+                banglaName.error = "শুধু বাংলা অক্ষর লিখুন"
+                banglaName.requestFocus()
+                toast("Full Name (Bangla) must contain Bangla letters only")
+                return@button
+            }
+            if (father.text.isNotBlank() && !Regex("^[A-Za-z\\u0980-\\u09FF\\s।.'-]+$").matches(father.text.toString().trim())) {
+                father.error = "Enter a valid name"
+                father.requestFocus()
+                toast("Father's name contains invalid characters")
+                return@button
+            }
+            if (mother.text.isNotBlank() && !Regex("^[A-Za-z\\u0980-\\u09FF\\s।.'-]+$").matches(mother.text.toString().trim())) {
+                mother.error = "Enter a valid name"
+                mother.requestFocus()
+                toast("Mother's name contains invalid characters")
+                return@button
+            }
+            if (mobile.text.isNotBlank() && (digits.length !in 10..14 || !mobile.text.toString().all { it.isDigit() || it in "+ -()" })) {
+                mobile.error = "Enter a valid phone number using digits"
+                mobile.requestFocus()
+                toast("Mobile number must contain numbers only")
+                return@button
+            }
+            if (nid.text.isNotBlank() && (!nid.text.toString().all { it.isDigit() } || nidDigits.length !in 10..17)) {
+                nid.error = "Enter a valid numeric NID"
+                nid.requestFocus()
+                toast("NID must contain 10 to 17 digits")
+                return@button
+            }
+            if (emailValue.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(emailValue).matches()) {
+                email.error = "Enter a valid email address"
+                email.requestFocus()
+                toast("Please enter a valid email address")
+                return@button
+            }
+            if (dob.text.isNotBlank() && !Regex("^\\d{2}-\\d{2}-\\d{4}$").matches(dob.text.toString())) {
+                dob.error = "Select date, month and year"
+                dob.requestFocus()
+                toast("Please select a valid date of birth")
+                return@button
+            }
+
+            val updated = JSONObject()
             updated.put("name", name.text.toString().trim())
             updated.put("banglaName", banglaName.text.toString().trim())
             updated.put("father", father.text.toString().trim())
             updated.put("mother", mother.text.toString().trim())
             updated.put("dob", dob.text.toString().trim())
             updated.put("mobile", mobile.text.toString().trim())
-            updated.put("email", email.text.toString().trim())
+            updated.put("email", emailValue)
             updated.put("nid", nid.text.toString().trim())
             updated.put("presentAddress", present.text.toString().trim())
             updated.put("permanentAddress", permanent.text.toString().trim())
+            updated.put("profilePictureUri", p.optString("profilePictureUri"))
+            updated.put("signatureUri", p.optString("signatureUri"))
 
             val savedEducation = JSONArray()
-
             for (i in 0 until educationContainer.childCount) {
-                val item = educationContainer.getChildAt(i)
-                    as? LinearLayout ?: continue
-
+                val item = educationContainer.getChildAt(i) as? LinearLayout ?: continue
                 val fields = mutableListOf<EditText>()
-
                 for (j in 0 until item.childCount) {
                     val child = item.getChildAt(j)
                     if (child is EditText) fields.add(child)
                 }
-
                 if (fields.size >= 7) {
                     val degree = fields[0].text.toString().trim()
+                    val year = fields[4].text.toString().trim()
+                    val roll = fields[6].text.toString().trim()
                     if (degree.isNotBlank()) {
+                        if (year.isNotBlank() && !year.matches(Regex("^\\d{4}$"))) {
+                            fields[4].error = "Use 4 digit year"
+                            fields[4].requestFocus()
+                            toast("Passing year must be 4 digits")
+                            return@button
+                        }
+                        if (roll.isNotBlank() && !roll.all { it.isDigit() }) {
+                            fields[6].error = "Numbers only"
+                            fields[6].requestFocus()
+                            toast("Education roll number must contain digits only")
+                            return@button
+                        }
                         val edu = JSONObject()
                         edu.put("degree", degree)
-                        edu.put("institute", fields[1].text.toString())
-                        edu.put("board", fields[2].text.toString())
-                        edu.put("subject", fields[3].text.toString())
-                        edu.put("year", fields[4].text.toString())
-                        edu.put("result", fields[5].text.toString())
-                        edu.put("roll", fields[6].text.toString())
+                        edu.put("institute", fields[1].text.toString().trim())
+                        edu.put("board", fields[2].text.toString().trim())
+                        edu.put("subject", fields[3].text.toString().trim())
+                        edu.put("year", year)
+                        edu.put("result", fields[5].text.toString().trim())
+                        edu.put("roll", roll)
                         savedEducation.put(edu)
                     }
                 }
             }
-
             updated.put("education", savedEducation)
             saveProfile(updated)
-
             toast("Profile saved successfully")
+        }.apply {
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(112, 166, 224), 12)
+            textSize = 14f
+            minHeight = (48 * resources.displayMetrics.density).toInt()
         })
 
         content.addView(button("Import from Education Board Result") {
             toast("Education result import will be connected in the next integration step.")
+        }.apply {
+            setTextColor(Color.rgb(60, 112, 165))
+            background = rounded(Color.rgb(235, 244, 255), 12)
         })
-
         content.addView(button("Logout") {
             AlertDialog.Builder(this)
                 .setTitle("Logout")
@@ -1606,6 +1741,9 @@ private fun showHome() {
                     showLogin()
                 }
                 .show()
+        }.apply {
+            setTextColor(Color.rgb(160, 85, 85))
+            background = rounded(Color.rgb(255, 239, 239), 12)
         })
     }
 
