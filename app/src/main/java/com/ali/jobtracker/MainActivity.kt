@@ -827,6 +827,8 @@ val menuButton = TextView(this).apply {
 
         val user = auth.currentUser
         val loggedIn = user != null && user.isEmailVerified
+        val drawerDensity = resources.displayMetrics.density
+        fun drawerDp(value: Int) = (value * drawerDensity).toInt()
         val menuItems = if (loggedIn) {
             listOf(
                 Triple("home", "Home", "Dashboard"),
@@ -911,8 +913,8 @@ val menuButton = TextView(this).apply {
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(8, 9, 8, 9)
-                minimumHeight = (resources.displayMetrics.density * 58).toInt()
+                setPadding(drawerDp(10), drawerDp(11), drawerDp(10), drawerDp(11))
+                minimumHeight = drawerDp(70)
                 background = rounded(
                     if (item.second == "Logout") Color.rgb(255, 247, 247)
                     else Color.rgb(239, 246, 255), 12
@@ -940,18 +942,18 @@ val menuButton = TextView(this).apply {
                 isClickable = false
                 isFocusable = false
             }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(48, 48))
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(56), drawerDp(56)))
             val menuText = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(7, 0, 0, 0)
+                setPadding(drawerDp(10), 0, 0, 0)
                 isClickable = false
                 isFocusable = false
             }
             menuText.addView(label(
-                item.second, 14f,
+                item.second, 16f,
                 if (item.second == "Logout") Color.rgb(185, 82, 82) else Color.rgb(35, 55, 82), true
             ))
-            menuText.addView(label(item.third, 10f, Color.rgb(135, 147, 163), false))
+            menuText.addView(label(item.third, 11f, Color.rgb(112, 129, 151), false))
             menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
             menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 })
 
@@ -981,8 +983,8 @@ val menuButton = TextView(this).apply {
         val updateRow = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 10, 8, 10)
-            minimumHeight = (resources.displayMetrics.density * 56).toInt()
+            setPadding(drawerDp(10), drawerDp(10), drawerDp(10), drawerDp(10))
+            minimumHeight = drawerDp(68)
             background = rounded(Color.rgb(229, 240, 255), 12)
             isClickable = true
             isFocusable = true
@@ -994,14 +996,14 @@ val menuButton = TextView(this).apply {
             setPadding(2, 2, 2, 2)
             isClickable = false
         }
-        updateRow.addView(updateIcon, LinearLayout.LayoutParams(48, 48))
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(56), drawerDp(56)))
         val updateText = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(7, 0, 0, 0)
             isClickable = false
         }
-        updateText.addView(label("Apps Update Now", 14f, Color.rgb(48, 75, 112), true))
-        updateText.addView(label("Check latest version", 10f, Color.rgb(135, 147, 163), false))
+        updateText.addView(label("Apps Update Now", 16f, Color.rgb(48, 75, 112), true))
+        updateText.addView(label("Check latest version", 11f, Color.rgb(112, 129, 151), false))
         updateRow.addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
         updateRow.setOnClickListener {
             menuDialog?.dismiss()
@@ -1187,7 +1189,7 @@ private fun showHome() {
                 setPadding(10, 12, 10, 12)
                 background = rounded(overviewColors[j], 16).apply {
                     setStroke(
-                        (resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                        (2 * resources.displayMetrics.density).toInt().coerceAtLeast(2),
                         Color.rgb(218, 228, 242)
                     )
                 }
@@ -1281,14 +1283,14 @@ private fun showHome() {
                 shortcut.second,
                 shortcutColors[colorIndex.coerceAtMost(shortcutColors.lastIndex)]
             )
-            val params = LinearLayout.LayoutParams(0, 148, 1f)
+            val params = LinearLayout.LayoutParams(0, (164 * resources.displayMetrics.density).toInt(), 1f)
             if (index == 0) params.marginEnd = 8
             else params.marginStart = 8
             params.bottomMargin = 16
             shortcutRow.addView(tile, params)
         }
         if (pair.size == 1) {
-            shortcutRow.addView(View(this), LinearLayout.LayoutParams(0, 126, 1f).apply {
+            shortcutRow.addView(View(this), LinearLayout.LayoutParams(0, (164 * resources.displayMetrics.density).toInt(), 1f).apply {
                 marginStart = 8
             })
         }
@@ -2527,16 +2529,16 @@ private fun showHome() {
     ): TextView {
         return TextView(this).apply {
             text = title
-            textSize = 14f
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ink)
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
-            setPadding(12, 16, 12, 16)
+            setPadding(14, 18, 14, 18)
             background = rounded(tileColor, 18).apply {
                 setStroke(
                     (resources.displayMetrics.density).toInt().coerceAtLeast(1),
-                    Color.rgb(220, 229, 241)
+                    Color.rgb(185, 204, 228)
                 )
             }
             elevation = 2f
