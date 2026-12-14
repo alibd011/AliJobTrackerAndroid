@@ -1614,63 +1614,13 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showStudentVerification(p: JSONObject) {
-        fun px(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-        heading("Student Verification")
-        paragraph("Verify your SSC result using the official Education Board website. Complete the CAPTCHA yourself; your Profile form will unlock only after a matching result is found.")
-
-        val panel = verticalCard().apply {
-            setPadding(16, 16, 16, 14)
-            background = rounded(Color.WHITE, 18)
-        }
-        panel.addView(label("SSC Result Verification", 16f, navy, true))
-        panel.addView(label("Board", 13f, ink, true))
-        val boards = listOf("Dhaka", "Rajshahi", "Cumilla", "Jashore", "Chattogram", "Barishal", "Sylhet", "Dinajpur", "Mymensingh", "Madrasah", "Technical")
-        val boardSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, boards)
-        }
-        panel.addView(boardSpinner, LinearLayout.LayoutParams(-1, px(48)))
-        panel.addView(label("Examination Year", 13f, ink, true))
-        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-        val years = (currentYear downTo currentYear - 15).map { it.toString() }
-        val yearSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, years)
-        }
-        panel.addView(yearSpinner, LinearLayout.LayoutParams(-1, px(48)))
-        val roll = editField("SSC Roll Number").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
-        val registration = editField("SSC Registration Number").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
-        addLabeledField(panel, "SSC Roll Number", roll)
-        addLabeledField(panel, "SSC Registration Number", registration)
-        content.addView(panel)
-
-        content.addView(label("Open the official portal below. Select SSC and Individual Result, enter the same details, complete CAPTCHA, then submit.", 12f, muted, false))
-        content.addView(label("The official Education Board website will open automatically after you finish entering Roll and Registration. Complete CAPTCHA and submit there, then return to ALI JOBMATE.", 12f, muted, false))
-
-        var portalOpenedForThisForm = false
-        fun openOfficialPortalAutomatically() {
-            if (portalOpenedForThisForm) return
-            val rollValue = roll.text.toString().trim()
-            val regValue = registration.text.toString().trim()
-            if (rollValue.isBlank() || regValue.isBlank() ||
-                !rollValue.all { it.isDigit() } || !regValue.all { it.isDigit() }) return
-            portalOpenedForThisForm = true
-            try {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.educationboardresults.gov.bd/v2/home"))
-                startActivity(intent)
-            } catch (_: Exception) {
-                portalOpenedForThisForm = false
-                toast("No browser found. Please install or enable Chrome.")
-            }
-        }
-        registration.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-        registration.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
-                actionId == android.view.inputmethod.EditorInfo.IME_NULL) {
-                openOfficialPortalAutomatically()
-                true
-            } else false
-        }
-        registration.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) openOfficialPortalAutomatically()
+        heading("Official SSC Result Portal")
+        paragraph("Opening the official Education Board result website. Enter your Board, Examination, Year, Result Type, Roll, Registration and CAPTCHA on the official page, then tap Submit.")
+        paragraph("After the result appears, return to ALI JOBMATE. The external browser does not share the result details with this app automatically, so the app will not mark you verified or save unconfirmed details.")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.educationboardresults.gov.bd/v2/home")))
+        } catch (_: Exception) {
+            toast("Unable to open the official result website. Please install or enable a browser.")
         }
     }
 
