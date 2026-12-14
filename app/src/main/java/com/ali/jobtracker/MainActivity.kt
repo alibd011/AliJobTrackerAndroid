@@ -1893,6 +1893,49 @@ private fun showHome() {
             showStudentVerification(p)
             return
         }
+
+        // Backfill identity fields from the official result rows already captured by
+        // earlier app builds. Replace old values only when the official page supplied one.
+        val savedRowsForProfile = p.optJSONArray("studentResultRows") ?: JSONArray()
+        fun keyOf(value: String) = value.lowercase(Locale.ROOT).replace(Regex("[^a-z]"), "")
+        val officialFields = linkedMapOf<String, String>()
+        for (i in 0 until savedRowsForProfile.length()) {
+            val row = savedRowsForProfile.optJSONArray(i) ?: continue
+            val cells = (0 until row.length()).map { row.optString(it).trim() }
+                .filter { it.isNotBlank() }
+            var j = 0
+            while (j + 1 < cells.size) {
+                val k = keyOf(cells[j].trimEnd(':', '：'))
+                val v = cells[j + 1]
+                if (k.isNotBlank() && v.isNotBlank()) officialFields[k] = v
+                j += 2
+            }
+        }
+        fun officialValue(vararg keys: String): String =
+            officialFields.entries.firstOrNull { e -> keys.any { e.key.contains(it) } }?.value.orEmpty()
+        var profileChanged = false
+        fun replaceFromOfficial(profileKey: String, vararg labels: String) {
+            val value = officialValue(*labels)
+            if (value.isNotBlank() && p.optString(profileKey) != value) {
+                p.put(profileKey, value)
+                profileChanged = true
+            }
+        }
+        replaceFromOfficial("name", "nameofstudent", "studentname", "name")
+        replaceFromOfficial("father", "fathersname", "fathername", "father")
+        replaceFromOfficial("mother", "mothersname", "mothername", "mother")
+        replaceFromOfficial("dob", "dateofbirth", "dob")
+        val officialGender = officialValue("gender")
+        val normalizedGender = when {
+            officialGender.equals("male", true) -> "Male"
+            officialGender.equals("female", true) -> "Female"
+            else -> ""
+        }
+        if (normalizedGender.isNotBlank() && p.optString("gender") != normalizedGender) {
+            p.put("gender", normalizedGender)
+            profileChanged = true
+        }
+        if (profileChanged) saveProfile(p)
         heading("My Profile")
         paragraph("Keep your personal details, photo and signature ready for job applications.")
 
