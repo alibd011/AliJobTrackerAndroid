@@ -817,9 +817,12 @@ val menuButton = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextColor(navy)
             setPadding(8, 0, 4, 4)
-            setOnClickListener { menuDialog?.dismiss() }
+            setOnClickListener {
+                menuDialog?.dismiss()
+                showPage("Home")
+            }
         }
-        drawerTop.addView(closeButton, LinearLayout.LayoutParams(38, 38))
+        drawerTop.addView(closeButton, LinearLayout.LayoutParams(42, 42))
         drawerHeader.addView(drawerTop)
         drawerHeader.addView(label(
             if (loggedIn) "Welcome back!" else "Your Smart Career Companion",
@@ -879,11 +882,11 @@ val menuButton = TextView(this).apply {
                 setImageResource(iconRes)
                 setColorFilter(if (item.second == "Logout") Color.rgb(202, 104, 104) else Color.rgb(36, 107, 193))
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(7, 7, 7, 7)
+                setPadding(2, 2, 2, 2)
                 isClickable = false
                 isFocusable = false
             }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(36, 40))
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(48, 48))
             val menuText = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(7, 0, 0, 0)
@@ -934,10 +937,10 @@ val menuButton = TextView(this).apply {
             setImageResource(android.R.drawable.ic_popup_sync)
             setColorFilter(Color.rgb(83, 137, 205))
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(7, 7, 7, 7)
+            setPadding(2, 2, 2, 2)
             isClickable = false
         }
-        updateRow.addView(updateIcon, LinearLayout.LayoutParams(36, 40))
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(48, 48))
         val updateText = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(7, 0, 0, 0)
