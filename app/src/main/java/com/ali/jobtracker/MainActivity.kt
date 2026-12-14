@@ -1041,8 +1041,8 @@ header.addView(
 root.addView(header)
 
         val scroll = ScrollView(this).apply {
-            // Notice Center uses the available screen height so its actions can sit at the bottom.
-            isFillViewport = page == "Notices"
+            // Notice Center actions stay at the top; the notice list scrolls below them.
+            isFillViewport = false
         }
 
         content = LinearLayout(this).apply {
@@ -1054,8 +1054,7 @@ root.addView(header)
             content,
             android.widget.FrameLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                if (page == "Notices") LinearLayout.LayoutParams.MATCH_PARENT
-                else LinearLayout.LayoutParams.WRAP_CONTENT
+                LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
 
@@ -2191,6 +2190,8 @@ private fun showHome() {
 
     private fun showNotices() {
         heading("Notice Center")
+        paragraph("Your job-related notice aprivate fun showNotices() {
+        heading("Notice Center")
         paragraph("Your job-related notice and alert history.")
 
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
@@ -2206,6 +2207,33 @@ private fun showHome() {
             muted,
             true
         ))
+
+        val noticeActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        noticeActions.addView(button("🔄  Check New Notices") {
+            NoticeWorker.checkNow(this)
+            toast("Notice check started. Last check time updates after it finishes.")
+        }.apply {
+            setTextColor(Color.rgb(28, 115, 76))
+            background = rounded(Color.rgb(230, 247, 237), 12)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (50 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginEnd = (6 * resources.displayMetrics.density).toInt()
+        })
+        noticeActions.addView(button("⚙  Sound & Vibration") {
+            showNotificationSettings()
+        }.apply {
+            setTextColor(Color.rgb(15, 91, 220))
+            background = rounded(Color.rgb(235, 243, 255), 12)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (50 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(noticeActions)
 
         val array = notices()
 
@@ -2254,46 +2282,12 @@ private fun showHome() {
             content.addView(card)
         }
 
-        // Fill unused vertical space so the actions stay at the screen bottom when the inbox is empty.
-        content.addView(View(this), LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
 
-        // Keep the two main notification actions together at the bottom of the page.
-        val noticeActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        noticeActions.addView(button("🔄  Check New Notices") {
-            NoticeWorker.checkNow(this)
-            toast("Notice check started. Last check time updates after it finishes.")
-        }.apply {
-            setTextColor(Color.rgb(28, 115, 76))
-            background = rounded(Color.rgb(230, 247, 237), 12)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            minHeight = (50 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            marginEnd = (6 * resources.displayMetrics.density).toInt()
-        })
-        noticeActions.addView(button("⚙  Sound & Vibration") {
-            showNotificationSettings()
-        }.apply {
-            setTextColor(Color.rgb(15, 91, 220))
-            background = rounded(Color.rgb(235, 243, 255), 12)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            minHeight = (50 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        content.addView(noticeActions)
     }
 
 
     // --------------------------------------------------
-    // NOTIFICATION SOUND & VIBRATION SETTINGS
-    // --------------------------------------------------
-
-    private fun showNotificationSettings() {
+     private fun showNotificationSettings() {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val soundItems = mutableListOf<Pair<String, String>>()
