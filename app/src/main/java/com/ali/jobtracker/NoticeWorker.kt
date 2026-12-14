@@ -238,7 +238,7 @@ class NoticeWorker(
                         post = post,
                         roll = roll,
                         applicationDate = appliedDate,
-                        requireOrganization = !isSafeHttpUrl(customNoticeUrl)
+                        requireOrganization = false
                     )
 
                     for (notice in notices) {
@@ -480,16 +480,24 @@ class NoticeWorker(
                 if (href.isBlank() || !isSafeHttpUrl(href)) continue
                 var rowText = link.text() + " " + link.attr("title") + " " +
                     link.attr("aria-label") + " " + href
+                var rowTitle = ""
                 var ancestor = link.parent()
                 repeat(3) {
                     if (ancestor != null) {
-                        rowText += " " + ancestor.text()
+                        val ancestorText = ancestor.text()
+                        rowText += " " + ancestorText
+                        if (ancestorText.length > rowTitle.length) rowTitle = ancestorText
                         ancestor = ancestor.parent()
                     }
                 }
                 rowText += " " + link.select("img[alt]").joinToString(" ") { it.attr("alt") }
                 if (matchesPostAndResult(rowText, post) && organizationMatches(rowText)) {
-                    addMatchedNotice(rowText, rowText, href, parseDateFromText(rowText) ?: pagePublishedDate)
+                    addMatchedNotice(
+                        rowTitle.ifBlank { link.text().ifBlank { link.attr("title") } },
+                        rowText,
+                        href,
+                        parseDateFromText(rowText) ?: pagePublishedDate
+                    )
                 }
             }
 
@@ -549,10 +557,18 @@ class NoticeWorker(
         val normalized = normalize(text)
         val normalizedPost = normalize(post)
         if (normalizedPost.isBlank() || !normalized.contains(normalizedPost)) return false
+        val postTerms = mutableListOf(normalizedPost)
+        if (normalizedPost.contains(normalize("সহকারী শিক্ষক"))) {
+            postTerms.add("assistant teacher")
+            postTerms.add("assistant teachers")
+        }
+        val postMatches = postTerms.any { normalized.contains(it) }
+        if (!postMatches) return false
+
+        // Require a result/selection word, not just a recruitment notice publication.
         val resultTerms = listOf(
             "result", "results", "merit list", "selected", "qualified",
-            "ফলাফল", "রেজাল্ট", "প্রকাশিত", "প্রকাশ", "প্রিলি",
-            "প্রিলিমিনারি", "লিখিত", "ভাইভা", "মৌখিক"
+            "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "ফলাফল", "রেজাল্ট"
         )
         return resultTerms.any { normalized.contains(normalize(it)) }
     }
