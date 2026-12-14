@@ -26,6 +26,9 @@ import android.view.Gravity
 import android.view.View
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.CookieManager
 import android.widget.*
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -1614,14 +1617,134 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showStudentVerification(p: JSONObject) {
-        heading("Official SSC Result Portal")
-        paragraph("Opening the official Education Board result website. Enter your Board, Examination, Year, Result Type, Roll, Registration and CAPTCHA on the official page, then tap Submit.")
-        paragraph("After the result appears, return to ALI JOBMATE. The external browser does not share the result details with this app automatically, so the app will not mark you verified or save unconfirmed details.")
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.educationboardresults.gov.bd/v2/home")))
-        } catch (_: Exception) {
-            toast("Unable to open the official result website. Please install or enable a browser.")
+        content.removeAllViews()
+        content.setPadding(0, 0, 0, 0)
+        val portalTitle = label("Official Education Board Result Portal", 16f, navy, true).apply {
+            setPadding(16, 12, 16, 6)
         }
+        content.addView(portalTitle)
+        content.addView(label(
+            "Select SSC, your examination year and Individual Result. Enter Roll, Registration and CAPTCHA, then Submit. Keep this page open while the result loads.",
+            12f, muted, false
+        ).apply { setPadding(16, 0, 16, 10) })
+
+        val browser = WebView(this)
+        webView?.destroy()
+        webView = browser
+        browser.settings.javaScriptEnabled = true
+        browser.settings.domStorageEnabled = true
+        browser.settings.databaseEnabled = true
+        browser.settings.loadsImagesAutomatically = true
+        browser.settings.blockNetworkImage = false
+        browser.settings.useWideViewPort = true
+        browser.settings.loadWithOverviewMode = true
+        browser.settings.setSupportZoom(true)
+        browser.settings.builtInZoomControls = true
+        browser.settings.displayZoomControls = false
+        browser.settings.javaScriptCanOpenWindowsAutomatically = false
+        browser.settings.setSupportMultipleWindows(false)
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(browser, true)
+        browser.addJavascriptInterface(EducationResultBridge(), "AliJobmateResult")
+        browser.webChromeClient = WebChromeClient()
+        browser.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: android.webkit.WebResourceRequest?
+            ): Boolean {
+                val host = request?.url?.host?.lowercase(Locale.ROOT) ?: return true
+                return !(host == "educationboardresults.gov.bd" ||
+                    host.endsWith(".educationboardresults.gov.bd"))
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                val host = Uri.parse(url ?: "").host?.lowercase(Locale.ROOT) ?: return
+                if (host != "educationboardresults.gov.bd" &&
+                    !host.endsWith(".educationboardresults.gov.bd")) return
+                val monitorScript = """
+                    (function() {
+                      if (window.__aliJobmateObserver) return;
+                      window.__aliJobmateObserver = true;
+                      var last = '';
+                      function report() {
+                        try {
+                          var body = document.body ? document.body.innerText : '';
+                          var rows = Array.from(document.querySelectorAll('table tr')).map(function(r) {
+                            return Array.from(r.querySelectorAll('th,td')).map(function(c) {
+                              return (c.innerText || c.textContent || '').trim();
+                            });
+                          }).filter(function(r) { return r.length > 0; });
+                          var controls = Array.from(document.querySelectorAll('input,select')).map(function(e) {
+                            return {name:e.name || '', id:e.id || '', value:e.value || '', label:
+                              (e.labels && e.labels.length ? e.labels[0].innerText : '')};
+                          });
+                          var payload = JSON.stringify({text:body, rows:rows, controls:controls, url:location.href});
+                          if (payload !== last) {
+                            last = payload;
+                            AliJobmateResult.onPageContent(payload);
+                          }
+                        } catch(e) {}
+                      }
+                      report();
+                      if (window.__aliJobmateTimer) clearInterval(window.__aliJobmateTimer);
+                      window.__aliJobmateTimer = setInterval(report, 1200);
+                      if (window.__aliJobmateMutation) window.__aliJobmateMutation.disconnect();
+                      window.__aliJobmateMutation = new MutationObserver(report);
+                      if (document.body) window.__aliJobmateMutation.observe(document.body, {childList:true,subtree:true,characterData:true});
+                    })();
+                """.trimIndent()
+                view?.evaluateJavascript(monitorScript, null)
+            }
+        }
+        content.addView(browser, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (resources.displayMetrics.heightPixels - (210 * resources.displayMetrics.density)).toInt().coerceAtLeast(500)
+        ))
+        browser.loadUrl("https://www.educationboardresults.gov.bd/v2/home")
+    }
+
+    private inner class EducationResultBridge {
+        @JavascriptInterface
+        fun onPageContent(payload: String) {
+            runOnUiThread {
+                handleEducationBoardResult(payload)
+            }
+        }
+    }
+
+    private fun handleEducationBoardResult(payload: String) {
+        val data = try { JSONObject(payload) } catch (_: Exception) { return }
+        val pageText = data.optString("text")
+        if (pageText.isBlank()) return
+        val rows = data.optJSONArray("rows") ?: JSONArray()
+        val controls = data.optJSONArray("controls") ?: JSONArray()
+        val normalized = pageText.lowercase(Locale.ROOT)
+        val hasGpa = Regex("\\b(gpa|grade point average)\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
+        val hasName = Regex("\\b(name|student name)\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
+        val hasRoll = Regex("\\broll\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
+        val hasRegistration = Regex("\\bregistration\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
+        val hasResultMarker = hasGpa && hasName && hasRoll && hasRegistration
+        if (!hasResultMarker) return
+
+        val result = JSONObject()
+        result.put("rawText", pageText.take(18000))
+        result.put("tableRows", rows)
+        result.put("capturedAt", System.currentTimeMillis())
+        result.put("sourceUrl", data.optString("url"))
+        val p = profile()
+        p.put("studentResultData", result)
+        p.put("studentResultRaw", pageText.take(18000))
+        p.put("studentResultRows", rows)
+        p.put("studentResultCapturedAt", System.currentTimeMillis())
+        p.put("studentVerified", true)
+        p.put("studentVerifiedAt", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
+        saveProfile(p)
+        webView?.evaluateJavascript("window.__aliJobmateObserver = true; if(window.__aliJobmateTimer) clearInterval(window.__aliJobmateTimer);", null)
+        toast("SSC result details captured and saved to your Profile.")
+        webView?.stopLoading()
+        webView?.destroy()
+        webView = null
+        showPage("Profile")
     }
 
     private fun showProfile() {
