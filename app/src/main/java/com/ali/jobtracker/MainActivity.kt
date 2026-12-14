@@ -1938,115 +1938,113 @@ private fun showHome() {
 
     private fun showJobs() {
         heading("Job Applications")
-        paragraph("Save your applications and keep track of exam and result updates.")
-
-        content.addView(button("+ Add Job Application") {
-            showAddJob()
-        }.apply {
-            setTextColor(Color.rgb(35, 91, 155))
-            background = rounded(Color.rgb(225, 239, 255), 12)
-            textSize = 14f
-            minHeight = (46 * resources.displayMetrics.density).toInt()
-        })
-
+        paragraph("Manage your applications, exams and results in one place.")
         val array = applications()
-
-        if (array.length() == 0) {
-            paragraph("No job applications added yet.")
+        var upcoming = 0
+        var results = 0
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            if (item.optString("examDate").isNotBlank() && item.optString("examDate") != "Not announced") upcoming++
+            if (item.optString("resultStatus", "Awaiting") != "Awaiting") results++
         }
-
-        for (i in array.length() - 1 downTo 0) {
-            val job = array.optJSONObject(i) ?: continue
-
-            val card = verticalCard()
-
-            card.addView(label(
-                job.optString("organization", "Organization"),
-                17f,
-                ink,
-                true
-            ))
-
-            card.addView(label(
-                "Post: ${job.optString("post")}",
-                13f,
-                muted,
-                false
-            ))
-
-            card.addView(label(
-                "Roll: ${job.optString("roll")}",
-                13f,
-                muted,
-                false
-            ))
-
-            card.addView(label(
-                "Exam: ${job.optString("examDate", "Not announced")}",
-                13f,
-                muted,
-                false
-            ))
-
-            card.addView(label(
-                "Status: ${job.optString("status", "Applied")}",
-                13f,
-                teal,
-                true
-            ))
-
-            val actionRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-
-            val websiteButton = button("Official Website") {
-                val url = job.optString("url")
-                if (url.startsWith("https://")) {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                } else {
-                    toast("Invalid official website URL")
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(25, 100, 218), 18)
+            setPadding(10, 14, 10, 14)
+        }
+        fun summaryItem(name: String, value: String, weight: Float) {
+            val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+            cell.addView(label(value, 25f, Color.WHITE, true))
+            cell.addView(label(name, 11f, Color.WHITE, false))
+            summary.addView(cell, LinearLayout.LayoutParams(0, -2, weight))
+        }
+        summaryItem("My Applications", array.length().toString().padStart(2, '0'), 1.5f)
+        summaryItem("Upcoming", upcoming.toString(), 1f)
+        summaryItem("Results", results.toString(), 1f)
+        content.addView(summary)
+        content.addView(button("+  Add Application") { showAddJob() }.apply {
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(15, 103, 242), 16)
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (52 * resources.displayMetrics.density).toInt()
+        })
+        val search = editField("").apply { hint = "Search organization or post..."; singleLine = true }
+        content.addView(search)
+        val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var selectedFilter = "All"
+        val tabs = mutableMapOf<String, TextView>()
+        fun drawCards(query: String = "") {
+            cards.removeAllViews()
+            var count = 0
+            for (i in array.length() - 1 downTo 0) {
+                val job = array.optJSONObject(i) ?: continue
+                val organization = job.optString("organization", "Organization")
+                val post = job.optString("post")
+                val status = job.optString("status", "Applied")
+                val result = job.optString("resultStatus", "Awaiting")
+                val examDate = job.optString("examDate")
+                val hasExam = examDate.isNotBlank() && examDate != "Not announced"
+                val filterMatch = when (selectedFilter) {
+                    "Applied" -> status.equals("Applied", true)
+                    "Exam" -> hasExam
+                    "Result" -> result != "Awaiting"
+                    else -> true
                 }
-            }.apply {
-                setTextColor(Color.rgb(38, 112, 91))
-                background = rounded(Color.rgb(226, 245, 237), 10)
-                textSize = 12f
-                minHeight = (42 * resources.displayMetrics.density).toInt()
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
-                    marginEnd = (6 * resources.displayMetrics.density).toInt()
-                }
-            }
-
-            val deleteButton = button("Delete") {
-                AlertDialog.Builder(this)
-                    .setTitle("Delete application?")
-                    .setMessage("This application will be removed from this device.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Delete") { _, _ ->
+                val q = query.trim().lowercase(Locale.getDefault())
+                val searchMatch = q.isBlank() || organization.lowercase(Locale.getDefault()).contains(q) || post.lowercase(Locale.getDefault()).contains(q)
+                if (!filterMatch || !searchMatch) continue
+                count++
+                val card = verticalCard().apply { setPadding(15, 14, 15, 14); background = rounded(Color.WHITE, 17) }
+                val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                top.addView(label(organization, 16f, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
+                val badgeText = if (result != "Awaiting") result else if (hasExam) "Exam Scheduled" else status
+                val badgeColor = if (result != "Awaiting" || hasExam) Color.rgb(25, 125, 83) else Color.rgb(20, 91, 205)
+                top.addView(label(badgeText, 11f, badgeColor, true).apply { setPadding(9, 6, 9, 6); background = rounded(if (badgeColor == Color.rgb(25, 125, 83)) Color.rgb(224, 246, 235) else Color.rgb(225, 238, 255), 20) })
+                card.addView(top)
+                card.addView(label("▣  $post", 14f, ink, true).apply { setPadding(0, 10, 0, 3) })
+                card.addView(label("＃  Roll: ${job.optString("roll").ifBlank { "Not added" }}", 13f, muted, false))
+                card.addView(label("▦  Exam: ${examDate.ifBlank { "Not announced" }}", 13f, muted, false).apply { setPadding(0, 3, 0, 10) })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val edit = button("✎ Edit") { showAddJob(i) }.apply { setTextColor(Color.rgb(15, 91, 220)); background = rounded(Color.rgb(235, 243, 255), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 0.85f).apply { marginEnd = 4 } }
+                val website = button("↗ Website") { val link = job.optString("url"); if (link.startsWith("https://")) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) else toast("Invalid official website URL") }.apply { setTextColor(Color.rgb(28, 115, 76)); background = rounded(Color.rgb(230, 247, 237), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 1.15f).apply { marginEnd = 4 } }
+                val delete = button("Delete") {
+                    AlertDialog.Builder(this).setTitle("Delete application?").setMessage("This application will be removed from this device.").setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
                         val updated = JSONArray()
-                        for (j in 0 until array.length()) {
-                            if (j != i) updated.put(array.optJSONObject(j))
-                        }
+                        for (j in 0 until array.length()) if (j != i) updated.put(array.optJSONObject(j))
                         saveApplications(updated)
                         showPage("Jobs")
-                    }
-                    .show()
-            }.apply {
-                setTextColor(Color.rgb(170, 72, 72))
-                background = rounded(Color.rgb(255, 235, 235), 10)
-                textSize = 12f
-                minHeight = (42 * resources.displayMetrics.density).toInt()
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
-                    marginStart = (6 * resources.displayMetrics.density).toInt()
+                    }.show()
+                }.apply { setTextColor(Color.rgb(185, 55, 65)); background = rounded(Color.rgb(255, 237, 238), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 0.75f) }
+                actions.addView(edit); actions.addView(website); actions.addView(delete)
+                card.addView(actions)
+                cards.addView(card)
+            }
+            if (count == 0) cards.addView(label(if (array.length() == 0) "No job applications yet. Tap Add Application to get started." else "No applications match this search or filter.", 13f, muted, false).apply { setPadding(8, 20, 8, 20) })
+        }
+        listOf("All", "Applied", "Exam", "Result").forEach { name ->
+            val tab = TextView(this).apply {
+                text = name; gravity = Gravity.CENTER; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setPadding(9, 11, 9, 11); isClickable = true; isFocusable = true
+                setOnClickListener {
+                    selectedFilter = name
+                    tabs.forEach { (key, view) -> view.setTextColor(if (key == selectedFilter) Color.WHITE else navy); view.background = rounded(if (key == selectedFilter) Color.rgb(15, 103, 242) else Color.rgb(235, 241, 250), 20) }
+                    drawCards(search.text.toString())
                 }
             }
-
-            actionRow.addView(websiteButton)
-            actionRow.addView(deleteButton)
-            card.addView(actionRow)
-
-            content.addView(card)
+            tabs[name] = tab
+            filters.addView(tab, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 4 })
         }
+        tabs.forEach { (key, view) -> view.setTextColor(if (key == selectedFilter) Color.WHITE else navy); view.background = rounded(if (key == selectedFilter) Color.rgb(15, 103, 242) else Color.rgb(235, 241, 250), 20) }
+        content.addView(filters)
+        content.addView(cards)
+        drawCards()
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) { drawCards(text?.toString() ?: "") }
+            override fun afterTextChanged(editable: android.text.Editable?) {}
+        })
     }
 
     private fun showAddJob(editIndex: Int? = null) {
