@@ -16,6 +16,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.net.Uri
+import android.media.AudioAttributes
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -54,8 +55,48 @@ class NoticeWorker(
 
     companion object {
         private const val WORK_NAME = "ali_job_notice_monitor"
-        private const val CHANNEL_ID = "ali_job_notices"
+        private const val CHANNEL_BASE_ID = "ali_job_notices"
         private const val TAG = "AliJobTracker"
+
+        fun currentChannelId(context: Context): String {
+            val prefs = context.getSharedPreferences("ali_job_tracker", Context.MODE_PRIVATE)
+            val sound = prefs.getString("notice_sound_uri", "") ?: ""
+            val vibration = prefs.getBoolean("notice_vibration_enabled", true)
+            val alarmMode = prefs.getBoolean("notice_silent_override", false)
+            val policyGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                manager.isNotificationPolicyAccessGranted
+            } else false
+            return CHANNEL_BASE_ID + "_" + (sound + "|" + vibration + "|" + alarmMode + "|" + policyGranted).hashCode().toUInt().toString(16)
+        }
+
+        fun createNotificationChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val prefs = context.getSharedPreferences("ali_job_tracker", Context.MODE_PRIVATE)
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val soundString = prefs.getString("notice_sound_uri", null)
+            val defaultSound = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val soundUri = soundString?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) } ?: defaultSound
+            val vibration = prefs.getBoolean("notice_vibration_enabled", true)
+            val alarmMode = prefs.getBoolean("notice_silent_override", false)
+            val policyGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) manager.isNotificationPolicyAccessGranted else false
+            val attributes = AudioAttributes.Builder()
+                .setUsage(if (alarmMode) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val channel = NotificationChannel(
+                currentChannelId(context),
+                "ALI JOBMATE Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Job exam, result and notice notifications"
+                setSound(soundUri, attributes)
+                enableVibration(vibration)
+                if (vibration) vibrationPattern = longArrayOf(0, 250, 120, 250)
+                setBypassDnd(alarmMode && policyGranted)
+            }
+            manager.createNotificationChannel(channel)
+        }
 
         fun schedule(context: Context, minutes: Long = 15) {
             val interval = minutes.coerceAtLeast(15)
@@ -1085,11 +1126,26 @@ class NoticeWorker(
                 if (Build.VERSION.SDK_INT >= 26) {
                     Notification.Builder(
                         applicationContext,
-                        CHANNEL_ID
+                        currentChannelId(applicationContext)
                     )
                 } else {
                     Notification.Builder(applicationContext)
                 }
+
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                val prefs = applicationContext.getSharedPreferences("ali_job_tracker", Context.MODE_PRIVATE)
+                val soundString = prefs.getString("notice_sound_uri", null)
+                val soundUri = soundString?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
+                    ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                val alarmMode = prefs.getBoolean("notice_silent_override", false)
+                val vibration = prefs.getBoolean("notice_vibration_enabled", true)
+                val attributes = AudioAttributes.Builder()
+                    .setUsage(if (alarmMode) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                builder.setSound(soundUri, attributes)
+                if (vibration) builder.setVibrate(longArrayOf(0, 250, 120, 250))
+            }
 
             val notification = builder
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -1119,22 +1175,6 @@ class NoticeWorker(
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "ALI JOBMATE Alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            )
-
-            channel.description =
-                "Job exam, result and notice notifications"
-
-            val manager =
-                applicationContext.getSystemService(
-                    Context.NOTIFICATION_SERVICE
-                ) as NotificationManager
-
-            manager.createNotificationChannel(channel)
-        }
+        createNotificationChannel(applicationContext)
     }
 }
