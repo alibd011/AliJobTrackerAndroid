@@ -1636,7 +1636,7 @@ private fun showHome() {
         profileBox.addView(label("Gender", 13f, Color.rgb(55, 76, 105), true).apply {
             setPadding(2, 5, 2, 6)
         })
-        profileBox.addView(genderSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        profileBox.addView(genderSpinner, LinearLayout.LayoutParams(-1, (48 * resources.displayMetrics.density).toInt()))
         addLabeledField(profileBox, "Father's Name", father)
         addLabeledField(profileBox, "Mother's Name", mother)
         addLabeledField(profileBox, "Date of Birth", dob)
