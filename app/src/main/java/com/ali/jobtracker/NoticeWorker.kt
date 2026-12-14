@@ -126,10 +126,6 @@ class NoticeWorker(
     // --------------------------------------------------
 
     override fun doWork(): Result {
-        // Record when the background check actually starts.
-        prefs.edit()
-            .putLong("last_notice_check_time", System.currentTimeMillis())
-            .apply()
         return try {
             val user = auth.currentUser
 
@@ -228,12 +224,11 @@ class NoticeWorker(
 
                 val sources = linkedSetOf<String>()
 
-                if (isSafeHttpUrl(officialUrl)) {
-                    sources.add(officialUrl)
-                }
-
+                // Prefer the institution-specific notice page supplied by the user.
                 if (isSafeHttpUrl(customNoticeUrl)) {
                     sources.add(customNoticeUrl)
+                } else if (isSafeHttpUrl(officialUrl)) {
+                    sources.add(officialUrl)
                 }
 
                 for (source in sources) {
@@ -242,7 +237,8 @@ class NoticeWorker(
                         organization = organization,
                         post = post,
                         roll = roll,
-                        applicationDate = appliedDate
+                        applicationDate = appliedDate,
+                        requireOrganization = customNoticeUrl.isBlank()
                     )
 
                     for (notice in notices) {
@@ -314,6 +310,11 @@ class NoticeWorker(
             } else {
                 Result.failure()
             }
+        } finally {
+            // Save the time after this check attempt has completed.
+            prefs.edit()
+                .putLong("last_notice_check_time", System.currentTimeMillis())
+                .apply()
         }
     }
 
@@ -393,7 +394,8 @@ class NoticeWorker(
         organization: String,
         post: String,
         roll: String,
-        applicationDate: Date
+        applicationDate: Date,
+        requireOrganization: Boolean
     ): List<FoundNotice> {
 
         val found = mutableListOf<FoundNotice>()
@@ -409,25 +411,12 @@ class NoticeWorker(
         }
 
         val keywords = listOf(
-            "notice",
-            "circular",
-            "recruitment",
-            "result",
-            "exam",
-            "admit",
-            "written",
-            "viva",
-            "archive",
-            "pagination",
-            "নোটিশ",
-            "নিয়োগ",
-            "পরীক্ষা",
-            "ফলাফল",
-            "প্রবেশপত্র",
-            "মৌখিক",
-            "লিখিত",
-            "আর্কাইভ",
-            "পুরাতন"
+            "notice", "circular", "recruitment", "result", "exam", "admit",
+            "written", "viva", "teacher", "view", "download", "pdf",
+            "archive", "pagination", "নোটিশ", "নিয়োগ", "শিক্ষক", "সহকারী",
+            "পরীক্ষা", "ফলাফল", "রেজাল্ট", "প্রকাশ", "প্রিলি",
+            "প্রিলিমিনারি", "প্রবেশপত্র", "মৌখিক", "ভাইভা", "লিখিত",
+            "দেখুন", "ডাউনলোড", "আর্কাইভ", "পুরাতন"
         )
 
         val maxPages = 8
@@ -460,95 +449,60 @@ class NoticeWorker(
             val document = fetchPage(pageUrl) ?: continue
             scannedPages++
 
-            val pageText = document.body()
-                .text()
-                .replace(Regex("\\s+"), " ")
-                .trim()
-
-            val normalizedText = normalize(pageText)
+            val pageText = document.body().text().replace(Regex("\\s+"), " ").trim()
+            val pagePublishedDate = extractPublishedDate(document)
             val normalizedOrganization = normalize(organization)
-            val normalizedPost = normalize(post)
 
-            val organizationMatches =
-                normalizedOrganization.isNotBlank() &&
-                normalizedText.contains(normalizedOrganization)
+            fun organizationMatches(text: String): Boolean {
+                return !requireOrganization || (normalizedOrganization.isNotBlank() &&
+                    normalize(text).contains(normalizedOrganization))
+            }
 
-            val postMatches =
-                normalizedPost.isNotBlank() &&
-                normalizedText.contains(normalizedPost)
+            fun addMatchedNotice(titleText: String, contextText: String, targetUrl: String, date: Date?) {
+                val publishedDate = date ?: pagePublishedDate ?: return
+                if (publishedDate.before(applicationDate)) return
+                if (!organizationMatches(contextText)) return
+                if (!matchesPostAndResult(titleText + " " + contextText, post)) return
+                val cleanTitle = titleText.replace(Regex("\\s+"), " ").trim().take(160)
+                    .ifBlank { "$post - ফলাফল প্রকাশ" }
+                val message = "$organization - $post\\nফলাফল/পরীক্ষার ধাপ সংক্রান্ত নোটিশ পাওয়া গেছে.\\nপ্রকাশের তারিখ: ${formatDate(publishedDate)}\\nলিংক খুলে বিস্তারিত দেখুন।"
+                found.add(FoundNotice(cleanTitle, targetUrl, formatIsoDate(publishedDate), "RESULT", organization, post, message))
+            }
 
-            if (organizationMatches && postMatches) {
-                val publishedDate =
-                    extractPublishedDate(document)
+            // Check the detail page title itself.
+            if (matchesPostAndResult(document.title(), post)) {
+                addMatchedNotice(document.title(), pageText, pageUrl, pagePublishedDate)
+            }
 
-                if (
-                    publishedDate != null &&
-                    !publishedDate.before(applicationDate)
-                ) {
-                    val title = document.title()
-                        .ifBlank {
-                            "$organization - $post Notice"
-                        }
-
-                    val type = classifyNotice(
-                        title,
-                        pageText
-                    )
-
-                    val rollMatches =
-                        roll.isNotBlank() &&
-                        containsExactRoll(pageText, roll)
-
-                    val hasRollList =
-                        hasRollReferences(pageText)
-
-                    // Never claim a result without a roll match.
-                    if (type == "RESULT" && !rollMatches) {
-                        // Skip unconfirmed result.
-                    } else if (
-                        (type == "EXAM" || type == "RESULT") &&
-                        hasRollList &&
-                        !rollMatches
-                    ) {
-                        // A candidate/roll list exists but
-                        // the saved roll number was not found.
-                    } else {
-                        val dateText =
-                            formatDate(publishedDate)
-
-                        val message = when (type) {
-                            "RESULT" ->
-                                "$organization - $post\n" +
-                                "ফলাফল সংক্রান্ত নোটিশ প্রকাশিত হয়েছে।\n" +
-                                "প্রকাশের তারিখ: $dateText\n" +
-                                "Roll: $roll"
-
-                            "EXAM" ->
-                                "$organization - $post\n" +
-                                "পরীক্ষা সংক্রান্ত নোটিশ পাওয়া গেছে।\n" +
-                                "প্রকাশের তারিখ: $dateText"
-
-                            else ->
-                                "$organization - $post\n" +
-                                "নতুন নোটিশ প্রকাশিত হয়েছে।\n" +
-                                "প্রকাশের তারিখ: $dateText"
-                        }
-
-                        found.add(
-                            FoundNotice(
-                                title = title,
-                                url = pageUrl,
-                                publishedDate = formatIsoDate(publishedDate),
-                                type = type,
-                                organization = organization,
-                                post = post,
-                                message = message
-                            )
-                        )
+            // Inspect notice rows and View / Download / PDF / image links.
+            for (link in document.select("a[href]")) {
+                val href = link.absUrl("href")
+                if (href.isBlank() || !isSafeHttpUrl(href)) continue
+                var rowText = link.text() + " " + link.attr("title") + " " +
+                    link.attr("aria-label") + " " + href
+                var ancestor = link.parent()
+                repeat(3) {
+                    if (ancestor != null) {
+                        rowText += " " + ancestor.text()
+                        ancestor = ancestor.parent()
                     }
+                }
+                rowText += " " + link.select("img[alt]").joinToString(" ") { it.attr("alt") }
+                if (matchesPostAndResult(rowText, post) && organizationMatches(rowText)) {
+                    addMatchedNotice(rowText, rowText, href, parseDateFromText(rowText) ?: pagePublishedDate)
                 }
             }
 
+            // Detect standalone notice images from their alt/title and nearby row text.
+            for (img in document.select("img[src]")) {
+                val imageUrl = img.absUrl("src")
+                if (imageUrl.isBlank() || !isSafeHttpUrl(imageUrl)) continue
+                val imageContext = img.attr("alt") + " " + img.attr("title") + " " +
+                    img.parent()?.parent()?.text().orEmpty()
+                if (matchesPostAndResult(imageContext, post) && organizationMatches(imageContext)) {
+                    addMatchedNotice(imageContext, imageContext, imageUrl, parseDateFromText(imageContext) ?: pagePublishedDate)
+                }
+            }
             // Follow relevant links on the same host only.
             val links = document.select("a[href]")
 
@@ -591,6 +545,18 @@ class NoticeWorker(
         }
     }
 
+    private fun matchesPostAndResult(text: String, post: String): Boolean {
+        val normalized = normalize(text)
+        val normalizedPost = normalize(post)
+        if (normalizedPost.isBlank() || !normalized.contains(normalizedPost)) return false
+        val resultTerms = listOf(
+            "result", "results", "merit list", "selected", "qualified",
+            "ফলাফল", "রেজাল্ট", "প্রকাশিত", "প্রকাশ", "প্রিলি",
+            "প্রিলিমিনারি", "লিখিত", "ভাইভা", "মৌখিক"
+        )
+        return resultTerms.any { normalized.contains(normalize(it)) }
+    }
+
     // --------------------------------------------------
     // NOTICE TYPE DETECTION
     // --------------------------------------------------
@@ -602,14 +568,10 @@ class NoticeWorker(
         val text = normalize("$title $body")
 
         val resultWords = listOf(
-            "result",
-            "merit list",
-            "selected candidates",
-            "final result",
-            "লিখিত পরীক্ষার ফলাফল",
-            "মৌখিক পরীক্ষার ফলাফল",
-            "চূড়ান্ত ফলাফল",
-            "ফলাফল প্রকাশ"
+            "result", "results", "merit list", "selected candidates", "final result",
+            "প্রিলি ফলাফল", "প্রিলিমিনারি ফলাফল", "লিখিত পরীক্ষার ফলাফল",
+            "ভাইভা ফলাফল", "মৌখিক পরীক্ষার ফলাফল", "চূড়ান্ত ফলাফল",
+            "ফলাফল প্রকাশ", "রেজাল্ট প্রকাশ", "ফলাফল", "রেজাল্ট"
         )
 
         val examWords = listOf(
