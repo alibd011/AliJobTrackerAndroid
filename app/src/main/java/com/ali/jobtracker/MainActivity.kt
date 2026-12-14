@@ -1756,15 +1756,26 @@ private fun showHome() {
         val resultName = fieldValue("studentname", "name")
         val resultRoll = fieldValue("rollnumber", "rollno", "roll")
         val resultRegistration = fieldValue("registrationnumber", "registrationno", "registration")
+        // In the official portal layout shown in the user's screenshot, GPA is rendered
+        // as the VALUE of the "Result" cell (for example, "GPA=4.39"), not as a GPA label.
+        val gpaMatch = Regex("(?i)\\bGPA\\s*[:=]\\s*([0-5](?:\\.\\d{1,2})?)").find(pageText)
         val resultGpa = fieldValue("gpa", "gradepointaverage")
+            .ifBlank { gpaMatch?.groupValues?.getOrNull(1).orEmpty() }
         val resultBoard = fieldValue("board")
-        val resultYear = fieldValue("year")
+        val resultYear = fieldValue("year", "session")
+        val resultGroup = fieldValue("group", "subject")
+        val instituteMatch = Regex("(?im)Name\\s+of\\s+Institute\\s*[:：]?\\s*([^\\n]+)").find(pageText)
+        val resultInstitute = instituteMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val hasSubjectGrades = pageText.contains("Subject-wise Grade", ignoreCase = true) ||
+            pageText.contains("Subject-wise Grade/Marks", ignoreCase = true)
+        // Validate the rendered official result table, not the input form. Some result
+        // layouts do not repeat the submitted Roll/Registration on the result page.
         val hasResultLayout = rows.length() > 0 &&
-            (pageText.contains("result", ignoreCase = true) ||
-             pageText.contains("ফলাফল") || pageText.contains("GPA", ignoreCase = true))
-        // Require actual result identifiers and GPA; name can be absent on some official formats.
-        if (!hasResultLayout || resultRoll.isBlank() || resultRegistration.isBlank() || resultGpa.isBlank()) return
-        if (resultRoll.any { !it.isDigit() } || resultRegistration.any { !it.isDigit() }) return
+            pageText.contains("Board", ignoreCase = true) &&
+            pageText.contains("Result", ignoreCase = true) &&
+            resultBoard.isNotBlank() && resultGpa.isNotBlank() &&
+            resultInstitute.isNotBlank() && hasSubjectGrades
+        if (!hasResultLayout) return
 
         val p = profile()
         val result = JSONObject().apply {
@@ -1776,6 +1787,8 @@ private fun showHome() {
             put("gpa", resultGpa)
             put("board", resultBoard)
             put("year", resultYear)
+            put("group", resultGroup)
+            put("institute", resultInstitute)
             put("capturedAt", System.currentTimeMillis())
             put("sourceUrl", data.optString("url"))
         }
@@ -1785,8 +1798,8 @@ private fun showHome() {
         p.put("studentResultCapturedAt", System.currentTimeMillis())
         p.put("studentVerified", true)
         p.put("studentVerifiedAt", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
-        p.put("studentRoll", resultRoll)
-        p.put("studentRegistration", resultRegistration)
+        if (resultRoll.isNotBlank()) p.put("studentRoll", resultRoll)
+        if (resultRegistration.isNotBlank()) p.put("studentRegistration", resultRegistration)
         if (resultBoard.isNotBlank()) p.put("studentBoard", resultBoard)
         if (resultYear.isNotBlank()) p.put("studentYear", resultYear)
         if (p.optString("name").isBlank() && resultName.isNotBlank()) p.put("name", resultName)
@@ -1802,9 +1815,9 @@ private fun showHome() {
         if (!hasSsc) {
             education.put(JSONObject().apply {
                 put("degree", "SSC")
-                put("institute", "")
+                put("institute", resultInstitute)
                 put("board", resultBoard.ifBlank { p.optString("studentBoard") })
-                put("subject", fieldValue("group", "subject"))
+                put("subject", resultGroup)
                 put("year", resultYear.ifBlank { p.optString("studentYear") })
                 put("result", "GPA $resultGpa")
                 put("roll", resultRoll)
