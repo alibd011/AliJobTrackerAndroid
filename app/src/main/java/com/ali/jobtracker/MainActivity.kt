@@ -1515,6 +1515,8 @@ private fun showHome() {
             gravity = Gravity.TOP
         }
 
+        fun px(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
         fun uploadCard(
             title: String,
             key: String,
@@ -1523,18 +1525,18 @@ private fun showHome() {
         ): LinearLayout {
             val card = verticalCard().apply {
                 setPadding(12, 14, 12, 12)
-                background = rounded(Color.WHITE, 20).apply { setStroke(dp(1), Color.rgb(220, 232, 248)) }
+                background = rounded(Color.WHITE, 20).apply { setStroke(px(1), Color.rgb(220, 232, 248)) }
                 gravity = Gravity.CENTER_HORIZONTAL
-                elevation = dp(2).toFloat()
+                elevation = px(2).toFloat()
             }
             val previewFrame = FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(if (isSignature) dp(132) else dp(88), if (isSignature) dp(66) else dp(88)).apply { bottomMargin = dp(10) }
+                layoutParams = LinearLayout.LayoutParams(if (isSignature) px(132) else px(88), if (isSignature) px(66) else px(88)).apply { bottomMargin = px(10) }
                 background = rounded(Color.rgb(241, 247, 255), 16)
                 clipToOutline = true
             }
             val preview = ImageView(this).apply {
                 scaleType = if (isSignature) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-                setPadding(if (isSignature) dp(8) else 0, dp(5), if (isSignature) dp(8) else 0, dp(5))
+                setPadding(if (isSignature) px(8) else 0, px(5), if (isSignature) px(8) else 0, px(5))
             }
             previewFrame.addView(preview, FrameLayout.LayoutParams(-1, -1))
             val savedUri = p.optString(key)
@@ -1560,8 +1562,8 @@ private fun showHome() {
                 }
                 previewFrame.addView(defaultSignature, FrameLayout.LayoutParams(-1, -1))
                 val underline = View(this).apply { setBackgroundColor(Color.rgb(74, 137, 207)) }
-                val lineParams = FrameLayout.LayoutParams(dp(82), dp(1), Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
-                lineParams.bottomMargin = dp(13)
+                val lineParams = FrameLayout.LayoutParams(px(82), px(1), Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
+                lineParams.bottomMargin = px(13)
                 previewFrame.addView(underline, lineParams)
             } else if (!loaded) {
                 val genderIcon = when (p.optString("gender")) {
@@ -1602,7 +1604,7 @@ private fun showHome() {
                 background = rounded(Color.rgb(231, 242, 255), 12)
                 textSize = 12f
                 isAllCaps = false
-                minHeight = dp(42)
+                minHeight = px(42)
             })
             return card
         }
