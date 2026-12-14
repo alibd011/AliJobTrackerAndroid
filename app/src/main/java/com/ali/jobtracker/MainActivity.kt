@@ -1040,14 +1040,24 @@ header.addView(
 
 root.addView(header)
 
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply {
+            // Notice Center uses the available screen height so its actions can sit at the bottom.
+            isFillViewport = page == "Notices"
+        }
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 18, 16, 20)
         }
 
-        scroll.addView(content)
+        scroll.addView(
+            content,
+            ScrollView.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                if (page == "Notices") LinearLayout.LayoutParams.MATCH_PARENT
+                else LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
         root.addView(
             scroll,
@@ -1266,11 +1276,13 @@ private fun showHome() {
     }
     noticeCard.addView(label("ALI JOBMATE", 10f, Color.rgb(67, 112, 177), true))
     val titleLine = TextView(this).apply {
-        text = recentTitles.firstOrNull() ?: "No new notifications yet"
+        // Show notice details as one continuous right-to-left ticker.
+        text = if (recentTitles.isNotEmpty()) recentTitles.joinToString("     •     ") else "No new notifications yet"
         textSize = 13f
         setTextColor(ink)
         typeface = Typeface.DEFAULT_BOLD
         setSingleLine(true)
+        setHorizontallyScrolling(true)
         ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
         marqueeRepeatLimit = -1
         isSelected = true
@@ -1289,30 +1301,7 @@ private fun showHome() {
     noticeCard.setOnClickListener { showPage("Notices") }
     titleLine.setOnClickListener { showPage("Notices") }
     content.addView(noticeCard)
-    if (recentTitles.isNotEmpty()) {
-        val rotating = object : Runnable {
-            var current = 0
-            var showing = true
-            override fun run() {
-                if (currentPage != "Home" || isFinishing) return
-                if (showing) {
-                    titleLine.animate().alpha(0f).setDuration(350).withEndAction {
-                        current = (current + 1) % recentTitles.size
-                        titleLine.text = recentTitles[current]
-                        titleLine.animate().alpha(1f).setDuration(350).start()
-                    }.start()
-                    showing = false
-                    dashboardNoticeHandler.postDelayed(this, 4200L)
-                } else {
-                    titleLine.animate().alpha(1f).setDuration(350).start()
-                    showing = true
-                    dashboardNoticeHandler.postDelayed(this, 2600L)
-                }
-            }
-        }
-        dashboardNoticeRunnable = rotating
-        dashboardNoticeHandler.postDelayed(rotating, 2600L)
-    }
+    // The marquee itself continuously scrolls the notice details from right to left.
 
     // Career support banner
     val career = verticalCard()
@@ -2264,6 +2253,11 @@ private fun showHome() {
 
             content.addView(card)
         }
+
+        // Fill unused vertical space so the actions stay at the screen bottom when the inbox is empty.
+        content.addView(View(this), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
 
         // Keep the two main notification actions together at the bottom of the page.
         val noticeActions = LinearLayout(this).apply {
