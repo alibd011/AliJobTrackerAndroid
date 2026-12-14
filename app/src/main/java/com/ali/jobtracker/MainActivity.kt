@@ -1052,9 +1052,9 @@ root.addView(header)
         }
         swipeRefresh.addView(
             scroll,
-            SwipeRefreshLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
         root.addView(
