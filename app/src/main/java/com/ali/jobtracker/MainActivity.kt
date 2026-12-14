@@ -1717,29 +1717,31 @@ private fun showHome() {
         val pageText = data.optString("text")
         if (pageText.isBlank()) return
         val rows = data.optJSONArray("rows") ?: JSONArray()
-        val controls = data.optJSONArray("controls") ?: JSONArray()
-        val normalized = pageText.lowercase(Locale.ROOT)
-        val hasGpa = Regex("\\b(gpa|grade point average)\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
-        val hasName = Regex("\\b(name|student name)\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
-        val hasRoll = Regex("\\broll\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
-        val hasRegistration = Regex("\\bregistration\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
-        val resultTableText = buildString {
-            for (i in 0 until rows.length()) {
-                val row = rows.optJSONArray(i) ?: continue
-                for (j in 0 until row.length()) append(row.optString(j)).append(" ")
-            }
+        val resultFields = linkedMapOf<String, String>()
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONArray(i) ?: continue
+            if (row.length() < 2) continue
+            val key = row.optString(0).trim().lowercase(Locale.ROOT).replace(Regex("[^a-z]"), "")
+            val value = row.optString(1).trim()
+            if (value.isNotBlank()) resultFields[key] = value
         }
-        val hasStructuredResult = rows.length() >= 4 &&
-            Regex("\\b(gpa|grade point average)\\b", RegexOption.IGNORE_CASE).containsMatchIn(resultTableText) &&
-            Regex("\\b(name|student name)\\b", RegexOption.IGNORE_CASE).containsMatchIn(resultTableText) &&
-            Regex("\\broll\\b", RegexOption.IGNORE_CASE).containsMatchIn(resultTableText) &&
-            Regex("\\bregistration\\b", RegexOption.IGNORE_CASE).containsMatchIn(resultTableText)
-        val hasResultMarker = hasGpa && hasName && hasRoll && hasRegistration && hasStructuredResult
-        if (!hasResultMarker) return
+        fun fieldValue(vararg keys: String): String =
+            resultFields.entries.firstOrNull { entry -> keys.any { entry.key.contains(it) } }?.value.orEmpty()
+        val resultName = fieldValue("name")
+        val resultRoll = fieldValue("roll")
+        val resultRegistration = fieldValue("registration")
+        val resultGpa = fieldValue("gpa", "gradepointaverage")
+        // Only accept a structured result table with actual values, not the empty search form.
+        if (rows.length() < 4 || resultName.isBlank() || resultRoll.isBlank() ||
+            resultRegistration.isBlank() || resultGpa.isBlank()) return
 
         val result = JSONObject()
         result.put("rawText", pageText.take(18000))
         result.put("tableRows", rows)
+        result.put("name", resultName)
+        result.put("roll", resultRoll)
+        result.put("registration", resultRegistration)
+        result.put("gpa", resultGpa)
         result.put("capturedAt", System.currentTimeMillis())
         result.put("sourceUrl", data.optString("url"))
         val p = profile()
