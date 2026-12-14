@@ -544,6 +544,7 @@ private fun showLogin() {
         14f, navy, true
     ))
 
+    centerAllNonButtonText(page)
     scroll.addView(page)
     root.addView(scroll)
     setContentView(root)
@@ -673,6 +674,7 @@ private fun showEmailLogin() {
         textAlignment = View.TEXT_ALIGNMENT_CENTER
     })
 
+    centerAllNonButtonText(page)
     page.addView(card)
     scroll.addView(page)
     root.addView(scroll)
@@ -744,6 +746,7 @@ private fun showCreateAccount() {
     header.addView(logo, LinearLayout.LayoutParams(70, 70))
     header.addView(label("ALI JOBMATE", 25f, white, true))
     header.addView(label("Find • Apply • Track", 14f, white, false))
+    centerAllNonButtonText(header)
     val headerParams = LinearLayout.LayoutParams(-1, -2)
     headerParams.bottomMargin = 18
     page.addView(header, headerParams)
@@ -803,6 +806,21 @@ private fun showCreateAccount() {
     scroll.addView(page)
     root.addView(scroll)
     setContentView(root)
+}
+
+private fun centerAllNonButtonText(view: View) {
+    when (view) {
+        is Button, is EditText, is ImageView -> return
+        is TextView -> {
+            view.gravity = (view.gravity and Gravity.VERTICAL_GRAVITY_MASK) or Gravity.CENTER_HORIZONTAL
+            view.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        }
+        is ViewGroup -> {
+            for (i in 0 until view.childCount) {
+                centerAllNonButtonText(view.getChildAt(i))
+            }
+        }
+    }
 }
 
 private fun authField(icon: String, hintText: String): EditText {
