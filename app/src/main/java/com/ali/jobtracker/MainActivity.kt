@@ -19,6 +19,8 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.webkit.WebView
@@ -59,6 +61,8 @@ class MainActivity : Activity() {
 
     private var currentPage = "Home"
     private var menuDialog: Dialog? = null
+    private val dashboardNoticeHandler = Handler(Looper.getMainLooper())
+    private var dashboardNoticeRunnable: Runnable? = null
     private var updateDialogShowing = false
     private var webView: WebView? = null
     private var pendingResizeWidth = 0
@@ -786,6 +790,8 @@ private fun authField(icon: String, hintText: String): EditText {
     }
 
     private fun showPage(page: String) {
+        dashboardNoticeRunnable?.let { dashboardNoticeHandler.removeCallbacks(it) }
+        dashboardNoticeRunnable = null
         if (page != "Home" && page != "About") {
             val user = auth.currentUser
             if (user == null || !user.isEmailVerified) {
@@ -827,22 +833,22 @@ val menuButton = TextView(this).apply {
         fun drawerDp(value: Int) = (value * drawerDensity).toInt()
         val menuItems = if (loggedIn) {
             listOf(
-                Triple("home", "Home", "Dashboard"),
-                Triple("jobs", "My Jobs", "Saved job applications"),
-                Triple("bell", "Notifications", "Job updates and alerts"),
-                Triple("builder", "Job Builder", "CV, photo and signature tools"),
-                Triple("profile", "My Profile", "Personal information"),
-                Triple("globe", "Teletalk Auto Fill", "Fill applications with your profile"),
-                Triple("sparkles", "AI Career Assistant", "Career guidance and support"),
-                Triple("info", "About", "About ALI JOBMATE"),
-                Triple("logout", "Logout", "Sign out from your account")
+                Triple("home", "Home", ""),
+                Triple("jobs", "My Jobs", ""),
+                Triple("bell", "Notifications", ""),
+                Triple("builder", "Job Builder", ""),
+                Triple("profile", "My Profile", ""),
+                Triple("globe", "Teletalk Auto Fill", ""),
+                Triple("sparkles", "AI Career Assistant", ""),
+                Triple("info", "About", ""),
+                Triple("logout", "Logout", "")
             )
         } else {
             listOf(
-                Triple("home", "Home", "Dashboard"),
-                Triple("profile", "Login", "Login to your account"),
-                Triple("profile", "Create Account", "Create a new account"),
-                Triple("info", "About", "About ALI JOBMATE")
+                Triple("home", "Home", ""),
+                Triple("profile", "Login", ""),
+                Triple("profile", "Create Account", ""),
+                Triple("info", "About", "")
             )
         }
 
@@ -876,10 +882,6 @@ val menuButton = TextView(this).apply {
         }
         drawerTop.addView(closeButton, LinearLayout.LayoutParams(42, 42))
         drawerHeader.addView(drawerTop)
-        drawerHeader.addView(label(
-            if (loggedIn) "Welcome back!" else "Your Smart Career Companion",
-            12f, Color.rgb(83, 109, 143), false
-        ))
         drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
 
         val menuScroll = ScrollView(this@MainActivity)
@@ -887,33 +889,15 @@ val menuButton = TextView(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(10, 14, 10, 12)
         }
-        menuItems.forEachIndexed { index, item ->
-            if (loggedIn && index == 0) {
-                menuList.addView(label("MAIN MENU", 10f, Color.rgb(112, 132, 158), true).apply {
-                    setPadding(8, 2, 8, 10)
-                    letterSpacing = 0.08f
-                })
-            }
-            if (loggedIn && index == 3) {
-                menuList.addView(label("CAREER TOOLS", 10f, Color.rgb(112, 132, 158), true).apply {
-                    setPadding(8, 12, 8, 10)
-                    letterSpacing = 0.08f
-                })
-            }
-            if (loggedIn && index == 7) {
-                menuList.addView(label("MORE", 10f, Color.rgb(112, 132, 158), true).apply {
-                    setPadding(8, 12, 8, 10)
-                    letterSpacing = 0.08f
-                })
-            }
+        menuItems.forEach { item ->
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(drawerDp(10), drawerDp(11), drawerDp(10), drawerDp(11))
-                minimumHeight = drawerDp(70)
+                setPadding(drawerDp(12), drawerDp(6), drawerDp(12), drawerDp(6))
+                minimumHeight = drawerDp(48)
                 background = rounded(
-                    if (item.second == "Logout") Color.rgb(255, 247, 247)
-                    else Color.rgb(239, 246, 255), 12
+                    if (item.second == "Logout") Color.rgb(255, 245, 245)
+                    else Color.WHITE, 10
                 )
                 isClickable = true
                 isFocusable = true
@@ -938,20 +922,14 @@ val menuButton = TextView(this).apply {
                 isClickable = false
                 isFocusable = false
             }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(48), drawerDp(48)))
-            val menuText = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(drawerDp(10), 0, 0, 0)
-                isClickable = false
-                isFocusable = false
-            }
-            menuText.addView(label(
-                item.second, 16f,
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(24), drawerDp(24)))
+            menuRow.addView(label(
+                item.second, 14f,
                 if (item.second == "Logout") Color.rgb(185, 82, 82) else Color.rgb(35, 55, 82), true
-            ))
-            menuText.addView(label(item.third, 11f, Color.rgb(112, 129, 151), false))
-            menuRow.addView(menuText, LinearLayout.LayoutParams(0, -2, 1f))
-            menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 })
+            ).apply {
+                setPadding(drawerDp(12), 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = drawerDp(4) })
 
             val selectMenuItem = {
                 menuDialog?.dismiss()
@@ -979,9 +957,9 @@ val menuButton = TextView(this).apply {
         val updateRow = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(drawerDp(10), drawerDp(10), drawerDp(10), drawerDp(10))
-            minimumHeight = drawerDp(68)
-            background = rounded(Color.rgb(229, 240, 255), 12)
+            setPadding(drawerDp(12), drawerDp(6), drawerDp(12), drawerDp(6))
+            minimumHeight = drawerDp(48)
+            background = rounded(Color.rgb(235, 243, 253), 10)
             isClickable = true
             isFocusable = true
         }
@@ -992,15 +970,10 @@ val menuButton = TextView(this).apply {
             setPadding(2, 2, 2, 2)
             isClickable = false
         }
-        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(48), drawerDp(48)))
-        val updateText = LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(7, 0, 0, 0)
-            isClickable = false
-        }
-        updateText.addView(label("Apps Update Now", 16f, Color.rgb(48, 75, 112), true))
-        updateText.addView(label("Check latest version", 11f, Color.rgb(112, 129, 151), false))
-        updateRow.addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(24), drawerDp(24)))
+        updateRow.addView(label("Apps Update Now", 14f, Color.rgb(48, 75, 112), true).apply {
+            setPadding(drawerDp(12), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         updateRow.setOnClickListener {
             menuDialog?.dismiss()
             checkForAppUpdate(showNoUpdateMessage = true)
@@ -1211,6 +1184,7 @@ private fun showHome() {
         Color.rgb(243, 235, 255)  // soft violet
     )
     val overviewIcons = listOf("📋", "🔔", "📅", "🏆")
+    val overviewHints = listOf("View applications", "Latest job alerts", "Exam schedule", "Result updates")
 
     for (i in stats.indices step 2) {
         val row = LinearLayout(this).apply {
@@ -1252,6 +1226,12 @@ private fun showHome() {
                     navy,
                     true
                 ))
+                addView(centerLabel(
+                    overviewHints[j],
+                    10f,
+                    Color.rgb(92, 111, 137),
+                    false
+                ))
             }
 
             row.addView(
@@ -1265,6 +1245,57 @@ private fun showHome() {
         }
 
         content.addView(row)
+    }
+
+    // Rotating recent notification titles (one title at a time)
+    val recentNotices = notices()
+    if (recentNotices.length() > 0) {
+        heading("Latest Notifications")
+        val recentTitles = mutableListOf<String>()
+        for (index in recentNotices.length() - 1 downTo 0) {
+            val title = recentNotices.optJSONObject(index)
+                ?.optString("title", "Job Notice")
+                ?.ifBlank { "Job Notice" } ?: continue
+            if (title !in recentTitles) recentTitles.add(title)
+            if (recentTitles.size == 3) break
+        }
+        if (recentTitles.isNotEmpty()) {
+            val noticeCard = verticalCard().apply {
+                setPadding(14, 14, 14, 14)
+                background = rounded(Color.rgb(242, 247, 255), 14)
+                isClickable = true
+                isFocusable = true
+            }
+            val titleLine = TextView(this).apply {
+                text = recentTitles.first()
+                textSize = 13f
+                setTextColor(ink)
+                typeface = Typeface.DEFAULT_BOLD
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            noticeCard.addView(titleLine, LinearLayout.LayoutParams(-1, -2))
+            noticeCard.setOnClickListener { showPage("Notices") }
+            titleLine.setOnClickListener { showPage("Notices") }
+            content.addView(noticeCard)
+            if (recentTitles.size > 1) {
+                val rotating = object : Runnable {
+                    var current = 0
+                    override fun run() {
+                        if (currentPage != "Home" || isFinishing) return
+                        current = (current + 1) % recentTitles.size
+                        titleLine.animate().alpha(0f).setDuration(180).withEndAction {
+                            titleLine.text = recentTitles[current]
+                            titleLine.animate().alpha(1f).setDuration(180).start()
+                        }.start()
+                        dashboardNoticeHandler.postDelayed(this, 4000L)
+                    }
+                }
+                dashboardNoticeRunnable = rotating
+                dashboardNoticeHandler.postDelayed(rotating, 4000L)
+            }
+        }
     }
 
     // Career support banner
