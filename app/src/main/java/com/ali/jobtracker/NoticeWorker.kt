@@ -636,6 +636,7 @@ class NoticeWorker(
         try {
             val request = Request.Builder().url(url).get().build()
             val response = client.newCall(request).execute()
+            val contentType = response.header("Content-Type").orEmpty()
             val bytes = response.use { res ->
                 if (!res.isSuccessful) return ""
                 val body = res.body ?: return ""
@@ -649,7 +650,9 @@ class NoticeWorker(
             if (!api.init(tessRoot.absolutePath, "ben+eng")) return ""
 
             val output = StringBuilder()
-            val isPdf = url.substringBefore("?").lowercase(Locale.ROOT).endsWith(".pdf")
+            val isPdf = url.substringBefore("?").lowercase(Locale.ROOT).endsWith(".pdf") ||
+                contentType.contains("pdf", ignoreCase = true) ||
+                (bytes.size >= 4 && bytes[0] == 0x25.toByte() && bytes[1] == 0x50.toByte() && bytes[2] == 0x44.toByte() && bytes[3] == 0x46.toByte())
             if (isPdf) {
                 downloadedFile = File.createTempFile("ali_notice_ocr_", ".pdf", applicationContext.cacheDir)
                 FileOutputStream(downloadedFile).use { it.write(bytes) }
