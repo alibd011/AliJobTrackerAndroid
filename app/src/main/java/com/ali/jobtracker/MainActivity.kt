@@ -1861,8 +1861,22 @@ private fun showHome() {
 
         content.addView(button("🔄  Check for New Notices Now") {
             NoticeWorker.checkNow(this)
-            toast("Notice check started. Please check this page again in about a minute.")
+            toast("Notice check started. Last check time will update when it begins.")
         })
+
+        val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
+        val lastCheckText = if (lastCheckMillis > 0L) {
+            SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+                .format(Date(lastCheckMillis))
+        } else {
+            "Not checked yet"
+        }
+        content.addView(label(
+            "Last check: $lastCheckText",
+            13f,
+            muted,
+            true
+        ))
 
         val array = notices()
 
