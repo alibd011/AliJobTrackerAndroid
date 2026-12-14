@@ -85,24 +85,30 @@ private val red = Color.rgb(230, 55, 65)
     // --------------------------------------------------
 
     private fun profile(): JSONObject {
-        return try {
-            val array = JSONArray(
-                prefs.getString("profiles", "[]")
-            )
+        val obj = try {
+            val array = JSONArray(prefs.getString("profiles", "[]"))
             array.optJSONObject(0) ?: JSONObject()
         } catch (_: Exception) {
             JSONObject()
         }
+        // Keep document URIs separately so changing one image cannot clear the other.
+        prefs.getString("profile_picture_uri_local", null)?.takeIf { it.isNotBlank() }?.let {
+            obj.put("profilePictureUri", it)
+        }
+        prefs.getString("signature_uri_local", null)?.takeIf { it.isNotBlank() }?.let {
+            obj.put("signatureUri", it)
+        }
+        return obj
     }
 
     private fun saveProfile(obj: JSONObject) {
         val array = JSONArray()
         array.put(obj)
-
         prefs.edit()
             .putString("profiles", array.toString())
+            .putString("profile_picture_uri_local", obj.optString("profilePictureUri"))
+            .putString("signature_uri_local", obj.optString("signatureUri"))
             .apply()
-
         saveCloudData()
     }
 
@@ -1516,44 +1522,75 @@ private fun showHome() {
             isSignature: Boolean
         ): LinearLayout {
             val card = verticalCard().apply {
-                setPadding(10, 12, 10, 12)
-                background = rounded(Color.WHITE, 18).apply {
-                    setStroke(
-                        (1 * resources.displayMetrics.density).toInt().coerceAtLeast(1),
-                        Color.rgb(224, 233, 246)
-                    )
-                }
+                setPadding(12, 14, 12, 12)
+                background = rounded(Color.WHITE, 20).apply { setStroke(dp(1), Color.rgb(220, 232, 248)) }
                 gravity = Gravity.CENTER_HORIZONTAL
+                elevation = dp(2).toFloat()
+            }
+            val previewFrame = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(if (isSignature) dp(132) else dp(88), if (isSignature) dp(66) else dp(88)).apply { bottomMargin = dp(10) }
+                background = rounded(Color.rgb(241, 247, 255), 16)
+                clipToOutline = true
             }
             val preview = ImageView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    if (isSignature) (118 * resources.displayMetrics.density).toInt() else (82 * resources.displayMetrics.density).toInt(),
-                    if (isSignature) (58 * resources.displayMetrics.density).toInt() else (82 * resources.displayMetrics.density).toInt()
-                ).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() }
                 scaleType = if (isSignature) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-                background = rounded(Color.rgb(241, 247, 255), 14)
-                setPadding(5, 5, 5, 5)
+                setPadding(if (isSignature) dp(8) else 0, dp(5), if (isSignature) dp(8) else 0, dp(5))
             }
+            previewFrame.addView(preview, FrameLayout.LayoutParams(-1, -1))
             val savedUri = p.optString(key)
-            val status = TextView(this).apply {
-                textSize = 11f
-                setTextColor(muted)
-                gravity = Gravity.CENTER
-                text = if (savedUri.isBlank()) "Not added yet" else "Uploaded"
-            }
+            var loaded = false
             if (savedUri.isNotBlank()) {
                 try {
                     contentResolver.openInputStream(Uri.parse(savedUri))?.use {
-                        preview.setImageBitmap(BitmapFactory.decodeStream(it))
+                        BitmapFactory.decodeStream(it)?.let { bitmap ->
+                            preview.setImageBitmap(bitmap)
+                            loaded = true
+                        }
                     }
-                } catch (_: Exception) {
-                    status.text = "Select again"
+                } catch (_: Exception) { }
+            }
+            if (!loaded && isSignature) {
+                val defaultSignature = TextView(this).apply {
+                    text = "ALI JOBMATE"
+                    textSize = 19f
+                    typeface = Typeface.create("cursive", Typeface.BOLD_ITALIC)
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.rgb(20, 79, 150))
+                    letterSpacing = 0.04f
+                }
+                previewFrame.addView(defaultSignature, FrameLayout.LayoutParams(-1, -1))
+                val underline = View(this).apply { setBackgroundColor(Color.rgb(74, 137, 207)) }
+                val lineParams = FrameLayout.LayoutParams(dp(82), dp(1), Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
+                lineParams.bottomMargin = dp(13)
+                previewFrame.addView(underline, lineParams)
+            } else if (!loaded) {
+                val genderIcon = when (p.optString("gender")) {
+                    "Male" -> "👨"
+                    "Female" -> "👩"
+                    else -> "👤"
+                }
+                val avatar = TextView(this).apply {
+                    text = genderIcon
+                    textSize = 43f
+                    gravity = Gravity.CENTER
+                    setTextColor(navy)
+                }
+                previewFrame.addView(avatar, FrameLayout.LayoutParams(-1, -1))
+            }
+            val status = TextView(this).apply {
+                textSize = 11f
+                setTextColor(if (loaded) Color.rgb(32, 135, 91) else muted)
+                gravity = Gravity.CENTER
+                text = when {
+                    loaded -> "Uploaded successfully"
+                    isSignature -> "Default signature"
+                    else -> "Default avatar"
                 }
             }
-            card.addView(preview)
-            card.addView(label(title, 13f, ink, true).apply { gravity = Gravity.CENTER })
+            card.addView(previewFrame)
+            card.addView(label(title, 14f, ink, true).apply { gravity = Gravity.CENTER })
             card.addView(status)
-            card.addView(button(if (savedUri.isBlank()) "＋ Add" else "↻ Change") {
+            card.addView(button(if (loaded) "↻ Change" else "＋ Upload") {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "image/*"
@@ -1562,13 +1599,13 @@ private fun showHome() {
                 startActivityForResult(intent, requestCode)
             }.apply {
                 setTextColor(Color.rgb(35, 99, 173))
-                background = rounded(Color.rgb(231, 242, 255), 11)
+                background = rounded(Color.rgb(231, 242, 255), 12)
                 textSize = 12f
                 isAllCaps = false
+                minHeight = dp(42)
             })
             return card
         }
-
         uploadRow.addView(
             uploadCard("Profile Photo", "profilePictureUri", 703, false),
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() }
@@ -2629,8 +2666,10 @@ private fun showHome() {
             } catch (_: Exception) { }
             val updatedProfile = profile()
             if (requestCode == 703) {
+                prefs.edit().putString("profile_picture_uri_local", selectedUri.toString()).apply()
                 updatedProfile.put("profilePictureUri", selectedUri.toString())
             } else {
+                prefs.edit().putString("signature_uri_local", selectedUri.toString()).apply()
                 updatedProfile.put("signatureUri", selectedUri.toString())
             }
             saveProfile(updatedProfile)
