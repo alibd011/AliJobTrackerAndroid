@@ -1153,6 +1153,7 @@ root.addView(header)
         when (page) {
             "Home" -> showHome()
             "Profile" -> showProfile()
+            "Congratulations" -> showCongratulations()
             "Jobs" -> showJobs()
             "Notices" -> showNotices()
             "Exam Schedule" -> showExamSchedule()
@@ -1713,6 +1714,8 @@ private fun showHome() {
     }
 
     private fun handleEducationBoardResult(payload: String) {
+        // Ignore repeated DOM observer callbacks after the first successful capture.
+        if (profile().optBoolean("studentVerified", false)) return
         val data = try { JSONObject(payload) } catch (_: Exception) { return }
         val pageText = data.optString("text")
         if (pageText.isBlank()) return
@@ -1723,7 +1726,7 @@ private fun showHome() {
             if (row.length() < 2) continue
             val key = row.optString(0).trim().lowercase(Locale.ROOT).replace(Regex("[^a-z]"), "")
             val value = row.optString(1).trim()
-            if (value.isNotBlank()) resultFields[key] = value
+            if (key.isNotBlank() && value.isNotBlank()) resultFields[key] = value
         }
         fun fieldValue(vararg keys: String): String =
             resultFields.entries.firstOrNull { entry -> keys.any { entry.key.contains(it) } }?.value.orEmpty()
@@ -1731,33 +1734,92 @@ private fun showHome() {
         val resultRoll = fieldValue("roll")
         val resultRegistration = fieldValue("registration")
         val resultGpa = fieldValue("gpa", "gradepointaverage")
-        // Only accept a structured result table with actual values, not the empty search form.
         if (rows.length() < 4 || resultName.isBlank() || resultRoll.isBlank() ||
             resultRegistration.isBlank() || resultGpa.isBlank()) return
 
-        val result = JSONObject()
-        result.put("rawText", pageText.take(18000))
-        result.put("tableRows", rows)
-        result.put("name", resultName)
-        result.put("roll", resultRoll)
-        result.put("registration", resultRegistration)
-        result.put("gpa", resultGpa)
-        result.put("capturedAt", System.currentTimeMillis())
-        result.put("sourceUrl", data.optString("url"))
         val p = profile()
+        val result = JSONObject().apply {
+            put("rawText", pageText.take(18000))
+            put("tableRows", rows)
+            put("name", resultName)
+            put("roll", resultRoll)
+            put("registration", resultRegistration)
+            put("gpa", resultGpa)
+            put("capturedAt", System.currentTimeMillis())
+            put("sourceUrl", data.optString("url"))
+        }
         p.put("studentResultData", result)
         p.put("studentResultRaw", pageText.take(18000))
         p.put("studentResultRows", rows)
         p.put("studentResultCapturedAt", System.currentTimeMillis())
         p.put("studentVerified", true)
         p.put("studentVerifiedAt", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
+        p.put("studentRoll", resultRoll)
+        p.put("studentRegistration", resultRegistration)
+        if (p.optString("name").isBlank()) p.put("name", resultName)
+        if (p.optString("father").isBlank()) p.put("father", fieldValue("father"))
+        if (p.optString("mother").isBlank()) p.put("mother", fieldValue("mother"))
+
+        // Add the SSC result to the existing education list without deleting other qualifications.
+        val education = p.optJSONArray("education") ?: JSONArray()
+        val hasSsc = (0 until education.length()).any { index ->
+            val item = education.optJSONObject(index)
+            item?.optString("degree").equals("SSC", ignoreCase = true)
+        }
+        if (!hasSsc) {
+            education.put(JSONObject().apply {
+                put("degree", "SSC")
+                put("institute", "")
+                put("board", fieldValue("board").ifBlank { p.optString("studentBoard") })
+                put("subject", fieldValue("group", "subject"))
+                put("year", p.optString("studentYear"))
+                put("result", "GPA $resultGpa")
+                put("roll", resultRoll)
+                put("registration", resultRegistration)
+            })
+        }
+        p.put("education", education)
         saveProfile(p)
-        webView?.evaluateJavascript("window.__aliJobmateObserver = true; if(window.__aliJobmateTimer) clearInterval(window.__aliJobmateTimer);", null)
-        toast("SSC result details captured and saved to your Profile.")
+
+        webView?.evaluateJavascript("if(window.__aliJobmateTimer) clearInterval(window.__aliJobmateTimer);", null)
         webView?.stopLoading()
         webView?.destroy()
         webView = null
-        showPage("Profile")
+        showPage("Congratulations")
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (currentPage == "Congratulations") showPage("Profile")
+        }, 2200)
+    }
+
+    private fun showCongratulations() {
+        content.gravity = Gravity.CENTER
+        content.setPadding(22, 30, 22, 30)
+        val card = verticalCard().apply {
+            gravity = Gravity.CENTER
+            setPadding(24, 34, 24, 30)
+            background = rounded(Color.WHITE, 24)
+            elevation = 5f
+        }
+        card.addView(label("✓", 58f, Color.rgb(38, 166, 111), true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 12)
+        })
+        card.addView(label("Congratulations!", 25f, navy, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 6)
+        })
+        card.addView(label("অভিনন্দন!", 23f, Color.rgb(34, 133, 91), true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 12)
+        })
+        card.addView(label("Your SSC result has been saved to your profile successfully.", 14f, muted, false).apply {
+            gravity = Gravity.CENTER
+        })
+        content.addView(card, LinearLayout.LayoutParams(-1, -2))
+        content.addView(label("Opening your Profile…", 12f, muted, false).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 18, 0, 0)
+        })
     }
 
     private fun showProfile() {
