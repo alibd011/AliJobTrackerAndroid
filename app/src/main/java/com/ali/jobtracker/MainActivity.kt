@@ -1970,7 +1970,7 @@ private fun showHome() {
             typeface = Typeface.DEFAULT_BOLD
             minHeight = (52 * resources.displayMetrics.density).toInt()
         })
-        val search = editField("").apply { hint = "Search organization or post..."; singleLine = true }
+        val search = editField("").apply { hint = "Search organization or post..."; setSingleLine(true) }
         content.addView(search)
         val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
