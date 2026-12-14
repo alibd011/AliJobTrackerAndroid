@@ -511,8 +511,12 @@ class NoticeWorker(
                 }
 
                 val isScannedAttachment = Regex(
-                    """(?i)\\.(pdf|png|jpe?g|webp)(?:[?#].*)?$"""
-                ).containsMatchIn(href)
+                    """(?i)\.(pdf|png|jpe?g|webp)(?:[?#].*)?$"""
+                ).containsMatchIn(href) ||
+                    rowText.contains("pdf", ignoreCase = true) ||
+                    rowText.contains("download", ignoreCase = true) ||
+                    rowText.contains("দেখুন") ||
+                    rowText.contains("ডাউনলোড")
                 if (isScannedAttachment && ocrAttachmentsChecked < 4) {
                     ocrAttachmentsChecked++
                     val ocrText = ocrAttachmentText(href)
@@ -603,7 +607,7 @@ class NoticeWorker(
     private fun matchesPostAndResult(text: String, post: String): Boolean {
         val normalized = normalize(text)
         val normalizedPost = normalize(post)
-        if (normalizedPost.isBlank() || !normalized.contains(normalizedPost)) return false
+        if (normalizedPost.isBlank()) return false
         val postTerms = mutableListOf(normalizedPost)
         if (normalizedPost.contains(normalize("সহকারী শিক্ষক"))) {
             postTerms.add("assistant teacher")
@@ -663,7 +667,7 @@ class NoticeWorker(
                     bitmap.eraseColor(Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     api.setImage(bitmap)
-                    output.append(api.utF8Text).append("\n")
+                    output.append(api.getUTF8Text()).append("\n")
                     bitmap.recycle()
                     page.close()
                 }
@@ -680,7 +684,7 @@ class NoticeWorker(
                     )
                 } else bitmap
                 api.setImage(scaled)
-                output.append(api.utF8Text)
+                output.append(api.getUTF8Text())
                 if (scaled !== bitmap) scaled.recycle()
                 bitmap.recycle()
             }
