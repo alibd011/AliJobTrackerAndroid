@@ -2448,35 +2448,33 @@ private fun showHome() {
         heading("Job Applications")
         paragraph("Manage your applications, exams and results in one place.")
         val array = applications()
-        var upcoming = 0
-        var results = 0
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i) ?: continue
-            if (item.optString("examDate").isNotBlank() && item.optString("examDate") != "Not announced") upcoming++
-            if (item.optString("resultStatus", "Awaiting") != "Awaiting") results++
-        }
-        val summary = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            background = rounded(Color.rgb(25, 100, 218), 18)
-            setPadding(10, 14, 10, 14)
-        }
-        fun summaryItem(name: String, value: String, weight: Float) {
-            val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-            cell.addView(label(value, 25f, Color.WHITE, true))
-            cell.addView(label(name, 11f, Color.WHITE, false))
-            summary.addView(cell, LinearLayout.LayoutParams(0, -2, weight))
-        }
-        summaryItem("My Applications", array.length().toString().padStart(2, '0'), 1.5f)
-        summaryItem("Upcoming", upcoming.toString(), 1f)
-        summaryItem("Results", results.toString(), 1f)
-        content.addView(summary)
+        // Primary actions replace the old My Applications / Upcoming / Results counter strip.
         val applicationActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         applicationActions.addView(button("↗  Apply Now") {
-            toast("Apply Now linking will be available soon.")
+            val saved = applications()
+            if (saved.length() == 0) {
+                toast("Add an application first to open its official website.")
+            } else {
+                val titles = Array(saved.length()) { index ->
+                    val item = saved.optJSONObject(index)
+                    "${item?.optString("organization").orEmpty()} — ${item?.optString("post").orEmpty()}"
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Choose a job application")
+                    .setItems(titles) { _, which ->
+                        val link = saved.optJSONObject(which)?.optString("url").orEmpty().trim()
+                        if (link.startsWith("https://") || link.startsWith("http://")) {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                        } else {
+                            toast("No valid official website saved for this application.")
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
         }.apply {
             setTextColor(Color.rgb(28, 115, 76))
             background = rounded(Color.rgb(230, 247, 237), 16)
@@ -2485,15 +2483,37 @@ private fun showHome() {
             minHeight = (52 * resources.displayMetrics.density).toInt()
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
         applicationActions.addView(button("+  Add Application") { showAddJob() }.apply {
-            setTextColor(Color.rgb(185, 55, 65))
-            background = rounded(Color.rgb(255, 237, 238), 16)
+            setTextColor(Color.rgb(15, 91, 190))
+            background = rounded(Color.rgb(225, 238, 255), 16)
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             minHeight = (52 * resources.displayMetrics.density).toInt()
         }, LinearLayout.LayoutParams(0, -2, 1.15f))
         content.addView(applicationActions)
-        val search = editField("").apply { hint = "Search organization or post..."; setSingleLine(true) }
-        content.addView(search)
+
+        // Clear search field with a visible search icon, label and white rounded surface.
+        val search = editField("").apply {
+            hint = "Search by organization or post"
+            setSingleLine(true)
+            textSize = 14f
+            background = null
+            setPadding(8, 0, 8, 0)
+        }
+        val searchBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.WHITE, 16).apply {
+                setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(202, 216, 238))
+            }
+            setPadding(14, 2, 14, 2)
+            elevation = 1.5f
+        }
+        searchBox.addView(centerLabel("⌕", 27f, navy, true), LinearLayout.LayoutParams(32, 52))
+        searchBox.addView(search, LinearLayout.LayoutParams(0, 52, 1f))
+        content.addView(searchBox, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = (14 * resources.displayMetrics.density).toInt()
+            bottomMargin = (8 * resources.displayMetrics.density).toInt()
+        })
         val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         var selectedFilter = "All"
