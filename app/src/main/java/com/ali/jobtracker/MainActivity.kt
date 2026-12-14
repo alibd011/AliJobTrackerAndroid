@@ -2113,7 +2113,11 @@ private fun showHome() {
             updated.put("permanentAddress", permanent.text.toString().trim())
             updated.put("profilePictureUri", p.optString("profilePictureUri"))
             updated.put("signatureUri", p.optString("signatureUri"))
-            listOf("studentVerified", "studentBoard", "studentYear", "studentRoll", "studentRegistration", "studentVerifiedAt").forEach { key ->
+            listOf(
+                "studentVerified", "studentBoard", "studentYear", "studentRoll",
+                "studentRegistration", "studentVerifiedAt", "studentResultData",
+                "studentResultRaw", "studentResultRows", "studentResultCapturedAt"
+            ).forEach { key ->
                 if (p.has(key)) updated.put(key, p.opt(key))
             }
 
