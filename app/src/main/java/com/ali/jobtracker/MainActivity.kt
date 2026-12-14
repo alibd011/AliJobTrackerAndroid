@@ -2253,6 +2253,81 @@ private fun showHome() {
             minHeight = (48 * resources.displayMetrics.density).toInt()
         })
 
+        content.addView(button("Delete Profile Details") {
+            val user = auth.currentUser
+            if (user == null || user.isAnonymous || user.email.isNullOrBlank()) {
+                toast("Please login with your email and password to delete profile details.")
+                return@button
+            }
+            val hasPasswordProvider = user.providerData.any {
+                it.providerId == "password"
+            }
+            if (!hasPasswordProvider) {
+                toast("This account has no email-password login. Password confirmation is unavailable.")
+                return@button
+            }
+
+            val passwordInput = EditText(this).apply {
+                hint = "Enter your account password"
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                setSingleLine(true)
+            }
+            val passwordBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(
+                    (22 * resources.displayMetrics.density).toInt(),
+                    (8 * resources.displayMetrics.density).toInt(),
+                    (22 * resources.displayMetrics.density).toInt(),
+                    0
+                )
+                addView(label("Only your Profile details will be deleted. Your account, applications and notifications will remain.", 13f, muted, false))
+                addView(passwordInput)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Delete Profile Details")
+                .setMessage("This permanently clears your personal details, education/result verification, profile photo and signature. Your login account and job application data will not be deleted. Enter your password to continue.")
+                .setView(passwordBox)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete Profile") { _, _ ->
+                    val passwordValue = passwordInput.text.toString()
+                    if (passwordValue.isBlank()) {
+                        toast("Enter your password to confirm.")
+                        return@setPositiveButton
+                    }
+                    val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(
+                        user.email!!, passwordValue
+                    )
+                    user.reauthenticate(credential)
+                        .addOnSuccessListener {
+                            val uid = user.uid
+                            // Clear only profile-specific local data; keep jobs, notices and account.
+                            prefs.edit()
+                                .putString("profiles", "[]")
+                                .remove("profile_picture_uri_local")
+                                .remove("signature_uri_local")
+                                .remove("profile_picture_cloud_b64")
+                                .remove("signature_cloud_b64")
+                                .apply()
+                            saveProfile(JSONObject())
+                            val privateRef = db.collection("users").document(uid).collection("private")
+                            privateRef.document("media_photo").delete()
+                            privateRef.document("media_signature").delete()
+                            showPage("Profile")
+                            toast("Profile details deleted successfully.")
+                        }
+                        .addOnFailureListener {
+                            toast("Password incorrect or confirmation failed. Profile was not deleted.")
+                        }
+                }
+                .show()
+        }.apply {
+            setTextColor(Color.rgb(175, 55, 55))
+            background = rounded(Color.rgb(255, 239, 239), 12)
+            textSize = 14f
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+        })
+
         content.addView(button("Logout") {
             AlertDialog.Builder(this)
                 .setTitle("Logout")
