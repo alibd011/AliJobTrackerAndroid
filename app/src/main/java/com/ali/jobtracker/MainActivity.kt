@@ -2451,8 +2451,26 @@ private fun showHome() {
             finishGoogleSignIn(data)
             return
         }
-        if (requestCode != 702 || resultCode != RESULT_OK) return
-        val source = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        val selectedUri = data?.data ?: return
+        if (requestCode == 703 || requestCode == 704) {
+            try {
+                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                contentResolver.takePersistableUriPermission(selectedUri, flags)
+            } catch (_: Exception) { }
+            val updatedProfile = profile()
+            if (requestCode == 703) {
+                updatedProfile.put("profilePictureUri", selectedUri.toString())
+            } else {
+                updatedProfile.put("signatureUri", selectedUri.toString())
+            }
+            saveProfile(updatedProfile)
+            toast(if (requestCode == 703) "Profile picture uploaded" else "Signature uploaded")
+            showPage("Profile")
+            return
+        }
+        if (requestCode != 702) return
+        val source = selectedUri
         try {
             val original = contentResolver.openInputStream(source)?.use {
                 BitmapFactory.decodeStream(it)
