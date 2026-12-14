@@ -40,6 +40,10 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
+      - name: Print debug signing fingerprints
+        run: |
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:'
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
