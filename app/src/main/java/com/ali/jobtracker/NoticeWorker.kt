@@ -238,7 +238,7 @@ class NoticeWorker(
                         post = post,
                         roll = roll,
                         applicationDate = appliedDate,
-                        requireOrganization = customNoticeUrl.isBlank()
+                        requireOrganization = !isSafeHttpUrl(customNoticeUrl)
                     )
 
                     for (notice in notices) {
@@ -465,7 +465,7 @@ class NoticeWorker(
                 if (!matchesPostAndResult(titleText + " " + contextText, post)) return
                 val cleanTitle = titleText.replace(Regex("\\s+"), " ").trim().take(160)
                     .ifBlank { "$post - ফলাফল প্রকাশ" }
-                val message = "$organization - $post\\nফলাফল/পরীক্ষার ধাপ সংক্রান্ত নোটিশ পাওয়া গেছে.\\nপ্রকাশের তারিখ: ${formatDate(publishedDate)}\\nলিংক খুলে বিস্তারিত দেখুন।"
+                val message = "$organization - $post\nফলাফল/পরীক্ষার ধাপ সংক্রান্ত নোটিশ পাওয়া গেছে.\nপ্রকাশের তারিখ: ${formatDate(publishedDate)}\nলিংক খুলে বিস্তারিত দেখুন।"
                 found.add(FoundNotice(cleanTitle, targetUrl, formatIsoDate(publishedDate), "RESULT", organization, post, message))
             }
 
