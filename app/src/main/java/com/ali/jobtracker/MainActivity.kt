@@ -1723,7 +1723,18 @@ private fun showHome() {
         val hasName = Regex("\\b(name|student name)\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
         val hasRoll = Regex("\\broll\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
         val hasRegistration = Regex("\\bregistration\\b", RegexOption.IGNORE_CASE).containsMatchIn(pageText)
-        val hasResultMarker = hasGpa && hasName && hasRoll && hasRegistration
+        val resultTableText = buildString {
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONArray(i) ?: continue
+                for (j in 0 until row.length()) append(row.optString(j)).append(" ")
+            }
+        }
+        val hasStructuredResult = rows.length() >= 4 &&
+            Regex("\\b(gpa|grade point average)\\b", RegexOption.IGNORE_CASE).containsMatchIn(resultTableText) &&
+            Regex("\\b(name|student name)\\b", RegexOption.IGNORE_CASE).containsMatchIn(resultTableText) &&
+            Regex("\\broll\\b", RegexOption.IGNORE_CASE).containsMatchIn(resultTableText) &&
+            Regex("\\bregistration\\b", RegexOption.IGNORE_CASE).containsMatchIn(resultTableText)
+        val hasResultMarker = hasGpa && hasName && hasRoll && hasRegistration && hasStructuredResult
         if (!hasResultMarker) return
 
         val result = JSONObject()
@@ -1755,6 +1766,29 @@ private fun showHome() {
         }
         heading("My Profile")
         paragraph("Keep your personal details, photo and signature ready for job applications.")
+
+        val savedResultRows = p.optJSONArray("studentResultRows")
+        if (savedResultRows != null && savedResultRows.length() > 0) {
+            heading("SSC Result Details")
+            val resultCard = verticalCard().apply {
+                setPadding(14, 12, 14, 12)
+                background = rounded(Color.WHITE, 16)
+            }
+            for (i in 0 until savedResultRows.length()) {
+                val row = savedResultRows.optJSONArray(i) ?: continue
+                val cells = mutableListOf<String>()
+                for (j in 0 until row.length()) {
+                    row.optString(j).trim().takeIf { it.isNotBlank() }?.let { cells.add(it) }
+                }
+                if (cells.isNotEmpty()) {
+                    resultCard.addView(label(cells.joinToString("  •  "), 13f, ink, false).apply {
+                        setPadding(0, 5, 0, 5)
+                    })
+                }
+            }
+            content.addView(resultCard)
+            content.addView(label("Verified from the official Education Board result page.", 11f, muted, false))
+        }
 
         heading("Photo & Signature")
         paragraph("Keep your photo and signature ready for applications.")
