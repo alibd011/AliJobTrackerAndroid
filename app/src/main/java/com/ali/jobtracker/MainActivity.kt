@@ -1973,13 +1973,27 @@ private fun showHome() {
         summaryItem("Upcoming", upcoming.toString(), 1f)
         summaryItem("Results", results.toString(), 1f)
         content.addView(summary)
-        content.addView(button("+  Add Application") { showAddJob() }.apply {
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(15, 103, 242), 16)
-            textSize = 16f
+        val applicationActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        applicationActions.addView(button("↗  Apply Now") {
+            toast("Apply Now linking will be available soon.")
+        }.apply {
+            setTextColor(Color.rgb(28, 115, 76))
+            background = rounded(Color.rgb(230, 247, 237), 16)
+            textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             minHeight = (52 * resources.displayMetrics.density).toInt()
-        })
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
+        applicationActions.addView(button("+  Add Application") { showAddJob() }.apply {
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(15, 103, 242), 16)
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (52 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(0, -2, 1.15f))
+        content.addView(applicationActions)
         val search = editField("").apply { hint = "Search organization or post..."; setSingleLine(true) }
         content.addView(search)
         val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
