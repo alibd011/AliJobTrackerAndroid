@@ -1635,7 +1635,7 @@ private fun showHome() {
         val yearSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, years)
         }
-        panel.addView(yearSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        panel.addView(yearSpinner, LinearLayout.LayoutParams(-1, px(48)))
         val roll = editField("SSC Roll Number").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
         val registration = editField("SSC Registration Number").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
         addLabeledField(panel, "SSC Roll Number", roll)
