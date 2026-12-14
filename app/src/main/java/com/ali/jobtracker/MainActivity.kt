@@ -1671,6 +1671,11 @@ private fun showHome() {
 
         content.addView(button("+ Add Job Application") {
             showAddJob()
+        }.apply {
+            setTextColor(Color.rgb(35, 91, 155))
+            background = rounded(Color.rgb(225, 239, 255), 12)
+            textSize = 14f
+            minHeight = (46 * resources.displayMetrics.density).toInt()
         })
 
         val array = applications()
@@ -1719,36 +1724,55 @@ private fun showHome() {
                 true
             ))
 
-            card.addView(button("Open Official Website") {
+            val actionRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            val websiteButton = button("Official Website") {
                 val url = job.optString("url")
                 if (url.startsWith("https://")) {
-                    startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    )
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 } else {
                     toast("Invalid official website URL")
                 }
-            })
+            }.apply {
+                setTextColor(Color.rgb(38, 112, 91))
+                background = rounded(Color.rgb(226, 245, 237), 10)
+                textSize = 12f
+                minHeight = (42 * resources.displayMetrics.density).toInt()
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginEnd = (6 * resources.displayMetrics.density).toInt()
+                }
+            }
 
-            card.addView(button("Delete Application") {
+            val deleteButton = button("Delete") {
                 AlertDialog.Builder(this)
                     .setTitle("Delete application?")
                     .setMessage("This application will be removed from this device.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Delete") { _, _ ->
                         val updated = JSONArray()
-
                         for (j in 0 until array.length()) {
-                            if (j != i) {
-                                updated.put(array.optJSONObject(j))
-                            }
+                            if (j != i) updated.put(array.optJSONObject(j))
                         }
-
                         saveApplications(updated)
                         showPage("Jobs")
                     }
                     .show()
-            })
+            }.apply {
+                setTextColor(Color.rgb(170, 72, 72))
+                background = rounded(Color.rgb(255, 235, 235), 10)
+                textSize = 12f
+                minHeight = (42 * resources.displayMetrics.density).toInt()
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginStart = (6 * resources.displayMetrics.density).toInt()
+                }
+            }
+
+            actionRow.addView(websiteButton)
+            actionRow.addView(deleteButton)
+            card.addView(actionRow)
 
             content.addView(card)
         }
