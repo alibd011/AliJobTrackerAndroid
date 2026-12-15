@@ -3621,6 +3621,8 @@ private fun showHome() {
         startActivityForResult(intent, 702)
     }
 
+    private fun px(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun saveProfileImageBitmap(bitmap: Bitmap, isSignature: Boolean) {
         val prefix = if (isSignature) "SIGNATURE_300x80" else "PHOTO_300x300"
         val outputName = "ALI_JOBMATE_" + prefix + "_" + System.currentTimeMillis() + ".jpg"
