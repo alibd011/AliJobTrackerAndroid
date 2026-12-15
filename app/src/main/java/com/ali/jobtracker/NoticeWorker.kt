@@ -925,7 +925,33 @@ class NoticeWorker(
             "চূড়ান্ত ফলাফল", "চূড়ান্ত ফলাফল", "চূড়ান্ত মেধা তালিকা", "চূড়ান্ত মেধা তালিকা",
             "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্ত সুপারিশ", "চূড়ান্ত সুপারিশ",
             "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "মনোনীত", "ফলাফল", "রেজাল্ট",
-            "মেধা তালিকা", "ফলাফল প্রকাশ", "রেজাল্ট প্রকাশ", "নির্বাচিত প্রার্থীদের তালিকা"
+            "মেধা তালিকা", "ফলাফল প্রকাশ", "রেজাল্ট প্রকাশ", "নির্বাচিত প্রার্থীদের তালিকা",
+
+            // Additional recruitment and examination notice variations.
+            "notification", "corrigendum", "amendment", "revised notice", "addendum",
+            "candidate list", "eligible candidates", "rejected candidates", "application accepted",
+            "payment confirmation", "fee payment", "user id", "applicant id", "admission card",
+            "download card", "exam postponed", "postponed examination", "rescheduled", "new schedule",
+            "schedule changed", "date changed", "center changed", "venue changed", "seat arrangement",
+            "document submission", "document checking", "original documents", "objection", "appeal",
+            "re-evaluation", "recheck", "re-checking", "re-exam", "repeat examination",
+            "panel list", "waiting list", "waiting candidates", "appointment", "joining instruction",
+            "joining deadline", "medical verification", "physical fitness", "psychological test",
+            "computer skill", "typing skill", "demonstration lesson", "class test", "teaching demo",
+            "বিজ্ঞপ্তি", "সংশোধনী", "নিয়োগ বিজ্ঞপ্তি সংশোধন", "নিয়োগ বিজ্ঞপ্তি সংশোধন",
+            "প্রার্থীর তালিকা", "যোগ্য প্রার্থীর তালিকা", "বাতিল প্রার্থীর তালিকা", "আবেদন গৃহীত",
+            "আবেদন বাতিল", "ফি জমা", "ফি পরিশোধ", "পেমেন্ট নিশ্চিতকরণ", "টাকা জমা",
+            "প্রবেশপত্র ডাউনলোড", "প্রবেশপত্র বিতরণ", "প্রবেশপত্র সংক্রান্ত", "পরীক্ষা স্থগিত",
+            "পরীক্ষা পেছানো", "পরীক্ষা পুনর্নির্ধারণ", "পরীক্ষার তারিখ পরিবর্তন", "কেন্দ্র পরিবর্তন",
+            "ভেন্যু পরিবর্তন", "নতুন সময়সূচি", "নতুন সময়সূচি", "সংশোধিত সময়সূচি",
+            "সংশোধিত সময়সূচি", "পরীক্ষার্থীদের নির্দেশনা", "বিশেষ নির্দেশনা", "পরীক্ষার নির্দেশনা",
+            "নথি জমা", "কাগজপত্র জমা", "মূল সনদ জমা", "কাগজপত্র পরীক্ষা", "আপত্তি", "অভিযোগ",
+            "পুনঃনিরীক্ষণ", "পুনরায় পরীক্ষা", "পুনরায় পরীক্ষা", "পুনঃপরীক্ষা", "পুনঃপরীক্ষার তারিখ",
+            "প্যানেল তালিকা", "নিয়োগের সুপারিশ", "নিয়োগের সুপারিশ", "যোগদান নির্দেশনা",
+            "যোগদানের সময়সীমা", "যোগদানের সময়সীমা", "নিয়োগ বাতিল", "নিয়োগ বাতিল",
+            "নিয়োগ স্থগিত", "নিয়োগ স্থগিত", "ফলাফল সংশোধন", "সংশোধিত ফলাফল", "মেডিকেল পরীক্ষা",
+            "শারীরিক যোগ্যতা", "মনস্তাত্ত্বিক পরীক্ষা", "টাইপিং দক্ষতা", "কম্পিউটার দক্ষতা",
+            "প্রদর্শনী পাঠ", "শিক্ষণ প্রদর্শনী"
         )
         return updateTerms.any { term -> normalized.contains(normalize(term)) }
     }
