@@ -489,8 +489,8 @@ override fun onCreate(savedInstanceState: Bundle?) {
 
     createNotificationChannel()
 
-    // Always open Home first
-    showPage("Home")
+    // Show the branded splash before entering the app.
+    showSplash()
 
     // Start automatic background monitoring every 15 minutes.
     NoticeWorker.schedule(this, 15)
@@ -507,6 +507,30 @@ override fun onCreate(savedInstanceState: Bundle?) {
     checkForAppUpdate(showNoUpdateMessage = false)
 }
 
+
+    private fun showSplash() {
+        val splash = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(28, 28, 28, 28)
+            setBackgroundColor(background)
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        splash.addView(logo, LinearLayout.LayoutParams(116, 116))
+        splash.addView(centerLabel("ALI JOBMATE", 27f, navy, true))
+        splash.addView(centerLabel("চাকরি খুঁজুন • আবেদন করুন • আপডেট পান", 14f, muted, false))
+        val progress = ProgressBar(this).apply { isIndeterminate = true }
+        val params = LinearLayout.LayoutParams(42, 42)
+        params.topMargin = (22 * resources.displayMetrics.density).toInt()
+        splash.addView(progress, params)
+        setContentView(splash)
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!isFinishing) showPage("Home")
+        }, 850)
+    }
 
     // --------------------------------------------------
     // NOTIFICATION PERMISSION
@@ -745,11 +769,11 @@ private fun showEmailLogin() {
     card.addView(centerLabel("Welcome Back!", 25f, ink, true))
     card.addView(centerLabel("Login to continue to your account", 13f, muted, false))
 
-    val email = authField("", "Email Address")
+    val email = authField("✉️", "ইমেইল ঠিকানা")
     email.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
         android.text.InputType.TYPE_CLASS_TEXT
 
-    val password = authField("", "Password")
+    val password = authField("🔒", "পাসওয়ার্ড")
     password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
@@ -821,10 +845,10 @@ private fun showEmailLogin() {
         setPadding(0, 12, 0, 12)
         setOnClickListener {
             val e = email.text.toString().trim()
-            if (e.isBlank()) toast("Enter your email first")
+            if (e.isBlank()) toast("পাসওয়ার্ড রিসেট লিংক পেতে ইমেইল ঠিকানা লিখুন।")
             else auth.sendPasswordResetEmail(e)
-                .addOnSuccessListener { toast("Password reset email sent") }
-                .addOnFailureListener { toast(it.message ?: "Reset failed") }
+                .addOnSuccessListener { toast("পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।") }
+                .addOnFailureListener { toast("রিসেট লিংক পাঠানো যায়নি। ইমেইল ঠিকানা যাচাই করুন।") }
         }
     })
 
@@ -922,14 +946,14 @@ private fun showCreateAccount() {
     card.addView(centerLabel("Create Account", 25f, ink, true))
     card.addView(centerLabel("Start your job tracking journey", 13f, muted, false))
 
-    val fullName = authField("", "আপনার পূর্ণ নাম")
+    val fullName = authField("👤", "আপনার পূর্ণ নাম")
     val email = authField("", "ইমেইল ঠিকানা")
     email.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-    val password = authField("", "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)")
+    val password = authField("🔒", "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)")
     password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-    val confirm = authField("", "Confirm Password")
+    val confirm = authField("🔒", "পাসওয়ার্ড নিশ্চিত করুন")
     confirm.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
