@@ -1959,6 +1959,42 @@ private fun showHome() {
 
     private fun deleteMyAccount() {
         val user = auth.currentUser ?: run { toast("আগে লগইন করুন।"); return }
+        val email = user.email
+        if (email.isNullOrBlank()) {
+            toast("এই লগইন পদ্ধতির জন্য পুনরায় যাচাই দরকার।")
+            return
+        }
+        val password = authField("🔒", "বর্তমান পাসওয়ার্ড").apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 8, 22, 4)
+            addView(password)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("পরিচয় নিশ্চিত করুন")
+            .setMessage("অ্যাকাউন্ট মুছতে আপনার বর্তমান পাসওয়ার্ড দিন।")
+            .setView(panel).setNegativeButton("বাতিল", null)
+            .setPositiveButton("যাচাই করুন", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (password.text.isNullOrBlank()) {
+                    toast("পাসওয়ার্ড লিখুন।")
+                } else {
+                    val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, password.text.toString())
+                    user.reauthenticate(credential)
+                        .addOnSuccessListener {
+                            dialog.dismiss()
+                            deleteAccountCloudDataAndUser(user)
+                        }
+                        .addOnFailureListener { toast("পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।") }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun deleteAccountCloudDataAndUser(user: com.google.firebase.auth.FirebaseUser) {
         val uid = user.uid
         db.collection("users").document(uid).collection("private").get()
             .addOnSuccessListener { snapshot ->
@@ -1972,7 +2008,7 @@ private fun showHome() {
                         showPage("Home")
                         toast("আপনার অ্যাকাউন্ট মুছে ফেলা হয়েছে।")
                     }.addOnFailureListener {
-                        toast("নিরাপত্তার কারণে আবার লগইন করে অ্যাকাউন্ট মুছুন।")
+                        toast("অ্যাকাউন্ট মুছতে আবার লগইন করে চেষ্টা করুন।")
                     }
                 }.addOnFailureListener { toast("ক্লাউড ডেটা মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।") }
             }.addOnFailureListener { toast("অ্যাকাউন্ট ডেটা যাচাই করা যায়নি। ইন্টারনেট পরীক্ষা করুন।") }
@@ -1980,8 +2016,8 @@ private fun showHome() {
 
     private fun pinHash(pin: String, salt: ByteArray): String {
         val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, 120000, 256)
-        val bytes = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(spec).encoded
+        val algorithm = if (Build.VERSION.SDK_INT >= 26) "PBKDF2WithHmacSHA256" else "PBKDF2WithHmacSHA1"
+        val bytes = javax.crypto.SecretKeyFactory.getInstance(algorithm).generateSecret(spec).encoded
         spec.clearPassword()
         return Base64.encodeToString(bytes, Base64.NO_WRAP)
     }
@@ -2013,7 +2049,7 @@ private fun showHome() {
         panel.addView(second)
         val dialog = AlertDialog.Builder(this).setTitle("অ্যাপ লক চালু করুন")
             .setMessage("একটি PIN সেট করুন। PIN ভুলে গেলে অ্যাপের ডেটা মুছে পুনরায় সেটআপ করতে হবে।")
-            .setView(panel).setNegativeButton("বাতিল", null)
+            .setView(panel).setNegativeButton("বাতিল") { _, _ -> showPage("Settings") }
             .setPositiveButton("চালু করুন", null).create()
         dialog.setOnCancelListener { showPage("Settings") }
         dialog.setOnShowListener {
