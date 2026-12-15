@@ -3635,6 +3635,12 @@ private fun showHome() {
 
         renderFromCache()
         loadSharedCirculars {
+            runOnUiThread {
+                if (currentPage == "Job Circulars" && status.isAttachedToWindow) {
+                    renderFromCache()
+                    status.text = "Firebase থেকে শেয়ার করা সার্কুলার দেখানো হচ্ছে"
+                }
+            }
             Thread {
                 val fresh = fetchLatestJobCirculars()
                 if (fresh.length() > 0) publishCircularsToFirebase(fresh)
@@ -4005,7 +4011,6 @@ private fun showHome() {
                 if (shared.length() > 0) {
                     val local = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
                     prefs.edit().putString("job_circulars_cache", mergeCircularArrays(shared, local).toString()).apply()
-                    if (currentPage == "Job Circulars") showPage("Job Circulars")
                 }
                 onComplete?.invoke()
             }.addOnFailureListener {
@@ -4030,7 +4035,7 @@ private fun showHome() {
         }
         batch.commit().addOnSuccessListener {
             collection.orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                .limit(100).get().addOnSuccessListener { snapshot ->
+                .get().addOnSuccessListener { snapshot ->
                     if (snapshot.documents.size > 100) {
                         val prune = db.batch()
                         snapshot.documents.drop(100).forEach { prune.delete(it.reference) }
