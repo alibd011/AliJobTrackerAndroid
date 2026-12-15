@@ -313,14 +313,16 @@ private val red = Color.rgb(230, 55, 65)
         // account changes on this device, clear the previous account's local
         // profile cache before reading the new account's cloud copy.
         val previousUid = prefs.getString("profile_sync_uid", null)
-        if (previousUid != null && previousUid != user.uid) {
-            prefs.edit()
-                .putString("profiles", "[]")
-                .remove("profile_picture_uri_local")
-                .remove("signature_uri_local")
+        if (previousUid != user.uid) {
+            val editor = prefs.edit()
                 .remove("profile_picture_cloud_b64")
                 .remove("signature_cloud_b64")
-                .apply()
+            if (previousUid != null) {
+                editor.putString("profiles", "[]")
+                    .remove("profile_picture_uri_local")
+                    .remove("signature_uri_local")
+            }
+            editor.apply()
         }
 
         db.collection("users")
