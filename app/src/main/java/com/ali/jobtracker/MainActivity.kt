@@ -2170,13 +2170,10 @@ private fun showHome() {
         profileBox.addView(sameAddress)
         addLabeledField(profileBox, "Permanent Address", permanent)
         content.addView(profileBox)
-        lateinit var saveProfileButton: Button
-        lateinit var editProfileButton: Button
-        editProfileButton = button("✎ Edit Profile Details") {
+        var saveProfileButton: Button? = null
+        val editProfileButton = button("✎ Edit Profile Details") {
             profileBox.visibility = View.VISIBLE
-            editProfileButton.text = "Profile editing"
-            editProfileButton.isEnabled = false
-            saveProfileButton.visibility = View.VISIBLE
+            saveProfileButton?.visibility = View.VISIBLE
         }.apply {
             setTextColor(Color.rgb(35, 99, 173))
             background = rounded(Color.rgb(229, 241, 255), 12)
