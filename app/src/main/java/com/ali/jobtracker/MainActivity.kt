@@ -2522,14 +2522,16 @@ private fun showHome() {
         fun isSchoolExam(value: String) = value.startsWith("JSC") || value.startsWith("SSC") || value.startsWith("HSC")
         fun updateBoardInput(value: String) {
             val schoolExam = isSchoolExam(value)
+            boardTitle.visibility = if (schoolExam) View.VISIBLE else View.GONE
             board.visibility = if (schoolExam) View.VISIBLE else View.GONE
+            boardOtherTitle.visibility = if (schoolExam) View.GONE else View.VISIBLE
             boardOther.visibility = if (schoolExam) View.GONE else View.VISIBLE
         }
 
         val groupOptions = listOf("Select Group", "Science", "Arts", "Commerce")
-        addTitle("Group")
+        val groupTitle = addTitle("Group")
         val group = styledSpinner(groupOptions, record.optString("subject"), Color.rgb(246, 240, 255))
-        addTitle("Subject")
+        val subjectTitle = addTitle("Subject")
         val subject = editField("Subject").apply { setText(record.optString("subject")) }
         panel.addView(subject)
 
@@ -2539,10 +2541,8 @@ private fun showHome() {
             group.visibility = if (hasGroup) View.VISIBLE else View.GONE
             // SSC/HSC use Group, JSC has neither Group nor Subject.
             subject.visibility = if (!isJsc && !hasGroup) View.VISIBLE else View.GONE
-            panel.getChildAt(panel.indexOfChild(group) - 1)?.visibility =
-                if (hasGroup) View.VISIBLE else View.GONE
-            panel.getChildAt(panel.indexOfChild(subject) - 1)?.visibility =
-                if (!isJsc && !hasGroup) View.VISIBLE else View.GONE
+            groupTitle.visibility = if (hasGroup) View.VISIBLE else View.GONE
+            subjectTitle.visibility = if (!isJsc && !hasGroup) View.VISIBLE else View.GONE
         }
         updateBoardInput(degree.selectedItem?.toString().orEmpty())
         updateGroupInput(degree.selectedItem?.toString().orEmpty())
