@@ -1,4 +1,4 @@
-name: Publish signed ALI JOBMATE release
+name: Publish signed Ali Jobmate release
 
 on:
   workflow_dispatch:
@@ -68,8 +68,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag }}
-          name: ALI JOBMATE ${{ inputs.release_tag }}
-          body: "Signed ALI JOBMATE Android release."
+          name: Ali Jobmate ${{ inputs.release_tag }}
+          body: "Signed Ali Jobmate Android release."
           files: app/build/outputs/apk/release/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

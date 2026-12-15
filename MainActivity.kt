@@ -1,4 +1,4 @@
-package com.ali.jobtracker
+package com.ali.jobmate
 
 import android.app.Activity
 import android.os.Bundle

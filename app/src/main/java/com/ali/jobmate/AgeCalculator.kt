@@ -1,4 +1,4 @@
-package com.ali.jobtracker
+package com.ali.jobmate
 
 import java.util.Calendar
 import java.util.Date

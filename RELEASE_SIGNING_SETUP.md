@@ -17,7 +17,7 @@ To enable signed release publishing:
    - `ALI_RELEASE_STORE_PASSWORD`
    - `ALI_RELEASE_KEY_ALIAS`
    - `ALI_RELEASE_KEY_PASSWORD`
-4. Run **Actions → Publish signed ALI JOBMATE release**, provide a release tag
+4. Run **Actions → Publish signed Ali Jobmate release**, provide a release tag
    such as `v2.2`, and confirm the workflow verifies the APK signature.
 
 Never commit the keystore, its passwords, or Base64 keystore content to the repo.

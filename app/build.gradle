@@ -10,7 +10,7 @@ def releaseKeyAliasValue = System.getenv('ALI_RELEASE_KEY_ALIAS')
 def releaseKeyPasswordValue = System.getenv('ALI_RELEASE_KEY_PASSWORD')
 
 android {
-    namespace 'com.ali.jobtracker'
+    namespace 'com.ali.jobmate'
     compileSdk 35
 
     signingConfigs {
@@ -45,7 +45,7 @@ android {
     }
 
     defaultConfig {
-        applicationId 'com.ali.jobtracker'
+        applicationId 'com.ali.jobmate'
         minSdk 23
         targetSdk 34
         versionCode 8

@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:216806166625:android:5b84edb93aef30a0dada20",
         "android_client_info": {
-          "package_name": "com.ali.jobtracker"
+          "package_name": "com.ali.jobmate"
         }
       },
       "oauth_client": [
@@ -17,7 +17,7 @@
           "client_id": "216806166625-itbgv7lccsjimebcvgiclt426jca2eq0.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.ali.jobtracker",
+            "package_name": "com.ali.jobmate",
             "certificate_hash": "16ccaf68c9490152d4731d28054c66cfd8caecf1"
           }
         },
@@ -25,7 +25,7 @@
           "client_id": "216806166625-n7io9n68tiu78u13o6frv1t0chvlihmv.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.ali.jobtracker",
+            "package_name": "com.ali.jobmate",
             "certificate_hash": "b25dbec8c6e7e5fef5e28011608ddf98020ab67c"
           }
         },

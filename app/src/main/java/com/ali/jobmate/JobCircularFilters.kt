@@ -1,4 +1,4 @@
-package com.ali.jobtracker
+package com.ali.jobmate
 
 import org.json.JSONObject
 import java.util.Locale
