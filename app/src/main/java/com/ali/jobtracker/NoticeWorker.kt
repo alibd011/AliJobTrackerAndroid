@@ -1573,7 +1573,7 @@ class NoticeWorker(
             }
 
             val notification = builder
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(R.drawable.ic_notification_ali_jobmate)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(
