@@ -614,20 +614,20 @@ private fun showEmailLogin() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(6, 18, 6, 24)
+        setPadding(10, 12, 10, 18)
     }
 
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        setPadding(20, 26, 20, 30)
+        setPadding(18, 18, 18, 20)
         background = rounded(navy, 28)
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-    header.addView(logo, LinearLayout.LayoutParams(76, 76))
+    header.addView(logo, LinearLayout.LayoutParams(62, 62))
     header.addView(label("ALI JOBMATE", 27f, white, true))
     header.addView(label("Find • Apply • Track", 14f, white, false))
     val headerParams = LinearLayout.LayoutParams(-1, -2)
@@ -635,11 +635,11 @@ private fun showEmailLogin() {
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(8, 24, 8, 22)
+        setPadding(14, 18, 14, 18)
         background = rounded(white, 24)
     }
-    card.addView(centerLabel("Welcome Back!", 27f, ink, true))
-    card.addView(centerLabel("Login to continue to your account", 14f, muted, false))
+    card.addView(centerLabel("Welcome Back!", 25f, ink, true))
+    card.addView(centerLabel("Login to continue to your account", 13f, muted, false))
 
     val email = authField("✉", "Email Address")
     email.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
@@ -782,20 +782,20 @@ private fun showCreateAccount() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(12, 18, 12, 24)
+        setPadding(10, 12, 10, 18)
     }
 
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        setPadding(20, 24, 20, 28)
+        setPadding(18, 18, 18, 20)
         background = rounded(navy, 28)
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-    header.addView(logo, LinearLayout.LayoutParams(70, 70))
+    header.addView(logo, LinearLayout.LayoutParams(62, 62))
     header.addView(label("ALI JOBMATE", 25f, white, true))
     header.addView(label("Find • Apply • Track", 14f, white, false))
     centerAllNonButtonText(header)
@@ -804,10 +804,10 @@ private fun showCreateAccount() {
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(12, 24, 12, 22)
+        setPadding(14, 18, 14, 18)
         background = rounded(white, 24)
     }
-    card.addView(centerLabel("Create Account", 27f, ink, true))
+    card.addView(centerLabel("Create Account", 25f, ink, true))
     card.addView(centerLabel("Start your job tracking journey", 14f, muted, false))
 
     val email = authField("✉", "Email Address")
@@ -889,12 +889,12 @@ private fun authField(icon: String, hintText: String): EditText {
         setHorizontallyScrolling(true)
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         includeFontPadding = true
-        minHeight = dp(68)
-        setPadding(dp(16), dp(12), dp(16), dp(12))
+        minHeight = dp(58)
+        setPadding(dp(14), dp(10), dp(14), dp(10))
         background = rounded(Color.rgb(247, 249, 255), dp(14))
         setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
-        val params = LinearLayout.LayoutParams(-1, dp(68))
-        params.bottomMargin = dp(14)
+        val params = LinearLayout.LayoutParams(-1, dp(58))
+        params.bottomMargin = dp(10)
         layoutParams = params
     }
 }
@@ -2968,21 +2968,26 @@ private fun showHome() {
             background = rounded(Color.WHITE, 16)
         }
         val summaryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun metric(value: String, title: String): LinearLayout {
+        fun metric(value: String, title: String, icon: String): LinearLayout {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                addView(centerLabel(value, 23f, navy, true))
-                addView(centerLabel(title, 11f, muted, false))
+                setPadding(6, 10, 6, 10)
+                background = rounded(Color.rgb(250, 252, 255), 14).apply {
+                    setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(224, 233, 248))
+                }
+                addView(centerLabel(icon, 20f, navyLight, true))
+                addView(centerLabel(value, 22f, ink, true))
+                addView(centerLabel(title, 10f, muted, false))
             }
         }
-        summaryRow.addView(metric(saved.length().toString(), "Saved Jobs"), LinearLayout.LayoutParams(0, -2, 1f))
-        summaryRow.addView(metric(apps.length().toString(), "Applications"), LinearLayout.LayoutParams(0, -2, 1f))
+        summaryRow.addView(metric(saved.length().toString(), "Saved Jobs", "▮"), LinearLayout.LayoutParams(0, -2, 1f))
+        summaryRow.addView(metric(apps.length().toString(), "Applications", "▤"), LinearLayout.LayoutParams(0, -2, 1f))
         val examCount = (0 until apps.length()).count { i ->
             val d = apps.optJSONObject(i)?.optString("examDate").orEmpty()
             d.isNotBlank() && d != "Not announced"
         }
-        summaryRow.addView(metric(examCount.toString(), "Exam Pending"), LinearLayout.LayoutParams(0, -2, 1f))
+        summaryRow.addView(metric(examCount.toString(), "Exam Pending", "◷"), LinearLayout.LayoutParams(0, -2, 1f))
         summary.addView(summaryRow)
         content.addView(summary)
 
@@ -2993,8 +2998,8 @@ private fun showHome() {
             v.setTextColor(if (active) Color.WHITE else navy)
             v.background = rounded(if (active) Color.rgb(20, 105, 220) else Color.rgb(233, 241, 252), 18)
         }
-        val savedTab = button("Saved Jobs (\${saved.length()})") {}
-        val appliedTab = button("My Applications (\${apps.length()})") {}
+        val savedTab = button("▣  Saved Jobs  (" + saved.length() + ")") {}
+        val appliedTab = button("▤  My Applications  (" + apps.length() + ")") {}
         var selected = "saved"
         fun render() {
             savedList.visibility = if (selected == "saved") View.VISIBLE else View.GONE
