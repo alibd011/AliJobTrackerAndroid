@@ -41,6 +41,14 @@ internal object PostDesignationMatcher {
         if (normalizedPost == normalize("সহকারী শিক্ষক")) {
             terms.add("assistant teacher")
             terms.add("assistant teachers")
+        } else if (normalizedPost.contains(normalize("সহকারী শিক্ষক")) &&
+            preschoolTerms.any { normalizedPost.contains(normalize(it)) }) {
+            // Permit the same specialized designation when the official notice
+            // is published in English, without broadening it to generic teacher notices.
+            terms.add("assistant teacher pre school")
+            terms.add("assistant teacher preschool")
+            terms.add("assistant teacher pre primary")
+            terms.add("assistant teacher preprimary")
         }
 
         fun exactRolePhrase(term: String): Boolean {
