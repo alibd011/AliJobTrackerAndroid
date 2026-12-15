@@ -1,5 +1,5 @@
 
-name: Build ALI JOBMATE APK
+name: Build Ali Jobmate APK
 
 on:
   push:

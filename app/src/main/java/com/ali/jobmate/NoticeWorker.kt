@@ -1,5 +1,5 @@
 
-package com.ali.jobtracker
+package com.ali.jobmate
 
 import android.Manifest
 import android.app.Notification
@@ -82,7 +82,7 @@ class NoticeWorker(
                 .build()
             val channel = NotificationChannel(
                 currentChannelId(context),
-                "ALI JOBMATE Alerts",
+                "Ali Jobmate Alerts",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Job exam, result and notice notifications"

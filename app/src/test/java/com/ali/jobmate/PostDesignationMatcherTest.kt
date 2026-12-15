@@ -1,4 +1,4 @@
-package com.ali.jobtracker
+package com.ali.jobmate
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

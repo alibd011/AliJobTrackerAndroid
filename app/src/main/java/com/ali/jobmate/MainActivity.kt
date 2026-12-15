@@ -1,4 +1,4 @@
-package com.ali.jobtracker
+package com.ali.jobmate
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -516,7 +516,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
         if (!canAskAgain && Build.VERSION.SDK_INT >= 33) {
             AlertDialog.Builder(this)
                 .setTitle("Notifications are disabled")
-                .setMessage("To receive exam, application deadline and job notice alerts, allow notifications for ALI JOBMATE in Android Settings.")
+                .setMessage("To receive exam, application deadline and job notice alerts, allow notifications for Ali Jobmate in Android Settings.")
                 .setNegativeButton("Later", null)
                 .setPositiveButton("Open Settings") { _, _ ->
                     try {
@@ -612,7 +612,7 @@ private fun showLogin() {
 
     page.addView(logo, LinearLayout.LayoutParams(125, 125))
 
-    page.addView(label("ALI JOBMATE", 32f, navy, true))
+    page.addView(label("Ali Jobmate", 32f, navy, true))
     page.addView(label(
         "Track • Apply • Get Notified",
         16f, ink, true
@@ -694,7 +694,7 @@ private fun showEmailLogin() {
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
     header.addView(logo, LinearLayout.LayoutParams(62, 62))
-    header.addView(label("ALI JOBMATE", 25f, white, true))
+    header.addView(label("Ali Jobmate", 25f, white, true))
     header.addView(label("Find • Apply • Track", 14f, white, false))
     val headerParams = LinearLayout.LayoutParams(-1, -2)
     headerParams.bottomMargin = 18
@@ -862,7 +862,7 @@ private fun showCreateAccount() {
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
     header.addView(logo, LinearLayout.LayoutParams(62, 62))
-    header.addView(label("ALI JOBMATE", 25f, white, true))
+    header.addView(label("Ali Jobmate", 25f, white, true))
     header.addView(label("Find • Apply • Track", 14f, white, false))
     centerAllNonButtonText(header)
     val headerParams = LinearLayout.LayoutParams(-1, -2)
@@ -1060,7 +1060,7 @@ val menuButton = TextView(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        drawerTop.addView(label("ALI JOBMATE", 19f, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
+        drawerTop.addView(label("Ali Jobmate", 19f, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
         val closeButton = TextView(this@MainActivity).apply {
             text = "×"
             textSize = 28f
@@ -1220,7 +1220,7 @@ val titleBox = LinearLayout(this).apply {
 }
 
 titleBox.addView(label(
-    "ALI JOBMATE",
+    "Ali Jobmate",
     22f,
     white,
     true
@@ -1689,10 +1689,10 @@ private fun showHome() {
                 if (updateDialogShowing || isFinishing) return@runOnUiThread
                 updateDialogShowing = true
                 val message = releaseNotes.substringBefore("\n\n").ifBlank {
-                    "A new version of ALI JOBMATE is available."
+                    "A new version of Ali Jobmate is available."
                 }
                 val dialog = AlertDialog.Builder(this)
-                    .setTitle("ALI JOBMATE Update")
+                    .setTitle("Ali Jobmate Update")
                     .setMessage("Version $latestVersion is available.\n\n$message")
                     .setPositiveButton("Update Now") { _, _ ->
                         try {
@@ -1732,11 +1732,11 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showAbout() {
-        heading("About ALI JOBMATE")
-        paragraph("ALI JOBMATE helps you organize job applications, track notices and prepare for your career.")
+        heading("About Ali Jobmate")
+        paragraph("Ali Jobmate helps you organize job applications, track notices and prepare for your career.")
 
         val card = verticalCard()
-        card.addView(centerLabel("ALI JOBMATE", 23f, navy, true))
+        card.addView(centerLabel("Ali Jobmate", 23f, navy, true))
         card.addView(centerLabel("Find • Apply • Track", 15f, ink, true))
         card.addView(centerLabel("Keep your profile and application details together, view job-related notices, and use Job Builder tools.", 14f, muted, false))
         content.addView(card)
@@ -2166,7 +2166,7 @@ private fun showHome() {
             }
             if (!loaded && isSignature) {
                 val defaultSignature = TextView(this).apply {
-                    text = "ALI JOBMATE"
+                    text = "Ali Jobmate"
                     textSize = 19f
                     typeface = Typeface.create("cursive", Typeface.BOLD_ITALIC)
                     gravity = Gravity.CENTER
@@ -4367,11 +4367,11 @@ private fun showHome() {
                 if (silentOverride.isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                     if (!manager.isNotificationPolicyAccessGranted) {
-                        toast("Allow ALI JOBMATE on the next screen if you want DND bypass.")
+                        toast("Allow Ali Jobmate on the next screen if you want DND bypass.")
                         try {
                             startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                         } catch (_: Exception) {
-                            toast("Open phone Settings and allow Do Not Disturb access for ALI JOBMATE.")
+                            toast("Open phone Settings and allow Do Not Disturb access for Ali Jobmate.")
                         }
                     }
                 }
@@ -4951,7 +4951,7 @@ private fun showHome() {
         val prefix = if (isSignature) "SIGNATURE_300x80" else "PHOTO_300x300"
         val outputName = "ALI_JOBMATE_" + prefix + "_" + System.currentTimeMillis() + ".jpg"
         val savedUriString = MediaStore.Images.Media.insertImage(
-            contentResolver, bitmap, outputName, "ALI JOBMATE " + prefix
+            contentResolver, bitmap, outputName, "Ali Jobmate " + prefix
         ) ?: throw IllegalStateException("Could not save selected image.")
         val savedUri = Uri.parse(savedUriString)
         val updatedProfile = profile()

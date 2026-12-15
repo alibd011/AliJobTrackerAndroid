@@ -1,6 +1,6 @@
 # Firebase Firestore security setup
 
-ALI JOBMATE stores only the signed-in user's profile/education document and the
+Ali Jobmate stores only the signed-in user's profile/education document and the
 profile-photo/signature image documents in Firestore. Applications, saved jobs,
 notice history and reminder state remain on the device.
 
