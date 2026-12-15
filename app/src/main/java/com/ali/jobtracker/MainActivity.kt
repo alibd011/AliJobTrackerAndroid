@@ -1181,6 +1181,7 @@ root.addView(header)
             "Profile" -> showProfile()
             "Congratulations" -> showCongratulations()
             "Jobs" -> showJobs()
+            "Saved" -> showSaved()
             "Job Circulars" -> showJobCirculars()
             "Notices" -> showNotices()
             "Exam Schedule" -> showExamSchedule()
@@ -1522,14 +1523,14 @@ private fun showHome() {
         val pages = listOf(
             Triple("Home", android.R.drawable.ic_menu_view, "Home"),
             Triple("Job Circulars", android.R.drawable.ic_menu_search, "Jobs"),
-            Triple("Jobs", android.R.drawable.ic_menu_agenda, "Saved"),
+            Triple("Saved", android.R.drawable.ic_menu_agenda, "Saved"),
             Triple("Notices", android.R.drawable.ic_popup_reminder, "Notice"),
             Triple("Profile", android.R.drawable.ic_menu_myplaces, "Profile")
         )
         pages.forEach { (page, iconRes, title) ->
             val active = when (title) {
                 "Jobs" -> currentPage == "Job Circulars"
-                "Saved" -> currentPage == "Jobs"
+                "Saved" -> currentPage == "Saved"
                 else -> currentPage == page
             }
             val item = LinearLayout(this).apply {
@@ -2781,6 +2782,133 @@ private fun showHome() {
     // JOB APPLICATIONS
     // --------------------------------------------------
 
+    private fun savedCirculars(): JSONArray {
+        return try { JSONArray(prefs.getString("saved_jobs", "[]")) } catch (_: Exception) { JSONArray() }
+    }
+
+    private fun showSaved() {
+        heading("Saved & Applications")
+        val saved = savedCirculars()
+        val apps = applications()
+        val summary = verticalCard().apply {
+            setPadding(14, 14, 14, 14)
+            background = rounded(Color.WHITE, 16)
+        }
+        val summaryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun metric(value: String, title: String): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                addView(centerLabel(value, 23f, navy, true))
+                addView(centerLabel(title, 11f, muted, false))
+            }
+        }
+        summaryRow.addView(metric(saved.length().toString(), "Saved Jobs"), LinearLayout.LayoutParams(0, -2, 1f))
+        summaryRow.addView(metric(apps.length().toString(), "Applications"), LinearLayout.LayoutParams(0, -2, 1f))
+        val examCount = (0 until apps.length()).count { i ->
+            val d = apps.optJSONObject(i)?.optString("examDate").orEmpty()
+            d.isNotBlank() && d != "Not announced"
+        }
+        summaryRow.addView(metric(examCount.toString(), "Exam Pending"), LinearLayout.LayoutParams(0, -2, 1f))
+        summary.addView(summaryRow)
+        content.addView(summary)
+
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun styleTab(v: TextView, active: Boolean) {
+            v.setTextColor(if (active) Color.WHITE else navy)
+            v.background = rounded(if (active) Color.rgb(20, 105, 220) else Color.rgb(233, 241, 252), 18)
+        }
+        val savedTab = button("Saved Jobs (\${saved.length()})") {}
+        val appliedTab = button("My Applications (\${apps.length()})") {}
+        var selected = "saved"
+        fun render() {
+            savedList.visibility = if (selected == "saved") View.VISIBLE else View.GONE
+            appList.visibility = if (selected == "applied") View.VISIBLE else View.GONE
+            styleTab(savedTab, selected == "saved")
+            styleTab(appliedTab, selected == "applied")
+        }
+        savedTab.setOnClickListener { selected = "saved"; render() }
+        appliedTab.setOnClickListener { selected = "applied"; render() }
+        tabs.addView(savedTab, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 5 })
+        tabs.addView(appliedTab, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 5 })
+        content.addView(tabs)
+        content.addView(savedList)
+        content.addView(appList)
+
+        if (saved.length() == 0) {
+            savedList.addView(label("এখনো কোনো সার্কুলার Save করা হয়নি। Jobs থেকে ☆ Save Circular চাপুন।", 13f, muted, false).apply { setPadding(8, 20, 8, 20) })
+        } else {
+            for (i in saved.length() - 1 downTo 0) {
+                val item = saved.optJSONObject(i) ?: continue
+                val card = verticalCard().apply { setPadding(13, 13, 13, 13); background = rounded(Color.WHITE, 15) }
+                card.addView(label(item.optString("title", "Job Circular"), 15f, ink, true))
+                card.addView(label("আবেদনের শেষ তারিখ: " + item.optString("applyDeadline", "উল্লেখ নেই"), 12f, muted, false))
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(button("Details & Apply ↗") {
+                    val link = item.optString("url")
+                    if (link.startsWith("http")) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                    else toast("Original circular link is unavailable.")
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 5 })
+                actions.addView(button("Remove") {
+                    val updated = JSONArray()
+                    for (j in 0 until saved.length()) if (j != i) updated.put(saved.optJSONObject(j))
+                    prefs.edit().putString("saved_jobs", updated.toString()).apply()
+                    showPage("Saved")
+                }.apply { setTextColor(Color.rgb(185, 55, 65)); background = rounded(Color.rgb(255, 238, 239), 10) },
+                    LinearLayout.LayoutParams(0, -2, 0.65f))
+                card.addView(actions)
+                savedList.addView(card)
+            }
+        }
+
+        if (apps.length() == 0) {
+            appList.addView(label("এখনো কোনো আবেদন যোগ করা হয়নি। My Applications থেকে Add Application করুন।", 13f, muted, false).apply { setPadding(8, 20, 8, 20) })
+        } else {
+            for (i in apps.length() - 1 downTo 0) {
+                val job = apps.optJSONObject(i) ?: continue
+                val card = verticalCard().apply { setPadding(13, 13, 13, 13); background = rounded(Color.WHITE, 15) }
+                card.addView(label(job.optString("post", "Job Application"), 15f, ink, true))
+                card.addView(label(job.optString("organization", "Organization"), 12f, muted, false))
+                val status = job.optString("resultStatus", "Awaiting").takeIf { it != "Awaiting" }
+                    ?: job.optString("status", "Applied")
+                card.addView(label("অবস্থা: " + status, 12f, Color.rgb(30, 115, 80), true))
+                card.addView(label("পরীক্ষা: " + job.optString("examDate").ifBlank { "তারিখ ঘোষণা হয়নি" }, 12f, muted, false))
+                val fee = job.optString("feeAmount").ifBlank { "উল্লেখ নেই" }
+                val feeStatus = job.optString("feeStatus").ifBlank { "Not set" }
+                card.addView(label("আবেদন ফি: " + fee + "    •    পেমেন্ট: " + feeStatus, 12f, ink, false))
+                card.addView(button("Manage Fee & Payment") {
+                    val amount = editField("যেমন: ১১২").apply { setText(job.optString("feeAmount")) }
+                    val transaction = editField("Transaction ID").apply { setText(job.optString("transactionId")) }
+                    val statuses = arrayOf("Not set", "Unpaid", "Paid", "Pending")
+                    val spinner = Spinner(this)
+                    spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, statuses)
+                    val oldStatus = job.optString("feeStatus", "Not set")
+                    spinner.setSelection(statuses.indexOf(oldStatus).takeIf { it >= 0 } ?: 0)
+                    val panel = verticalCard().apply { setPadding(12, 8, 12, 8) }
+                    panel.addView(label("Application Fee", 13f, ink, true)); panel.addView(amount)
+                    panel.addView(label("Payment Status", 13f, ink, true)); panel.addView(spinner)
+                    panel.addView(label("Transaction ID (optional)", 13f, ink, true)); panel.addView(transaction)
+                    AlertDialog.Builder(this).setTitle("Fee Tracker").setView(panel)
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Save") { _, _ ->
+                            job.put("feeAmount", amount.text.toString().trim())
+                            job.put("feeStatus", spinner.selectedItem?.toString() ?: "Not set")
+                            job.put("transactionId", transaction.text.toString().trim())
+                            apps.put(i, job)
+                            saveApplications(apps)
+                            showPage("Saved")
+                            toast("Payment information saved")
+                        }.show()
+                }.apply { textSize = 12f; setTextColor(Color.rgb(36, 98, 174)); background = rounded(Color.rgb(235, 244, 255), 10) })
+                appList.addView(card)
+            }
+        }
+        render()
+        content.addView(button("+ Add Application") { showPage("Jobs"); showAddJob() })
+    }
+
     private fun showJobs() {
         heading("Job Applications")
         paragraph("Manage your applications, exams and results in one place.")
@@ -3124,6 +3252,23 @@ private fun showHome() {
                 card.addView(row)
                 // Keep the application deadline directly under the title/button row.
                 card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
+                val alreadySaved = (0 until savedCirculars().length()).any { savedCirculars().optJSONObject(it)?.optString("url") == item.optString("url") }
+                card.addView(button(if (alreadySaved) "✓ Saved" else "☆ Save Circular") {
+                    if (alreadySaved) {
+                        toast("এই সার্কুলারটি Saved তালিকায় আছে")
+                    } else {
+                        val updated = savedCirculars()
+                        updated.put(JSONObject(item.toString()).put("savedAt", System.currentTimeMillis()))
+                        prefs.edit().putString("saved_jobs", updated.toString()).apply()
+                        toast("সার্কুলার Saved হয়েছে")
+                        showPage("Job Circulars")
+                    }
+                }.apply {
+                    textSize = 12f
+                    minHeight = (40 * resources.displayMetrics.density).toInt()
+                    setTextColor(Color.rgb(36, 98, 174))
+                    background = rounded(Color.rgb(239, 246, 255), 10)
+                })
                 listContainer.addView(card)
             }
             if (shown == 0) {
