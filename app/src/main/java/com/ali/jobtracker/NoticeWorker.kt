@@ -668,11 +668,18 @@ class NoticeWorker(
                     }
                 }
                 rowText += " " + link.select("img[alt]").joinToString(" ") { it.attr("alt") }
-                val linkHeading = link.text().trim()
-                    .ifBlank { link.attr("title").trim() }
-                    .ifBlank { link.attr("aria-label").trim() }
-                    .ifBlank { link.select("img[alt]").first()?.attr("alt").orEmpty().trim() }
-                    .ifBlank { rowTitle }
+                val headingCandidates = listOf(
+                    link.text().trim(),
+                    link.attr("title").trim(),
+                    link.attr("aria-label").trim(),
+                    link.select("img[alt]").first()?.attr("alt").orEmpty().trim(),
+                    rowTitle.trim()
+                ).filter { it.isNotBlank() }
+                // Some portals put the heading in the table row and label the
+                // clickable file link only as "View" or "Download".
+                val linkHeading = headingCandidates.firstOrNull {
+                    matchesPostAndResult(it, post)
+                } ?: headingCandidates.firstOrNull().orEmpty()
                 if (matchesPostAndResult(linkHeading, post) && organizationMatches(rowText)) {
                     addMatchedNotice(
                         linkHeading,
@@ -697,8 +704,9 @@ class NoticeWorker(
                         organizationMatches(rowText + " " + ocrText)
                     ) {
                         val titleFromOcr = ocrText.lines()
-                            .firstOrNull { it.isNotBlank() }
+                            .firstOrNull { it.isNotBlank() && matchesPostAndResult(it, post) }
                             ?.take(150)
+                            ?: rowTitle.takeIf { it.isNotBlank() && matchesPostAndResult(it, post) }
                             ?: "$post - OCR notice"
                         addMatchedNotice(
                             titleFromOcr,
