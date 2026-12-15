@@ -260,6 +260,7 @@ class NoticeWorker(
             val applications = readLocalArray("applications")
                 .map { it.toMutableMap() }.toMutableList()
             val existingNotifications = readLocalArray("notifications").toMutableList()
+            checkUpcomingReminders(applications, existingNotifications)
 
             val knownKeys = mutableSetOf<String>()
 
@@ -478,6 +479,110 @@ class NoticeWorker(
         }
 
         return result
+    }
+
+    // --------------------------------------------------
+    // LOCAL APPLICATION & CIRCULAR REMINDERS
+    // --------------------------------------------------
+
+    private fun checkUpcomingReminders(
+        applications: List<MutableMap<String, Any>>,
+        existingNotifications: MutableList<Map<String, Any>>
+    ) {
+        val todayCalendar = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val sentKeys = (prefs.getStringSet("sent_reminder_keys", emptySet()) ?: emptySet()).toMutableSet()
+        val newReminderRows = mutableListOf<Map<String, Any>>()
+
+        fun daysUntil(rawDate: String): Int? {
+            val date = parseDate(rawDate) ?: parseDateFromText(rawDate) ?: return null
+            val target = java.util.Calendar.getInstance().apply {
+                time = date
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            return ((target.timeInMillis - todayCalendar.timeInMillis) / 86_400_000L).toInt()
+        }
+
+        fun remind(keyBase: String, title: String, message: String, url: String, days: Int, organization: String, post: String) {
+            if (days !in listOf(7, 3, 1, 0)) return
+            val key = "$" + "keyBase|$" + "days"
+            if (!sentKeys.add(key)) return
+            val label = when (days) {
+                7 -> "৭ দিন বাকি"
+                3 -> "৩ দিন বাকি"
+                1 -> "আগামীকাল"
+                else -> "আজ"
+            }
+            val fullMessage = "$" + "message — $" + "label"
+            sendNotification(title, fullMessage, url)
+            newReminderRows.add(
+                mapOf(
+                    "title" to title,
+                    "message" to fullMessage,
+                    "url" to url,
+                    "type" to "REMINDER",
+                    "applicationId" to keyBase,
+                    "date" to today(),
+                    "organization" to organization,
+                    "post" to post,
+                    "read" to "false"
+                )
+            )
+        }
+
+        for (job in applications) {
+            if (job["trackingClosed"]?.toString().equals("true", true)) continue
+            val organization = job["organization"]?.toString().orEmpty()
+            val post = job["post"]?.toString().orEmpty()
+            val examDate = job["examDate"]?.toString().orEmpty()
+            val url = job["noticeUrl"]?.toString()?.takeIf { isSafeHttpUrl(it) }
+                ?: job["url"]?.toString()?.takeIf { isSafeHttpUrl(it) }
+                ?: "https://teletalk.com.bd"
+            val days = daysUntil(examDate)
+            if (days != null && days in 0..7) {
+                remind(
+                    "exam|" + (job["applicationId"] ?: organization + "|" + post) + "|" + examDate,
+                    "পরীক্ষার Reminder: $" + "post",
+                    "$" + "organization প্রতিষ্ঠানের $" + "post পদের পরীক্ষা",
+                    url,
+                    days,
+                    organization,
+                    post
+                )
+            }
+        }
+
+        val circulars = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+        for (i in 0 until circulars.length()) {
+            val item = circulars.optJSONObject(i) ?: continue
+            val deadline = item.optString("applyDeadline")
+            val days = daysUntil(deadline) ?: continue
+            if (days !in 0..7) continue
+            val title = item.optString("title").ifBlank { "চাকরির আবেদন" }
+            val url = item.optString("url").takeIf { isSafeHttpUrl(it) } ?: "https://teletalk.com.bd"
+            remind(
+                "deadline|$" + "url|$" + "deadline",
+                "আবেদনের শেষ সময়: $" + "title",
+                "চাকরির আবেদনের শেষ তারিখ $" + "deadline",
+                url,
+                days,
+                item.optString("source"),
+                title
+            )
+        }
+
+        if (newReminderRows.isNotEmpty()) {
+            existingNotifications.addAll(0, newReminderRows)
+            saveLocalArray("notifications", existingNotifications)
+        }
+        prefs.edit().putStringSet("sent_reminder_keys", sentKeys).apply()
     }
 
     // --------------------------------------------------
