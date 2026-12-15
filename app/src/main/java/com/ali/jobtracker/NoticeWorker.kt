@@ -29,10 +29,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.google.android.gms.tasks.Tasks
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
@@ -145,14 +141,6 @@ class NoticeWorker(
             "ali_job_tracker",
             Context.MODE_PRIVATE
         )
-    }
-
-    private val auth by lazy {
-        FirebaseAuth.getInstance()
-    }
-
-    private val db by lazy {
-        FirebaseFirestore.getInstance()
     }
 
     private val client = OkHttpClient.Builder()
