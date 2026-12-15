@@ -220,7 +220,7 @@ class NoticeWorker(
             if (publishDate.before(earliest) || publishDate.after(today) || endDate.before(today)) return
             val cleanUrl = url.trim()
             val cleanTitle = title.trim().replace(Regex("\\s+"), " ")
-            if (cleanTitle.length < 4 || !cleanUrl.startsWith("https://") || !seen.add(cleanUrl)) return
+            if (cleanTitle.length < 4 || !(cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")) || !seen.add(cleanUrl)) return
             items.put(JSONObject().apply {
                 put("source", source)
                 put("title", cleanTitle.take(180))
