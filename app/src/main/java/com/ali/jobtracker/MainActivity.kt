@@ -3404,7 +3404,7 @@ private fun showHome() {
                     "recruitment", "job circular", "non-cadre").any { rowText.contains(it, true) }
                 if (!isRecruitment) continue
                 val title = cells.getOrNull(1)?.text().orEmpty()
-                val published = cells.lastOrNull()?.text().orEmpty()
+                val published = cells.getOrNull(5)?.text().orEmpty()
                 val deadlineMatch = Regex("(?i)(?:আবেদনের শেষ তারিখ|আবেদনের সময়সীমা|আবেদনের সময়সীমা|application deadline|last date to apply|deadline)\\s*[:：-]?\\s*([^।|;]{3,45})")
                     .find(rowText)
                 val deadline = deadlineMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
