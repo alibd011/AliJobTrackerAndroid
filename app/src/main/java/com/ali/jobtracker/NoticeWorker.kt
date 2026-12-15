@@ -877,61 +877,9 @@ class NoticeWorker(
     }
 
     private fun matchesPostAndResult(text: String, post: String): Boolean {
+        if (!PostDesignationMatcher.matches(text, post)) return false
         val normalized = normalize(text)
-        val normalizedPost = normalize(post)
-        if (normalizedPost.isBlank()) return false
-        val postTerms = mutableListOf(normalizedPost)
-        if (normalizedPost.contains(normalize("সহকারী শিক্ষক"))) {
-            postTerms.add("assistant teacher")
-            postTerms.add("assistant teachers")
-        }
-        val roleModifiersBefore = setOf(
-            "senior", "junior", "chief", "deputy", "additional", "assistant",
-            "associate", "principal", "head", "lead", "sub", "trainee",
-            "primary", "secondary", "preschool", "preprimary", "pre",
-            "প্রধান", "জ্যেষ্ঠ", "সিনিয়র", "সিনিয়র", "জুনিয়র", "জুনিয়র",
-            "প্রাথমিক", "মাধ্যমিক", "প্রি", "প্রাক", "উপ", "অতিরিক্ত", "সহকারী"
-        )
-        val roleModifiersAfter = setOf(
-            "senior", "junior", "grade", "level", "primary", "secondary",
-            "preschool", "pre", "preprimary", "cum", "computer", "typist",
-            "accounts", "cash", "store", "field", "project", "trainee",
-            "temporary", "contract", "প্রাথমিক", "মাধ্যমিক", "উচ্চ", "প্রি",
-            "প্রাক", "বিশেষ", "কাম", "কম্পিউটার", "মুদ্রাক্ষরিক", "হিসাব",
-            "ক্যাশ", "স্টোর", "প্রকল্প", "চুক্তিভিত্তিক", "অস্থায়ী", "অস্থায়ী"
-        )
-        fun exactRolePhrase(term: String): Boolean {
-            var index = normalized.indexOf(term)
-            while (index >= 0) {
-                val end = index + term.length
-                val leftBoundary = index == 0 || normalized[index - 1] == ' '
-                val rightBoundary = end == normalized.length || normalized[end] == ' '
-                if (leftBoundary && rightBoundary) {
-                    val preceding = normalized.substring(0, index).trim().substringAfterLast(' ')
-                    val following = normalized.substring(end).trim().substringBefore(' ')
-                    if (preceding !in roleModifiersBefore && following !in roleModifiersAfter) return true
-                }
-                index = normalized.indexOf(term, index + 1)
-            }
-            return false
-        }
-        val postMatches = postTerms.any { exactRolePhrase(it) }
-        if (!postMatches) return false
 
-        // Do not let a generic "সহকারী শিক্ষক" application pick up a
-        // specialized preschool/pre-primary teacher notice.
-        val isGenericAssistantTeacher = normalizedPost == normalize("সহকারী শিক্ষক") ||
-            normalizedPost == normalize("Assistant Teacher")
-        if (isGenericAssistantTeacher) {
-            val specializedTeacherTerms = listOf(
-                "প্রি স্কুল", "প্রি প্রাইমারি", "প্রাক প্রাথমিক",
-                "preschool", "pre school", "pre primary", "pre-primary"
-            )
-            if (specializedTeacherTerms.any { normalized.contains(normalize(it)) }) return false
-        }
-
-        // Match application-stage, exam-stage, viva/interview and result updates
-        // in both English and Bangla. Keep the user's saved post-name match above.
         val updateTerms = listOf(
             // Application / registration / correction / deadline
             "apply", "applied", "applicant", "applicants", "application",
