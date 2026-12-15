@@ -165,7 +165,7 @@ class NoticeWorker(
     // Refresh public job circular cache in the background; this does not post notifications.
     private fun refreshJobCircularCacheIfDue() {
         val lastSync = prefs.getLong("last_circular_sync_time", 0L)
-        if (System.currentTimeMillis() - lastSync < 6 * 60 * 60 * 1000L) return
+        if (System.currentTimeMillis() - lastSync < 15 * 60 * 1000L) return
         val items = JSONArray()
         val seen = mutableSetOf<String>()
 
