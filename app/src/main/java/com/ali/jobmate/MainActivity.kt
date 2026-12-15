@@ -118,6 +118,8 @@ class MainActivity : Activity() {
     private var pendingResizeWidth = 0
     private var pendingResizeHeight = 0
     private var pendingResizeLabel = "Image"
+    private var appLockAuthenticated = false
+    private var appLockPromptVisible = false
 
     private val isDarkMode: Boolean get() = prefs.getBoolean("dark_mode", false)
     private val navy: Int get() = if (isDarkMode) Color.rgb(164, 145, 255) else Color.rgb(79, 57, 179)
@@ -530,6 +532,20 @@ override fun onCreate(savedInstanceState: Bundle?) {
         Handler(Looper.getMainLooper()).postDelayed({
             if (!isFinishing) showPage("Home")
         }, 850)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::auth.isInitialized && prefs.getBoolean("app_lock_enabled", false) && !appLockAuthenticated) {
+            showAppUnlockDialog()
+        }
+    }
+
+    override fun onPause() {
+        if (::auth.isInitialized && prefs.getBoolean("app_lock_enabled", false)) {
+            appLockAuthenticated = false
+        }
+        super.onPause()
     }
 
     // --------------------------------------------------
@@ -1896,6 +1912,20 @@ private fun showHome() {
         }
         security.addView(label("অ্যাকাউন্ট ও নিরাপত্তা", 15f, ink, true))
         security.addView(label("অ্যাপের সংরক্ষিত স্থানীয় তথ্য Android Keystore-সুরক্ষিত এনক্রিপ্টেড স্টোরেজে রাখা হয়।", 12f, muted, false))
+        val lockRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        lockRow.addView(label("অ্যাপ লক (PIN)", 14f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val lockSwitch = Switch(this).apply {
+            isChecked = prefs.getBoolean("app_lock_enabled", false)
+        }
+        lockSwitch.setOnCheckedChangeListener { _, enabled ->
+            if (enabled) showPinSetupDialog(lockSwitch) else showPinDisableDialog(lockSwitch)
+        }
+        lockRow.addView(lockSwitch)
+        security.addView(lockRow)
+        security.addView(label("ডিফল্টে বন্ধ। চালু করলে অ্যাপ খুলতে PIN লাগবে। PIN এনক্রিপ্টেড স্টোরেজে hash আকারে থাকে।", 11f, muted, false))
         content.addView(security)
         val user = auth.currentUser
         if (user != null && !user.isAnonymous) {
@@ -1942,6 +1972,117 @@ private fun showHome() {
                     }
                 }.addOnFailureListener { toast("ক্লাউড ডেটা মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।") }
             }.addOnFailureListener { toast("অ্যাকাউন্ট ডেটা যাচাই করা যায়নি। ইন্টারনেট পরীক্ষা করুন।") }
+    }
+
+    private fun pinHash(pin: String, salt: ByteArray): String {
+        val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, 120000, 256)
+        val bytes = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(spec).encoded
+        spec.clearPassword()
+        return Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+
+    private fun isValidPin(pin: String): Boolean {
+        val saltText = prefs.getString("app_lock_salt", null) ?: return false
+        val savedHash = prefs.getString("app_lock_hash", null) ?: return false
+        return try {
+            val salt = Base64.decode(saltText, Base64.DEFAULT)
+            val actual = pinHash(pin, salt)
+            java.security.MessageDigest.isEqual(
+                actual.toByteArray(Charsets.UTF_8), savedHash.toByteArray(Charsets.UTF_8)
+            )
+        } catch (_: Exception) { false }
+    }
+
+    private fun showPinSetupDialog(lockSwitch: Switch) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 8, 22, 4)
+        }
+        val first = authField("•", "৪-৮ সংখ্যার PIN").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val second = authField("•", "PIN আবার লিখুন").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        panel.addView(first)
+        panel.addView(second)
+        val dialog = AlertDialog.Builder(this).setTitle("অ্যাপ লক চালু করুন")
+            .setMessage("একটি PIN সেট করুন। PIN ভুলে গেলে অ্যাপের ডেটা মুছে পুনরায় সেটআপ করতে হবে।")
+            .setView(panel).setNegativeButton("বাতিল", null)
+            .setPositiveButton("চালু করুন", null).create()
+        dialog.setOnCancelListener { lockSwitch.isChecked = false }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pin = first.text.toString()
+                if (!pin.matches(Regex("\\d{4,8}"))) {
+                    toast("PIN ৪ থেকে ৮ সংখ্যার হতে হবে।")
+                } else if (pin != second.text.toString()) {
+                    toast("দুটি PIN এক হয়নি।")
+                } else {
+                    val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+                    prefs.edit().putString("app_lock_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                        .putString("app_lock_hash", pinHash(pin, salt))
+                        .putBoolean("app_lock_enabled", true).apply()
+                    appLockAuthenticated = true
+                    lockSwitch.isChecked = true
+                    dialog.dismiss()
+                    toast("অ্যাপ লক চালু হয়েছে।")
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showPinDisableDialog(lockSwitch: Switch) {
+        val pinInput = authField("•", "বর্তমান PIN লিখুন").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("অ্যাপ লক বন্ধ করুন")
+            .setView(pinInput).setNegativeButton("বাতিল") { _, _ -> lockSwitch.isChecked = true }
+            .setPositiveButton("বন্ধ করুন", null).create()
+        dialog.setOnCancelListener { lockSwitch.isChecked = true }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (!isValidPin(pinInput.text.toString())) {
+                    toast("PIN সঠিক নয়।")
+                } else {
+                    prefs.edit().remove("app_lock_salt").remove("app_lock_hash")
+                        .putBoolean("app_lock_enabled", false).apply()
+                    appLockAuthenticated = true
+                    lockSwitch.isChecked = false
+                    dialog.dismiss()
+                    toast("অ্যাপ লক বন্ধ হয়েছে।")
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAppUnlockDialog() {
+        if (appLockPromptVisible || isFinishing) return
+        appLockPromptVisible = true
+        val pinInput = authField("•", "PIN লিখুন").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Ali Jobmate লক")
+            .setMessage("অ্যাপ ব্যবহার করতে আপনার PIN লিখুন।")
+            .setView(pinInput).setCancelable(false)
+            .setPositiveButton("আনলক", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (isValidPin(pinInput.text.toString())) {
+                    appLockAuthenticated = true
+                    appLockPromptVisible = false
+                    dialog.dismiss()
+                } else {
+                    toast("PIN সঠিক নয়। আবার চেষ্টা করুন।")
+                    pinInput.text.clear()
+                }
+            }
+        }
+        dialog.setOnDismissListener { appLockPromptVisible = false }
+        dialog.show()
     }
 
     private fun showAbout() {
