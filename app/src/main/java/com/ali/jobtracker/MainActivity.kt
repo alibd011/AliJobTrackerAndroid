@@ -3634,29 +3634,27 @@ private fun showHome() {
         })
 
         renderFromCache()
-        Thread {
-            val fresh = fetchLatestJobCirculars()
-            runOnUiThread {
-                if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
-                val cached = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
-                if (fresh.length() > 0) {
-                    prefs.edit().putString("job_circulars_cache", fresh.toString())
-                        .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
-                }
-                renderFromCache()
-                status.text = if (fresh.length() > 0) {
-                    val current = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
-                    val count = (0 until current.length()).count {
-                        current.optJSONObject(it)?.let { obj -> isApplicationDeadlineActive(obj.optString("applyDeadline")) } == true
+        loadSharedCirculars {
+            Thread {
+                val fresh = fetchLatestJobCirculars()
+                if (fresh.length() > 0) publishCircularsToFirebase(fresh)
+                runOnUiThread {
+                    if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
+                    val cached = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+                    if (fresh.length() > 0) {
+                        prefs.edit().putString("job_circulars_cache", mergeCircularArrays(cached, fresh).toString())
+                            .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
                     }
-                    "আপডেট হয়েছে • চলমান " + count + "টি সার্কুলার"
-                } else if (cached.length() > 0) {
-                    "নেটওয়ার্কে আপডেট পাওয়া যায়নি • সংরক্ষিত সার্কুলার দেখানো হচ্ছে"
-                } else {
-                    "সার্কুলার লোড হয়নি। ইন্টারনেট পরীক্ষা করে Refresh করুন।"
+                    renderFromCache()
+                    status.text = if (fresh.length() > 0) {
+                        val current = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+                        val count = (0 until current.length()).count { current.optJSONObject(it)?.let { obj -> isApplicationDeadlineActive(obj.optString("applyDeadline")) } == true }
+                        "আপডেট হয়েছে • চলমান " + count + "টি সার্কুলার"
+                    } else if (cached.length() > 0) "Firebase/Cache-এর সার্কুলার দেখানো হচ্ছে"
+                    else "সার্কুলার লোড হয়নি। ইন্টারনেট পরীক্ষা করুন।"
                 }
-            }
-        }.start()
+            }.start()
+        }
     }
 
     private fun normalizeCircularDate(rawDate: String): String =
@@ -3969,8 +3967,77 @@ private fun showHome() {
 
         val sorted = collected.sortedByDescending {
             parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L
-        }.take(1000)
+        }.take(100)
         return JSONArray().also { result -> sorted.forEach { result.put(it) } }
+    }
+
+    private fun circularDocumentId(item: JSONObject): String {
+        val rawUrl = item.optString("url").trim().substringBefore("#").trimEnd('/')
+        val identity = if (rawUrl.isNotBlank()) rawUrl else item.optString("title").trim().lowercase(Locale.ROOT) + "|" + item.optString("applyDeadline").trim()
+        return android.util.Base64.encodeToString(identity.toByteArray(Charsets.UTF_8),
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
+    }
+
+    private fun mergeCircularArrays(first: JSONArray, second: JSONArray): JSONArray {
+        val unique = linkedMapOf<String, JSONObject>()
+        fun collect(array: JSONArray) {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                unique[circularDocumentId(item)] = JSONObject(item.toString())
+            }
+        }
+        collect(first); collect(second)
+        val sorted = unique.values.sortedByDescending { parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L }.take(100)
+        return JSONArray().also { out -> sorted.forEach { out.put(it) } }
+    }
+
+    private fun loadSharedCirculars(onComplete: (() -> Unit)? = null) {
+        db.collection("public_job_circulars")
+            .orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .limit(100).get()
+            .addOnSuccessListener { snapshot ->
+                val shared = JSONArray()
+                snapshot.documents.forEach { doc ->
+                    val item = JSONObject()
+                    (doc.data ?: return@forEach).forEach { (key, value) -> item.put(key, value) }
+                    shared.put(item)
+                }
+                if (shared.length() > 0) {
+                    val local = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+                    prefs.edit().putString("job_circulars_cache", mergeCircularArrays(shared, local).toString()).apply()
+                    if (currentPage == "Job Circulars") showPage("Job Circulars")
+                }
+                onComplete?.invoke()
+            }.addOnFailureListener {
+                android.util.Log.w("AliJobTracker", "Shared circular download failed", it)
+                onComplete?.invoke()
+            }
+    }
+
+    private fun publishCircularsToFirebase(circulars: JSONArray) {
+        if (circulars.length() == 0) return
+        val collection = db.collection("public_job_circulars")
+        val batch = db.batch()
+        val now = System.currentTimeMillis()
+        for (i in 0 until minOf(circulars.length(), 100)) {
+            val item = circulars.optJSONObject(i) ?: continue
+            val data = hashMapOf<String, Any>(
+                "source" to item.optString("source"), "title" to item.optString("title"),
+                "publishedDate" to item.optString("publishedDate"), "applyDeadline" to item.optString("applyDeadline"),
+                "details" to item.optString("details"), "url" to item.optString("url"), "collectedAt" to now
+            )
+            batch.set(collection.document(circularDocumentId(item)), data, com.google.firebase.firestore.SetOptions.merge())
+        }
+        batch.commit().addOnSuccessListener {
+            collection.orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(100).get().addOnSuccessListener { snapshot ->
+                    if (snapshot.documents.size > 100) {
+                        val prune = db.batch()
+                        snapshot.documents.drop(100).forEach { prune.delete(it.reference) }
+                        prune.commit()
+                    }
+                }
+        }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Firebase circular upload failed", it) }
     }
 
     private fun refreshCircularCacheIfDue(force: Boolean = false) {
