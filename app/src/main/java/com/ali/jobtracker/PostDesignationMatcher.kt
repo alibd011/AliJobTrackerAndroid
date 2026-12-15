@@ -38,9 +38,20 @@ internal object PostDesignationMatcher {
             normalizedPost == normalize("সহকারী শিক্ষক") ||
             normalizedPost == normalize("assistant teacher")
         val terms = mutableListOf(normalizedPost)
-        if (normalizedPost == normalize("সহকারী শিক্ষক")) {
+        if (isGenericAssistantTeacher) {
             terms.add("assistant teacher")
             terms.add("assistant teachers")
+            // Guard immediately following role qualifiers explicitly. This
+            // prevents generic Assistant Teacher from inheriting a specialized
+            // primary/secondary/preschool designation.
+            val basePhrases = listOf("সহকারী শিক্ষক", "assistant teacher")
+            for (base in basePhrases) {
+                val index = normalized.indexOf(base)
+                if (index >= 0) {
+                    val following = normalized.substring(index + base.length).trim().substringBefore(' ')
+                    if (following in roleModifiersAfter) return false
+                }
+            }
         } else if (normalizedPost.contains(normalize("সহকারী শিক্ষক")) &&
             preschoolTerms.any { normalizedPost.contains(normalize(it)) }) {
             // Permit the same specialized designation when the official notice
