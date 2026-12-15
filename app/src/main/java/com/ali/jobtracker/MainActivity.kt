@@ -3228,18 +3228,6 @@ private fun showHome() {
             view.background = rounded(if (active) Color.rgb(27, 105, 214) else Color.rgb(235, 243, 253), 18)
         }
 
-        fun categoryOf(item: JSONObject): String {
-            val source = item.optString("source").lowercase(Locale.ROOT)
-            val text = (item.optString("title") + " " + item.optString("details") + " " + source).lowercase(Locale.ROOT)
-            return when {
-                Regex("bank|ব্যাংক").containsMatchIn(text) -> "ব্যাংক"
-                Regex("private|বেসরকারি|limited|ltd\\.?|company|কোম্পানি").containsMatchIn(text) -> "বেসরকারি"
-                Regex("autonomous|স্বায়ত্তশাসিত|স্বায়ত্তশাসিত|বিশ্ববিদ্যালয়|বিশ্ববিদ্যালয়|বোর্ড|কর্তৃপক্ষ").containsMatchIn(text) -> "স্বায়ত্তশাসিত"
-                Regex("semi.?government|আধা সরকারি|আধাসরকারি").containsMatchIn(text) -> "আধা সরকারি"
-                else -> "সরকারি"
-            }
-        }
-
         fun renderFromCache() {
             listContainer.removeAllViews()
             val items = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
@@ -3249,7 +3237,7 @@ private fun showHome() {
                     val deadline = item.optString("applyDeadline")
                     val active = isApplicationDeadlineActive(deadline)
                     val statusMatch = selectedStatus == "সব সার্কুলার" || active
-                    val categoryMatch = selectedCategory == "সব" || categoryOf(item) == selectedCategory
+                    val categoryMatch = selectedCategory == "সব" || JobCircularFilters.categoryOf(item) == selectedCategory
                     val searchable = (item.optString("title") + " " + item.optString("details") + " " + item.optString("source")).lowercase(Locale.ROOT)
                     val queryMatch = query.isBlank() || searchable.contains(query)
                     val quickMatch = when (selectedQuickFilter) {
