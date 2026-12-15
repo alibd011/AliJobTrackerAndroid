@@ -47,6 +47,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.FieldValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -171,6 +172,9 @@ private val red = Color.rgb(230, 55, 65)
         // Applications, saved jobs, notices and notification state stay on this device.
         val data = hashMapOf(
             "profiles" to listOf(cloudProfile.toMap()),
+            // Remove legacy cloud copies from earlier app versions.
+            "applications" to FieldValue.delete(),
+            "notifications" to FieldValue.delete(),
             "updatedAt" to System.currentTimeMillis()
         )
 
