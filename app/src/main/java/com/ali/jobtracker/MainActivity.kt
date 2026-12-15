@@ -2303,18 +2303,35 @@ private fun showHome() {
             "Present Address" to "presentAddress",
             "Permanent Address" to "permanentAddress"
         )
+        // Only core applicant details are counted. Optional fields (NID, job history,
+        // skills, training, spouse, quota, etc.) never reduce the completion percentage.
         val completionKeys = listOf(
             "name", "banglaName", "father", "mother", "dob", "gender", "mobile",
-            "email", "nid", "nationality", "religion", "presentDistrict",
-            "presentUpazila", "presentPostOffice", "permanentDistrict",
-            "permanentUpazila", "permanentPostOffice", "professionalQualification",
-            "organizationName", "designation", "computerSkills", "training"
+            "email", "nationality", "religion", "presentDistrict", "presentUpazila",
+            "presentPostOffice", "permanentDistrict", "permanentUpazila", "permanentPostOffice"
         )
-        val completedFields = completionKeys.count { p.optString(it).isNotBlank() } +
-            (if (p.optString("profilePictureUri").isNotBlank() || prefs.getString("profile_picture_cloud_b64", null).isNullOrBlank().not()) 1 else 0) +
-            (if (p.optString("signatureUri").isNotBlank() || prefs.getString("signature_cloud_b64", null).isNullOrBlank().not()) 1 else 0) +
-            (if ((p.optJSONArray("education")?.length() ?: 0) > 0) 1 else 0)
-        val totalProfileItems = completionKeys.size + 3
+        val profileItemsCompleted = completionKeys.count { p.optString(it).isNotBlank() }
+        val hasProfilePhoto = p.optString("profilePictureUri").isNotBlank() ||
+            !prefs.getString("profile_picture_cloud_b64", null).isNullOrBlank()
+        val hasProfileSignature = p.optString("signatureUri").isNotBlank() ||
+            !prefs.getString("signature_cloud_b64", null).isNullOrBlank()
+        val educationRecords = p.optJSONArray("education") ?: JSONArray()
+        val hasCompleteEducation = (0 until educationRecords.length()).any { index ->
+            val education = educationRecords.optJSONObject(index) ?: return@any false
+            val degree = education.optString("degree")
+            val hasGroupRequirement = degree.startsWith("SSC", true) || degree.startsWith("HSC", true)
+            education.optString("degree").isNotBlank() &&
+                education.optString("institute").isNotBlank() &&
+                education.optString("board").isNotBlank() &&
+                (!hasGroupRequirement || education.optString("subject").isNotBlank()) &&
+                education.optString("year").isNotBlank() &&
+                education.optString("result").isNotBlank()
+        }
+        val totalProfileItems = completionKeys.size + 3 // photo, signature, one complete education record
+        val completedFields = profileItemsCompleted +
+            (if (hasProfilePhoto) 1 else 0) +
+            (if (hasProfileSignature) 1 else 0) +
+            (if (hasCompleteEducation) 1 else 0)
         val completionPercent = (completedFields * 100 / totalProfileItems).coerceIn(0, 100)
         val completionCard = verticalCard().apply {
             setPadding(16, 12, 16, 12)
