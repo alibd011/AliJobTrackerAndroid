@@ -3469,7 +3469,7 @@ private fun showHome() {
             Triple("United Commercial Bank Careers", "https://www.ucb.com.bd/career/opportunity-details", setOf("ucb.com.bd"))
         )
 
-        val datePattern = """(?:\d{1,2}[-/. ]+[A-Za-z]{3,9}[-/. ]+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|[০-৯]{1,4}[-/. ]+[০-৯]{1,2}[-/. ]+[০-৯]{2,4})"""
+        val datePattern = """(?:\d{1,2}[-/. ]+[A-Za-z]{3,9}[-/. ]+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|[০-৯]{1,4}[-/. ]+[০-৯]{1,2}[-/. ]+[০-৯]{2,4}|[০-৯]{1,2}\s+[\p{L}]{2,20}\s+[০-৯]{4})"""
         val deadlineLabel = Regex(
             """(?i)(?:last\s*date(?:\s*of\s*application)?|application\s*deadline|apply\s*(?:before|by|till|until)|closing\s*date|deadline|আবেদনের\s*শেষ\s*তারিখ|আবেদনের\s*শেষ|শেষ\s*তারিখ|আবেদনের\s*সময়সীমা)\s*[:：\-]?\s*($datePattern)"""
         )
