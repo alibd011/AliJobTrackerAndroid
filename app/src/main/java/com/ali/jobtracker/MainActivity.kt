@@ -2238,7 +2238,7 @@ private fun showHome() {
         addLabeledField(profileBox, "Post Office", permanentPostOffice)
         addLabeledField(profileBox, "Post Code", permanentPostCode)
         addLabeledField(profileBox, "Permanent Address (full, optional)", permanent)
-        profileBox.addView(label("5. OTHER INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
+        profileBox.addView(label("5. OTHER INFORMATION & QUALIFICATIONS", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
         addLabeledField(profileBox, "Professional Qualification", professionalQualification)
         addLabeledField(profileBox, "Organization / Employer Name", organizationName)
         addLabeledField(profileBox, "Designation / Job Title", designation)
@@ -2282,6 +2282,32 @@ private fun showHome() {
             "Present Address" to "presentAddress",
             "Permanent Address" to "permanentAddress"
         )
+        val completionKeys = listOf(
+            "name", "banglaName", "father", "mother", "dob", "gender", "mobile",
+            "email", "nid", "nationality", "religion", "presentDistrict",
+            "presentUpazila", "presentPostOffice", "permanentDistrict",
+            "permanentUpazila", "permanentPostOffice", "professionalQualification",
+            "organizationName", "designation", "computerSkills", "training"
+        )
+        val completedFields = completionKeys.count { p.optString(it).isNotBlank() } +
+            (if (p.optString("profilePictureUri").isNotBlank() || prefs.getString("profile_picture_cloud_b64", null).isNullOrBlank().not()) 1 else 0) +
+            (if (p.optString("signatureUri").isNotBlank() || prefs.getString("signature_cloud_b64", null).isNullOrBlank().not()) 1 else 0) +
+            (if ((p.optJSONArray("education")?.length() ?: 0) > 0) 1 else 0)
+        val totalProfileItems = completionKeys.size + 3
+        val completionPercent = (completedFields * 100 / totalProfileItems).coerceIn(0, 100)
+        val completionCard = verticalCard().apply {
+            setPadding(16, 12, 16, 12)
+            background = rounded(Color.WHITE, 16)
+        }
+        completionCard.addView(label("Profile Completion", 14f, ink, true))
+        completionCard.addView(label("$completionPercent% complete", 20f, navy, true))
+        completionCard.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = completionPercent
+        }, LinearLayout.LayoutParams(-1, (8 * resources.displayMetrics.density).toInt()).apply {
+            topMargin = (6 * resources.displayMetrics.density).toInt()
+        })
+        content.addView(completionCard)
         val hasProfileDetails = summaryFields.any { p.optString(it.second).isNotBlank() }
         if (!hasProfileDetails) {
             profileSummary.addView(label("No profile details added yet. Tap Edit Profile Details to get started.", 13f, muted, false))
@@ -2298,7 +2324,7 @@ private fun showHome() {
         }
         content.addView(profileSummary)
 
-        heading("Education Information")
+        heading("4. Education Information")
         val educationContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(educationContainer)
         val educationArray = p.optJSONArray("education") ?: JSONArray()
@@ -2313,7 +2339,6 @@ private fun showHome() {
             background = rounded(Color.rgb(229, 241, 255), 12)
         })
 
-        profileBox.addView(label("4. EDUCATION INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
         val saveProfileButton = button("Save") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
