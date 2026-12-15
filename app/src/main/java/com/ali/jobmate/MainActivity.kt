@@ -1342,8 +1342,8 @@ private fun showAgeCheck(preselectedDate: String? = null) {
             setStroke(dp(1), Color.rgb(221, 231, 245))
         }
     }
-    card.addView(label("Date of Birth", 12f, muted, true))
-    card.addView(label(if (dob.isBlank()) "Profile-এ জন্মতারিখ দেওয়া নেই" else dob, 16f, ink, true))
+    card.addView(label("জন্মতারিখ", 12f, muted, true))
+    card.addView(label(if (dob.isBlank()) "প্রোফাইলে জন্মতারিখ দেওয়া নেই" else dob, 16f, ink, true))
     if (dob.isBlank()) {
         card.addView(button("প্রোফাইলে জন্মতারিখ যোগ করুন") { showPage("Profile") })
     }
@@ -1369,6 +1369,9 @@ private fun showAgeCheck(preselectedDate: String? = null) {
         text = "আমি বয়স ছাড় সুবিধার কোটার অন্তর্ভুক্ত"
         setTextColor(ink)
         isChecked = prefs.getBoolean("age_quota_eligible", false)
+        setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("age_quota_eligible", checked).apply()
+        }
     }
     val minimumAge = editField("").apply {
         hint = "সর্বনিম্ন বয়স (ঐচ্ছিক)"
@@ -1381,7 +1384,7 @@ private fun showAgeCheck(preselectedDate: String? = null) {
         setSingleLine(true)
     }
     val requiredEducation = editField("").apply {
-        hint = "SSC / HSC / Honours / Masters (ঐচ্ছিক)"
+        hint = "এসএসসি / এইচএসসি / স্নাতক / স্নাতকোত্তর (ঐচ্ছিক)"
         setSingleLine(true)
     }
     val requiredSubject = editField("").apply {
@@ -3183,25 +3186,26 @@ private fun showHome() {
                 if (job.optString("paymentDate").isNotBlank()) {
                     card.addView(label("পরিশোধের তারিখ: " + job.optString("paymentDate"), 11f, muted, false))
                 }
-                card.addView(button("Manage Fee & Payment") {
+                card.addView(button("ফি ও পেমেন্ট পরিচালনা") {
                     val amount = editField("যেমন: ১১২").apply { setText(job.optString("feeAmount")) }
                     val transaction = editField("Transaction ID").apply { setText(job.optString("transactionId")) }
                     val paymentDate = editField("পেমেন্টের তারিখ (dd-MM-yyyy)").apply { setText(job.optString("paymentDate")) }
                     val statuses = arrayOf("Not set", "Unpaid", "Paid", "Pending")
+                    val statusLabels = arrayOf("নির্ধারিত নয়", "বাকি", "পরিশোধিত", "অপেক্ষমাণ")
                     val spinner = Spinner(this)
-                    spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, statuses)
+                    spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, statusLabels)
                     val oldStatus = job.optString("feeStatus", "Not set")
                     spinner.setSelection(statuses.indexOf(oldStatus).takeIf { it >= 0 } ?: 0)
                     val panel = verticalCard().apply { setPadding(12, 8, 12, 8) }
-                    panel.addView(label("Application Fee", 13f, ink, true)); panel.addView(amount)
-                    panel.addView(label("Payment Status", 13f, ink, true)); panel.addView(spinner)
-                    panel.addView(label("Transaction ID (optional)", 13f, ink, true)); panel.addView(transaction)
-                    panel.addView(label("Payment Date", 13f, ink, true)); panel.addView(paymentDate)
-                    AlertDialog.Builder(this).setTitle("Fee Tracker").setView(panel)
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Save") { _, _ ->
+                    panel.addView(label("আবেদন ফি (টাকা)", 13f, ink, true)); panel.addView(amount)
+                    panel.addView(label("পেমেন্টের অবস্থা", 13f, ink, true)); panel.addView(spinner)
+                    panel.addView(label("ট্রানজেকশন আইডি (ঐচ্ছিক)", 13f, ink, true)); panel.addView(transaction)
+                    panel.addView(label("পেমেন্টের তারিখ", 13f, ink, true)); panel.addView(paymentDate)
+                    AlertDialog.Builder(this).setTitle("ফি ট্র্যাকার").setView(panel)
+                        .setNegativeButton("বাতিল", null)
+                        .setPositiveButton("সংরক্ষণ") { _, _ ->
                             job.put("feeAmount", amount.text.toString().trim())
-                            job.put("feeStatus", spinner.selectedItem?.toString() ?: "Not set")
+                            job.put("feeStatus", statuses.getOrNull(spinner.selectedItemPosition) ?: "Not set")
                             job.put("transactionId", transaction.text.toString().trim())
                             job.put("paymentDate", paymentDate.text.toString().trim().ifBlank {
                                 if ((spinner.selectedItem?.toString() ?: "") == "Paid") today else ""
@@ -3209,7 +3213,7 @@ private fun showHome() {
                             apps.put(i, job)
                             saveApplications(apps)
                             showPage("Saved")
-                            toast("Payment information saved")
+                            toast("পেমেন্টের তথ্য সংরক্ষণ হয়েছে")
                         }.show()
                 }.apply { textSize = 12f; setTextColor(Color.rgb(36, 98, 174)); background = rounded(Color.rgb(235, 244, 255), 10) })
                 card.addView(button("রিমাইন্ডার সেট করুন") { showReminderDialog(job, i) }.apply {
@@ -3440,10 +3444,10 @@ private fun showHome() {
         addLabeledField("Notice / Result Website (Optional)", noticeUrl)
         addLabeledField("Applicant Roll Number", roll)
         addLabeledField("User ID", userId)
-        addLabeledField("Application Deadline", applicationDeadline)
-        addLabeledField("Fee Payment Deadline", paymentDeadline)
-        addLabeledField("Admit Card Date", admitCardDate)
-        addLabeledField("Exam Date", examDate)
+        addLabeledField("আবেদনের শেষ তারিখ", applicationDeadline)
+        addLabeledField("ফি জমার শেষ তারিখ", paymentDeadline)
+        addLabeledField("প্রবেশপত্র ডাউনলোডের তারিখ", admitCardDate)
+        addLabeledField("পরীক্ষার তারিখ", examDate)
         addLabeledField("Application Status", applicationStatus)
         addLabeledField("Result Status", resultStatus)
 
@@ -4565,7 +4569,7 @@ private fun showHome() {
         }
         entries.sortBy { it.date.time }
         if (entries.isEmpty()) {
-            content.addView(label("এখনো কোনো আসন্ন রিমাইন্ডার নেই। My Applications থেকে রিমাইন্ডার সেট করুন।", 13f, muted, false))
+            content.addView(label("এখনো কোনো আসন্ন রিমাইন্ডার নেই। আমার আবেদনসমূহ থেকে রিমাইন্ডার সেট করুন।", 13f, muted, false))
             content.addView(button("আবেদনসমূহ দেখুন") { showPage("Saved") })
             return
         }
