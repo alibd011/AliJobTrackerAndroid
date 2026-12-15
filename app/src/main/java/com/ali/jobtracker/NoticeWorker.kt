@@ -773,55 +773,78 @@ class NoticeWorker(
         // Match application-stage, exam-stage, viva/interview and result updates
         // in both English and Bangla. Keep the user's saved post-name match above.
         val updateTerms = listOf(
-            // Application / Apply updates
+            // Application / registration / correction / deadline
             "apply", "applied", "applicant", "applicants", "application",
-            "application form", "application process", "application start",
-            "application starts", "application started", "application deadline",
-            "application date", "application time", "application extended",
-            "application extension", "application correction", "application status",
-            "online application", "apply online", "last date to apply",
-            "আবেদন", "আবেদনের", "আবেদনপত্র", "আবেদন ফরম", "আবেদন ফর্ম",
-            "আবেদন শুরু", "আবেদন গ্রহণ", "আবেদনের সময়", "আবেদনের তারিখ",
-            "আবেদনের শেষ", "আবেদনের সময়সীমা", "আবেদনের মেয়াদ",
-            "আবেদনের সময় বৃদ্ধি", "আবেদন সংশোধন", "অনলাইনে আবেদন",
+            "application form", "application process", "application start", "application started",
+            "application deadline", "application date", "application extended", "application extension",
+            "application correction", "application status", "online application", "apply online",
+            "last date to apply", "আবেদন", "আবেদনের", "আবেদনপত্র", "আবেদন ফরম", "আবেদন ফর্ম",
+            "আবেদন শুরু", "আবেদন গ্রহণ", "আবেদনের সময়", "আবেদনের তারিখ", "আবেদনের শেষ",
+            "আবেদনের সময়সীমা", "আবেদনের মেয়াদ", "আবেদনের সময়সীমা", "আবেদনের মেয়াদ",
+            "আবেদনের সময় বৃদ্ধি", "আবেদন সংশোধন", "অনলাইনে আবেদন", "নিবন্ধন",
 
-            // Exam date / schedule / admit card
-            "exam", "examination", "exam schedule", "examination schedule",
-            "exam date", "examination date", "date of examination",
-            "exam time", "exam center", "exam centre", "seat plan",
-            "admit card", "download admit", "written exam", "written examination",
-            "written test", "preliminary exam", "preliminary examination",
-            "পরীক্ষা", "পরীক্ষার", "পরীক্ষার তারিখ", "পরীক্ষার সময়",
-            "পরীক্ষার সময়", "পরীক্ষার সময়সূচি", "পরীক্ষার সময়সূচি",
-            "পরীক্ষার কেন্দ্র", "পরীক্ষাকেন্দ্র", "আসন বিন্যাস",
-            "প্রবেশপত্র", "এডমিট কার্ড", "লিখিত পরীক্ষা", "লিখিত পরীক্ষার",
-            "লিখিত পরীক্ষার তারিখ", "লিখিত পরীক্ষার সময়সূচি",
-            "প্রিলিমিনারি পরীক্ষা", "প্রাথমিক বাছাই পরীক্ষা",
+            // Preliminary / screening / MCQ / initial shortlisting
+            "mcq", "multiple choice", "multiple choice question", "preli", "preliminary",
+            "preliminary test", "preliminary exam", "screening test", "screening examination",
+            "aptitude test", "qualifying test", "shortlist", "short listed", "shortlisted",
+            "preliminary result", "mcq result", "প্রিলি", "প্রিলিমিনারি", "প্রাথমিক",
+            "প্রাথমিক বাছাই", "প্রাথমিক বাছাই পরীক্ষা", "বাছাই পরীক্ষা", "নৈর্ব্যক্তিক",
+            "এমসিকিউ", "বাছাইকৃত", "প্রাথমিকভাবে নির্বাচিত", "প্রাথমিক ফলাফল",
+            "প্রাথমিক পরীক্ষার ফলাফল", "যোগ্য প্রার্থীর তালিকা", "সংক্ষিপ্ত তালিকা",
+
+            // Exam / admit card / schedule / seat plan
+            "exam", "examination", "exam schedule", "examination schedule", "exam date",
+            "examination date", "date of examination", "exam time", "exam center", "exam centre",
+            "seat plan", "admit card", "download admit", "পরীক্ষা", "পরীক্ষার", "পরীক্ষার তারিখ",
+            "পরীক্ষার সময়", "পরীক্ষার সময়", "পরীক্ষার সময়সূচি", "পরীক্ষার সময়সূচি",
+            "পরীক্ষার কেন্দ্র", "পরীক্ষাকেন্দ্র", "আসন বিন্যাস", "প্রবেশপত্র", "এডমিট কার্ড",
+
+            // Written examination
+            "written", "written test", "written exam", "written examination",
+            "written result", "লিখিত", "লিখিত পরীক্ষা", "লিখিত পরীক্ষার",
+            "লিখিত পরীক্ষার তারিখ", "লিখিত পরীক্ষার সময়সূচি", "লিখিত পরীক্ষার ফলাফল",
+            "লিখিত পরীক্ষায় উত্তীর্ণ", "লিখিত পরীক্ষায় উত্তীর্ণ",
+
+            // Practical / demonstration / typing / physical / skill / trade tests
+            "practical", "practical test", "practical exam", "practical examination",
+            "practical result", "demonstration", "demonstration class", "demo class",
+            "teaching demonstration", "class demonstration", "typing test", "computer test",
+            "skill test", "trade test", "driving test", "physical test", "physical examination",
+            "fitness test", "field test", "performance test",
+            "ব্যবহারিক", "ব্যবহারিক পরীক্ষা", "ব্যবহারিক পরীক্ষার", "ব্যবহারিক পরীক্ষার ফলাফল",
+            "প্রদর্শন ক্লাস", "প্রদর্শনী ক্লাস", "ডেমো ক্লাস", "শ্রেণি প্রদর্শন",
+            "টাইপিং পরীক্ষা", "কম্পিউটার পরীক্ষা", "দক্ষতা পরীক্ষা", "কারিগরি পরীক্ষা",
+            "ড্রাইভিং পরীক্ষা", "শারীরিক পরীক্ষা", "শারীরিক যোগ্যতা পরীক্ষা",
 
             // Viva / oral / interview
-            "viva", "viva voce", "viva exam", "viva examination",
-            "viva date", "viva schedule", "oral exam", "oral examination",
-            "interview", "interview date", "interview schedule",
-            "practical test", "practical examination", "physical test",
-            "document verification", "certificate verification", "police verification",
-            "medical test", "joining", "appointment letter", "waiting list",
-            "final selection", "final merit list",
-            "মৌখিক", "মৌখিক পরীক্ষা", "মৌখিক পরীক্ষার", "মৌখিক পরীক্ষার তারিখ",
-            "মৌখিক পরীক্ষার সময়সূচি", "ভাইভা", "ভাইভার", "ভাইভার তারিখ",
-            "ভাইভার সময়সূচি", "সাক্ষাৎকার", "সাক্ষাৎকারের তারিখ",
-            "সাক্ষাৎকারের সময়সূচি",
+            "viva", "viva voce", "viva exam", "viva examination", "viva date", "viva schedule",
+            "viva result", "oral exam", "oral examination", "interview", "interview date",
+            "interview schedule", "interview call", "মৌখিক", "মৌখিক পরীক্ষা", "মৌখিক পরীক্ষার",
+            "মৌখিক পরীক্ষার তারিখ", "মৌখিক পরীক্ষার সময়সূচি", "ভাইভা", "ভাইভার",
+            "ভাইভার তারিখ", "ভাইভার সময়সূচি", "ভাইভা তালিকা", "ভাইভা পরীক্ষার ফলাফল",
+            "সাক্ষাৎকার", "সাক্ষাৎকারের তারিখ", "সাক্ষাৎকারের সময়সূচি", "সাক্ষাৎকারের জন্য",
 
-            // Results / merit / selection
-            "result", "results", "merit list", "selected", "selection",
-            "final result", "final merit list", "final selection", "final selected candidates",
+            // Verification / medical / police / appointment / joining / waiting list
+            "document verification", "documents verification", "certificate verification",
+            "original certificate", "original documents", "police verification", "medical test",
+            "medical examination", "health examination", "appointment", "appointment letter",
+            "joining", "joining letter", "waiting list", "panel", "recommendation",
+            "নথিপত্র যাচাই", "কাগজপত্র যাচাই", "সনদ যাচাই", "মূল সনদ", "মূল কাগজপত্র",
+            "পুলিশ ভেরিফিকেশন", "পুলিশ যাচাই", "স্বাস্থ্য পরীক্ষা", "চিকিৎসা পরীক্ষা",
+            "নিয়োগপত্র", "নিয়োগপত্র", "নিয়োগের জন্য", "নিয়োগের জন্য", "যোগদান",
+            "যোগদানের তারিখ", "অপেক্ষমাণ তালিকা", "অপেক্ষমান তালিকা", "প্যানেল",
+            "সুপারিশপ্রাপ্ত", "সুপারিশকৃত প্রার্থী",
+
+            // Results / merit / selection / final
+            "result", "results", "merit list", "selected", "selection", "qualified",
+            "published result", "final result", "final merit list", "final selection",
+            "final selected candidates", "final recommendation", "চূড়ান্ত", "চূড়ান্ত",
             "চূড়ান্ত ফলাফল", "চূড়ান্ত ফলাফল", "চূড়ান্ত মেধা তালিকা", "চূড়ান্ত মেধা তালিকা",
-            "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত",
-            "qualified", "final result", "published result",
-            "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "মনোনীত",
-            "ফলাফল", "রেজাল্ট", "মেধা তালিকা", "চূড়ান্ত ফলাফল",
-            "চূড়ান্ত ফলাফল", "নির্বাচিত প্রার্থীদের তালিকা"
+            "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্ত সুপারিশ", "চূড়ান্ত সুপারিশ",
+            "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "মনোনীত", "ফলাফল", "রেজাল্ট",
+            "মেধা তালিকা", "ফলাফল প্রকাশ", "রেজাল্ট প্রকাশ", "নির্বাচিত প্রার্থীদের তালিকা"
         )
-        return updateTerms.any { normalized.contains(normalize(it)) }
+
     }
 
     // --------------------------------------------------
