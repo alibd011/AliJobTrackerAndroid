@@ -2183,7 +2183,38 @@ private fun showHome() {
         }
         content.addView(editProfileButton)
 
-
+        val profileSummary = verticalCard().apply {
+            setPadding(16, 14, 16, 14)
+            background = rounded(Color.WHITE, 18)
+        }
+        val summaryFields = listOf(
+            "Full Name (English)" to "name",
+            "Full Name (Bangla)" to "banglaName",
+            "Gender" to "gender",
+            "Father's Name" to "father",
+            "Mother's Name" to "mother",
+            "Date of Birth" to "dob",
+            "Mobile Number" to "mobile",
+            "Email" to "email",
+            "NID Number" to "nid",
+            "Present Address" to "presentAddress",
+            "Permanent Address" to "permanentAddress"
+        )
+        val hasProfileDetails = summaryFields.any { p.optString(it.second).isNotBlank() }
+        if (!hasProfileDetails) {
+            profileSummary.addView(label("No profile details added yet. Tap Edit Profile Details to get started.", 13f, muted, false))
+        } else {
+            summaryFields.forEach { (caption, key) ->
+                val value = p.optString(key)
+                if (value.isNotBlank()) {
+                    profileSummary.addView(label(caption, 11f, muted, true))
+                    profileSummary.addView(label(value, 14f, ink, false).apply {
+                        setPadding(0, 0, 0, 10)
+                    })
+                }
+            }
+        }
+        content.addView(profileSummary)
 
         heading("Education Information")
         val educationContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
