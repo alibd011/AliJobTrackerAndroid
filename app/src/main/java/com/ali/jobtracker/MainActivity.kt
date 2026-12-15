@@ -2785,6 +2785,12 @@ private fun showHome() {
             .create()
 
         dialog.setOnShowListener {
+            // Resize the education dialog when the soft keyboard opens so the
+            // native Cancel/Save action row stays visible directly above it.
+            dialog.window?.setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            )
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val selectedDegree = degree.selectedItem?.toString().orEmpty()
                 val selectedYear = year.selectedItem?.toString().orEmpty()
