@@ -426,6 +426,48 @@ override fun onCreate(savedInstanceState: Bundle?) {
             }
         }
     }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 501) return
+        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            toast("Job alerts and reminders are enabled.")
+            NoticeWorker.checkNow(this)
+            return
+        }
+
+        val canAskAgain = Build.VERSION.SDK_INT < 33 ||
+            ActivityCompat.shouldShowRequestPermissionRationale(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        if (!canAskAgain && Build.VERSION.SDK_INT >= 33) {
+            AlertDialog.Builder(this)
+                .setTitle("Notifications are disabled")
+                .setMessage("To receive exam, application deadline and job notice alerts, allow notifications for ALI JOBMATE in Android Settings.")
+                .setNegativeButton("Later", null)
+                .setPositiveButton("Open Settings") { _, _ ->
+                    try {
+                        startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        )
+                    } catch (_: Exception) {
+                        startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(Uri.fromParts("package", packageName, null))
+                        )
+                    }
+                }
+                .show()
+        } else {
+            toast("Notifications are off. Allow permission to receive job reminders.")
+        }
+    }
     // --------------------------------------------------
 // --------------------------------------------------
 // LOGIN CHECK
