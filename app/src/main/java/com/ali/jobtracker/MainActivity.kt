@@ -3151,6 +3151,8 @@ private fun showHome() {
                 updatedArray.put(job)
             }
             saveApplications(updatedArray)
+            // Immediately scan the saved institution for exam and result updates.
+            NoticeWorker.checkNow(this)
 
             toast(if (editIndex == null) "Job application saved" else "Application updated")
             showPage("Jobs")
