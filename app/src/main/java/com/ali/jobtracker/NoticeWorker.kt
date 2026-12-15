@@ -20,10 +20,8 @@ import android.media.AudioAttributes
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
-import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -97,17 +95,13 @@ class NoticeWorker(
         fun schedule(context: Context, minutes: Long = 15) {
             val interval = minutes.coerceAtLeast(15)
 
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-
+            // Run even without internet so local exam/deadline reminders still fire.
+            // Website notice checks will resume when connectivity returns.
             val request =
                 PeriodicWorkRequestBuilder<NoticeWorker>(
                     interval,
                     TimeUnit.MINUTES
-                )
-                    .setConstraints(constraints)
-                    .build()
+                ).build()
 
             WorkManager.getInstance(context)
                 .enqueueUniquePeriodicWork(
@@ -119,13 +113,7 @@ class NoticeWorker(
 
         // Run a check immediately when the app starts or a job is saved.
         fun checkNow(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-
-            val request = OneTimeWorkRequestBuilder<NoticeWorker>()
-                .setConstraints(constraints)
-                .build()
+            val request = OneTimeWorkRequestBuilder<NoticeWorker>().build()
 
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(
@@ -524,7 +512,7 @@ class NoticeWorker(
                 else -> "আজ"
             }
             val fullMessage = message + " — " + label
-            sendNotification(title, fullMessage, url)
+            sendNotification(title, fullMessage, url, key.hashCode())
             newReminderRows.add(
                 mapOf(
                     "title" to title,
@@ -1457,7 +1445,8 @@ class NoticeWorker(
     private fun sendNotification(
         title: String,
         message: String,
-        url: String
+        url: String,
+        notificationId: Int = url.hashCode()
     ) {
         try {
             if (
@@ -1479,7 +1468,7 @@ class NoticeWorker(
 
             val pendingIntent = PendingIntent.getActivity(
                 applicationContext,
-                url.hashCode(),
+                notificationId,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     PendingIntent.FLAG_IMMUTABLE
@@ -1528,7 +1517,7 @@ class NoticeWorker(
                 ) as NotificationManager
 
             manager.notify(
-                url.hashCode(),
+                notificationId,
                 notification
             )
 
