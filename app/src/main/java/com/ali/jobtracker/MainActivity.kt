@@ -2483,7 +2483,8 @@ private fun showHome() {
         addTitle("Degree / Examination")
         val degreeOptions = listOf("Select degree / exam", "JSC/সমমান", "SSC/সমমান", "HSC/সমমান", "Honours", "Masters", "Other")
         val degree = spinner(degreeOptions, record.optString("degree"))
-        val institute = editField("Institute / School / College / University").apply { setText(record.optString("institute")) }
+        addTitle("Institute")
+        val institute = editField("School / College / University name").apply { setText(record.optString("institute")) }
         panel.addView(institute)
         addTitle("Board")
         val boardOptions = listOf(
@@ -2576,8 +2577,30 @@ private fun showHome() {
                     toast("Select Degree / Examination")
                     return@setPositiveButton
                 }
+                if (institute.text.toString().trim().isBlank()) {
+                    toast("Enter Institute name")
+                    return@setPositiveButton
+                }
+                val selectedBoardValue = if (isSchoolExam(selectedDegree)) {
+                    board.selectedItem?.toString().orEmpty().takeIf { it != boardOptions.first() }.orEmpty()
+                } else {
+                    boardOther.text.toString().trim()
+                }
+                if (selectedBoardValue.isBlank()) {
+                    toast("Select or enter Board")
+                    return@setPositiveButton
+                }
+                if ((selectedDegree.startsWith("SSC") || selectedDegree.startsWith("HSC")) &&
+                    group.selectedItem?.toString().orEmpty() == groupOptions.first()) {
+                    toast("Select Group")
+                    return@setPositiveButton
+                }
                 if (selectedYear == years.first()) {
                     toast("Select Passing Year")
+                    return@setPositiveButton
+                }
+                if (result.text.toString().trim().isBlank()) {
+                    toast("Enter Result")
                     return@setPositiveButton
                 }
                 if (!roll.text.toString().all { it.isDigit() } || !registration.text.toString().all { it.isDigit() }) {
@@ -2586,12 +2609,7 @@ private fun showHome() {
                 }
                 record.put("degree", selectedDegree)
                 record.put("institute", institute.text.toString().trim())
-                val selectedBoard = if (isSchoolExam(selectedDegree)) {
-                    board.selectedItem?.toString().orEmpty().takeIf { it != boardOptions.first() }.orEmpty()
-                } else {
-                    boardOther.text.toString().trim()
-                }
-                record.put("board", selectedBoard)
+                record.put("board", selectedBoardValue)
                 val savedSubjectOrGroup = when {
                     selectedDegree.startsWith("JSC") -> ""
                     selectedDegree.startsWith("SSC") || selectedDegree.startsWith("HSC") ->
