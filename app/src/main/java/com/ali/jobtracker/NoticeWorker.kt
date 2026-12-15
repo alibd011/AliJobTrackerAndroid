@@ -244,7 +244,23 @@ class NoticeWorker(
         // Keep the background cache limited to official Teletalk live vacancies.
 
         if (items.length() > 0) {
-            prefs.edit().putString("job_circulars_cache", items.toString())
+            // Merge the Teletalk background feed into the broader official-source cache.
+            // Do not erase circulars collected by the foreground multi-source fetcher.
+            val merged = JSONArray()
+            val byUrl = linkedMapOf<String, JSONObject>()
+            val previous = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+            for (index in 0 until previous.length()) {
+                val oldItem = previous.optJSONObject(index) ?: continue
+                val oldUrl = oldItem.optString("url").trim()
+                if (oldUrl.isNotBlank()) byUrl[oldUrl] = oldItem
+            }
+            for (index in 0 until items.length()) {
+                val freshItem = items.optJSONObject(index) ?: continue
+                val freshUrl = freshItem.optString("url").trim()
+                if (freshUrl.isNotBlank()) byUrl[freshUrl] = freshItem
+            }
+            byUrl.values.forEach { merged.put(it) }
+            prefs.edit().putString("job_circulars_cache", merged.toString())
                 .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
         }
         Log.i(TAG, "Official Teletalk circular refresh completed: " + items.length() + " active circulars")
