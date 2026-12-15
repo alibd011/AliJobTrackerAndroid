@@ -3234,9 +3234,9 @@ private fun showHome() {
                     setTextColor(Color.rgb(39, 91, 139))
                     background = rounded(Color.rgb(225, 239, 255), 12)
                 }, LinearLayout.LayoutParams(-2, -2))
+                card.addView(row)
                 // Keep the application deadline directly under the title/button row.
                 card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
-                card.addView(row)
                 listContainer.addView(card)
             }
             if (shown == 0) {
