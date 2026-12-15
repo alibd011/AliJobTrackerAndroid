@@ -407,9 +407,10 @@ class NoticeWorker(
                     for (notice in notices) {
                         val key = "$applicationId|${notice.url}|${notice.type}"
 
-                        if (!knownKeys.add(key)) {
+                        if (knownKeys.contains(key) || knownKeys.contains("${notice.url}|${notice.type}")) {
                             continue
                         }
+                        knownKeys.add(key)
 
                         val notification =
                             mapOf<String, Any>(
