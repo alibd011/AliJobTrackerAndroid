@@ -620,7 +620,7 @@ private fun showEmailLogin() {
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        setPadding(18, 18, 18, 20)
+        setPadding(16, 16, 16, 18)
         background = rounded(navy, 28)
     }
     val logo = ImageView(this).apply {
@@ -628,24 +628,24 @@ private fun showEmailLogin() {
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
     header.addView(logo, LinearLayout.LayoutParams(62, 62))
-    header.addView(label("ALI JOBMATE", 27f, white, true))
+    header.addView(label("ALI JOBMATE", 25f, white, true))
     header.addView(label("Find • Apply • Track", 14f, white, false))
     val headerParams = LinearLayout.LayoutParams(-1, -2)
     headerParams.bottomMargin = 18
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(14, 18, 14, 18)
+        setPadding(14, 16, 14, 16)
         background = rounded(white, 24)
     }
     card.addView(centerLabel("Welcome Back!", 25f, ink, true))
     card.addView(centerLabel("Login to continue to your account", 13f, muted, false))
 
-    val email = authField("✉", "Email Address")
+    val email = authField("", "Email Address")
     email.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
         android.text.InputType.TYPE_CLASS_TEXT
 
-    val password = authField("🔒", "Password")
+    val password = authField("", "Password")
     password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
