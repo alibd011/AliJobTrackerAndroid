@@ -4217,11 +4217,15 @@ private fun showHome() {
     private fun openApplicationUrl(url: String) {
         val parsed = try { Uri.parse(url) } catch (_: Exception) { null }
         val host = parsed?.host?.lowercase(Locale.ROOT).orEmpty()
-        val isTeletalk = parsed?.scheme.equals("https", ignoreCase = true) &&
+        val isTeletalk = (parsed?.scheme.equals("https", ignoreCase = true) ||
+            parsed?.scheme.equals("http", ignoreCase = true)) &&
             (host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd"))
-        if (isTeletalk) {
-            // Teletalk forms must open inside the app WebView for profile autofill to run.
-            openTeletalk(url)
+        if (isTeletalk && parsed != null) {
+            // Switch to the browser screen first so the WebView replaces the job list.
+            showPage("Teletalk")
+            content.removeAllViews()
+            val secureUrl = parsed.buildUpon().scheme("https").build().toString()
+            openTeletalk(secureUrl)
         } else {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
             catch (_: Exception) { toast("অফিসিয়াল লিংক খোলা যাচ্ছে না।") }
