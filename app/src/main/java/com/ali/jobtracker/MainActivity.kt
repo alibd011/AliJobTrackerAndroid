@@ -3332,7 +3332,7 @@ private fun showHome() {
             val cleanPublished = publishedDate.trim()
             val cleanDeadline = applyDeadline.trim()
             if (cleanTitle.length < 4 || cleanUrl.isBlank() ||
-                !cleanUrl.startsWith("https://") || cleanUrl in seen ||
+                !(cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")) || cleanUrl in seen ||
                 !isCircularRecent(cleanPublished) || !isApplicationDeadlineActive(cleanDeadline)) return
             seen.add(cleanUrl)
             collected.add(JSONObject().apply {
