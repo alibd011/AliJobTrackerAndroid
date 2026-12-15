@@ -570,13 +570,14 @@ class NoticeWorker(
         val keywords = listOf(
             "notice", "circular", "recruitment", "result", "exam", "admit",
             "written", "viva", "teacher", "view", "download", "pdf",
-            "archive", "pagination", "নোটিশ", "নিয়োগ", "শিক্ষক", "সহকারী",
-            "পরীক্ষা", "ফলাফল", "রেজাল্ট", "প্রকাশ", "প্রিলি",
-            "প্রিলিমিনারি", "প্রবেশপত্র", "মৌখিক", "ভাইভা", "লিখিত",
-            "দেখুন", "ডাউনলোড", "আর্কাইভ", "পুরাতন"
+            "archive", "pagination", "page=", "next", "previous", "পরবর্তী", "পূর্ববর্তী",
+            "নোটিশ", "নিয়োগ", "শিক্ষক", "সহকারী", "পরীক্ষা", "ফলাফল", "রেজাল্ট",
+            "প্রকাশ", "প্রিলি", "প্রিলিমিনারি", "প্রবেশপত্র", "মৌখিক", "ভাইভা",
+            "লিখিত", "দেখুন", "ডাউনলোড", "আর্কাইভ", "পুরাতন"
         )
 
-        val maxPages = 12
+        val allowedHosts = mutableSetOf(originalHost)
+        val maxPages = 30
         var scannedPages = 0
 
         while (
@@ -604,6 +605,13 @@ class NoticeWorker(
             }
 
             val document = fetchPage(pageUrl) ?: continue
+            val finalHost = try {
+                URL(document.location()).host.lowercase(Locale.ROOT)
+            } catch (_: Exception) {
+                pageHost
+            }
+            // Official government portals may redirect to a portal.gov.bd host.
+            allowedHosts.add(finalHost)
             scannedPages++
 
             val pageText = document.body().text().replace(Regex("\\s+"), " ").trim()
@@ -738,7 +746,7 @@ class NoticeWorker(
                     continue
                 }
 
-                if (linkHost != originalHost) {
+                if (linkHost !in allowedHosts) {
                     continue
                 }
 
@@ -1089,7 +1097,7 @@ class NoticeWorker(
                 val html = response.body?.string()
                     ?: return null
 
-                Jsoup.parse(html, url)
+                Jsoup.parse(html, response.request.url.toString())
             }
         } catch (e: Exception) {
             Log.w(TAG, "Unable to read page: $url", e)
@@ -1191,8 +1199,17 @@ class NoticeWorker(
                 """\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b""",
                 RegexOption.IGNORE_CASE
             ),
+            // Month-first dates used by CPSCR, e.g. "December 15, 2026".
+            Regex(
+                """\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b""",
+                RegexOption.IGNORE_CASE
+            ),
             Regex(
                 """\b\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}\b""",
+                RegexOption.IGNORE_CASE
+            ),
+            Regex(
+                """\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\b""",
                 RegexOption.IGNORE_CASE
             ),
             Regex(
@@ -1224,6 +1241,12 @@ class NoticeWorker(
             "dd MMMM yyyy",
             "d MMM yyyy",
             "dd MMM yyyy",
+            "MMMM d, yyyy",
+            "MMMM dd, yyyy",
+            "MMM d, yyyy",
+            "MMM dd, yyyy",
+            "MMMM d yyyy",
+            "MMM d yyyy",
             "d-MMM-yyyy",
             "dd-MMM-yyyy",
             "d-MMMM-yyyy",
