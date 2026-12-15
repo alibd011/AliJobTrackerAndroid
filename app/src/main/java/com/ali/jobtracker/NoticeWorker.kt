@@ -600,7 +600,7 @@ class NoticeWorker(
                 continue
             }
 
-            if (pageHost != originalHost) {
+            if (pageHost !in allowedHosts) {
                 continue
             }
 
@@ -627,7 +627,12 @@ class NoticeWorker(
                 val publishedDate = date ?: pagePublishedDate ?: return
                 if (publishedDate.before(applicationDate)) return
                 if (!organizationMatches(contextText)) return
-                if (!matchesPostAndResult(titleText + " " + contextText, post)) return
+                // Prefer the notice heading itself. Use surrounding text only when
+                // the website exposes no usable heading (for example image-only rows).
+                val heading = titleText.trim()
+                val headingMatched = heading.isNotBlank() && matchesPostAndResult(heading, post)
+                val fallbackMatched = heading.isBlank() && matchesPostAndResult(contextText, post)
+                if (!headingMatched && !fallbackMatched) return
                 val cleanTitle = titleText.replace(Regex("\\s+"), " ").trim().take(160)
                     .ifBlank { "$post - ফলাফল প্রকাশ" }
                 val noticeType = classifyNotice(titleText, contextText)
@@ -663,9 +668,14 @@ class NoticeWorker(
                     }
                 }
                 rowText += " " + link.select("img[alt]").joinToString(" ") { it.attr("alt") }
-                if (matchesPostAndResult(rowText, post) && organizationMatches(rowText)) {
+                val linkHeading = link.text().trim()
+                    .ifBlank { link.attr("title").trim() }
+                    .ifBlank { link.attr("aria-label").trim() }
+                    .ifBlank { link.select("img[alt]").first()?.attr("alt").orEmpty().trim() }
+                    .ifBlank { rowTitle }
+                if (matchesPostAndResult(linkHeading, post) && organizationMatches(rowText)) {
                     addMatchedNotice(
-                        rowTitle.ifBlank { link.text().ifBlank { link.attr("title") } },
+                        linkHeading,
                         rowText,
                         href,
                         parseDateFromText(rowText) ?: pagePublishedDate
@@ -777,6 +787,18 @@ class NoticeWorker(
         }
         val postMatches = postTerms.any { normalized.contains(it) }
         if (!postMatches) return false
+
+        // Do not let a generic "সহকারী শিক্ষক" application pick up a
+        // specialized preschool/pre-primary teacher notice.
+        val isGenericAssistantTeacher = normalizedPost == normalize("সহকারী শিক্ষক") ||
+            normalizedPost == normalize("Assistant Teacher")
+        if (isGenericAssistantTeacher) {
+            val specializedTeacherTerms = listOf(
+                "প্রি স্কুল", "প্রি প্রাইমারি", "প্রাক প্রাথমিক",
+                "preschool", "pre school", "pre primary", "pre-primary"
+            )
+            if (specializedTeacherTerms.any { normalized.contains(normalize(it)) }) return false
+        }
 
         // Match application-stage, exam-stage, viva/interview and result updates
         // in both English and Bangla. Keep the user's saved post-name match above.
