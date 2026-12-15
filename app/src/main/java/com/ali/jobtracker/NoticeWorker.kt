@@ -399,7 +399,7 @@ class NoticeWorker(
                         post = post,
                         roll = roll,
                         applicationDate = appliedDate,
-                        requireOrganization = false
+                        requireOrganization = true
                     )
 
                     for (notice in notices) {
@@ -641,8 +641,13 @@ class NoticeWorker(
             val normalizedOrganization = normalize(organization)
 
             fun organizationMatches(text: String): Boolean {
-                return !requireOrganization || (normalizedOrganization.isNotBlank() &&
-                    normalize(text).contains(normalizedOrganization))
+                if (!requireOrganization) return true
+                if (normalizedOrganization.isBlank()) return false
+                // The institution name may be in the page header rather than repeated
+                // in every notice row. Accept an exact institution match from either
+                // the current official page or this individual row.
+                return normalize(text).contains(normalizedOrganization) ||
+                    normalize(pageText).contains(normalizedOrganization)
             }
 
             fun addMatchedNotice(titleText: String, contextText: String, targetUrl: String, date: Date?) {
