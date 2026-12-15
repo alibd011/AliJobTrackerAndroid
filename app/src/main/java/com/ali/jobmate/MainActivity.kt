@@ -4616,6 +4616,12 @@ private fun showHome() {
 
     private fun publishCircularsToFirebase(circulars: JSONArray) {
         if (circulars.length() == 0) return
+        val user = auth.currentUser ?: return
+        user.getIdToken(false).addOnSuccessListener tokenResult@{ tokenResult ->
+            if (tokenResult.claims["admin"] != true) {
+                android.util.Log.i("AliJobTracker", "Public circular publishing is restricted to Firebase admin accounts.")
+                return@tokenResult
+            }
         val collection = db.collection("public_job_circulars")
         val batch = db.batch()
         val now = System.currentTimeMillis()
@@ -4638,6 +4644,7 @@ private fun showHome() {
                     }
                 }
         }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Firebase circular upload failed", it) }
+        }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Could not verify circular publisher role", it) }
     }
 
     private fun refreshCircularCacheIfDue(force: Boolean = false) {

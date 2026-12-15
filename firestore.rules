@@ -2,6 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function isAdmin() { return request.auth != null && request.auth.token.admin == true; }
     match /users/{uid}/private/{documentId} {
       allow read: if isOwner(uid) && documentId in ['data', 'applications', 'media_photo', 'media_signature'];
       allow create, update: if isOwner(uid) && (
@@ -25,11 +26,12 @@ service cloud.firestore {
     }
     match /public_job_circulars/{circularId} {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null &&
+      allow create, update: if isAdmin() &&
         request.resource.data.keys().hasOnly(['source', 'title', 'publishedDate', 'applyDeadline', 'details', 'url', 'collectedAt']) &&
-        request.resource.data.title is string && request.resource.data.url is string &&
+        request.resource.data.title is string && request.resource.data.title.size() <= 300 &&
+        request.resource.data.url is string && request.resource.data.url.size() <= 2048 &&
         request.resource.data.collectedAt is int;
-      allow delete: if request.auth != null;
+      allow delete: if isAdmin();
     }
     match /{document=**} { allow read, write: if false; }
   }

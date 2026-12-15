@@ -46,3 +46,8 @@ their fee and reminder fields so they can be restored on another device.
 
 Firestore rules are committed but do not become active until published in the
 Firebase Console. Do not use permissive test rules.
+
+
+## Shared circular catalogue write access
+
+The `public_job_circulars` collection is readable by signed-in users, but create/update/delete are restricted to Firebase Authentication users with the custom claim `admin: true`. The Android client checks this claim before attempting to publish. Ordinary users can continue to read the shared catalogue and keep their locally collected circular cache; their devices cannot overwrite or delete shared catalogue entries. Set the custom claim only from a trusted Admin SDK environment (never from the Android app). If no trusted publisher is configured, shared catalogue writes remain disabled until an administrator publishes records.
