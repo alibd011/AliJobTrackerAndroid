@@ -1196,8 +1196,6 @@ root.addView(header)
     
 private fun showHome() {
     val p = profile()
-    val name = p.optString("name", "Job Seeker")
-        .ifBlank { "Job Seeker" }
 
     // Welcome section
     val welcome = verticalCard()
@@ -1219,14 +1217,26 @@ private fun showHome() {
     }
     val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val timeGreeting = when {
-        hour in 5..11 -> "Good morning"
-        hour in 12..16 -> "Good afternoon"
-        hour in 17..20 -> "Good evening"
-        else -> "Welcome back"
+        hour in 5..11 -> "Good morning ☀️"
+        hour in 12..16 -> "Good afternoon 🌤️"
+        hour in 17..20 -> "Good evening 🌆"
+        else -> "Good night 🌙"
     }
-    welcomeText.addView(label("WELCOME BACK 👋", 11f, Color.LTGRAY, true))
-    welcomeText.addView(label(name, 21f, white, true))
-    welcomeText.addView(label("$timeGreeting! Your career journey starts here.", 12f, white, false))
+    val greetingText = label("Welcome back 👋", 21f, white, true)
+    greetingText.alpha = 0f
+    greetingText.translationY = (8 * resources.displayMetrics.density)
+    welcomeText.addView(greetingText)
+    welcomeText.addView(label("Your career journey starts here.", 12f, white, false))
+    greetingText.animate().alpha(1f).translationY(0f).setDuration(650).start()
+    // After a short welcome animation, show the greeting based on local device time.
+    greetingText.postDelayed({
+        if (currentPage == "Home" && greetingText.isAttachedToWindow) {
+            greetingText.animate().alpha(0f).setDuration(250).withEndAction {
+                greetingText.text = timeGreeting
+                greetingText.animate().alpha(1f).setDuration(450).start()
+            }.start()
+        }
+    }, 2500)
     welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
 
     val avatarSize = (68 * resources.displayMetrics.density).toInt()
