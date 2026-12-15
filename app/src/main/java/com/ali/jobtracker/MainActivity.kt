@@ -3203,14 +3203,14 @@ private fun showHome() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                val titleView = label(item.optString("title"), 15f, ink, true).apply {
+                val titleView = label(item.optString("title"), 15f, ink, false).apply {
                     maxLines = 4
                     layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
                         marginEnd = (8 * resources.displayMetrics.density).toInt()
                     }
                 }
                 row.addView(titleView)
-                row.addView(button("বিস্তারিত") {
+                row.addView(button("Details &\\nApply ↗") {
                     val source = item.optString("source")
                     val dateText = item.optString("applyDeadline")
                     val detailsText = item.optString("details")
@@ -3228,9 +3228,9 @@ private fun showHome() {
                         .show()
                 }.apply {
                     textSize = 12f
-                    minWidth = (82 * resources.displayMetrics.density).toInt()
-                    minHeight = (42 * resources.displayMetrics.density).toInt()
-                    setPadding(8, 0, 8, 0)
+                    minWidth = (100 * resources.displayMetrics.density).toInt()
+                    minHeight = (50 * resources.displayMetrics.density).toInt()
+                    setPadding(10, 4, 10, 4)
                 }, LinearLayout.LayoutParams(-2, -2))
                 card.addView(row)
                 listContainer.addView(card)
@@ -3378,7 +3378,14 @@ private fun showHome() {
 
         fun add(source: String, title: String, publishedDate: String, applyDeadline: String,
                 details: String, url: String) {
-            val cleanTitle = title.trim().replace(Regex("\\s+"), " ")
+            val banglaTitle = Regex("""[\\u0980-\\u09FF][^.!?।\\n]{3,180}""")
+                .findAll(details)
+                .map { it.value.trim().replace(Regex("\\s+"), " ") }
+                .firstOrNull { candidate ->
+                    candidate.any { it in '\\u0980'..'\\u09FF' } &&
+                        Regex("""(নিয়োগ|নিয়োগ|চাকরি|সার্কুলার|আবেদন|পদে|শিক্ষক|কর্মকর্তা|কর্মচারী)""").containsMatchIn(candidate)
+                }
+            val cleanTitle = (banglaTitle ?: title).trim().replace(Regex("\\s+"), " ")
             val cleanUrl = url.trim()
             val cleanPublished = publishedDate.trim()
             val cleanDeadline = applyDeadline.trim()
