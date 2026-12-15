@@ -3278,7 +3278,7 @@ private fun showHome() {
     private fun parseCircularDate(rawDate: String): Date? {
         if (rawDate.isBlank()) return null
         val normalized = normalizeCircularDate(rawDate)
-        val datePart = Regex("""(?i)(\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})""")
+        val datePart = Regex("""(?i)(\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|\d{1,2}[- ]+[A-Za-z]+[- ]+\d{4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})""")
             .find(normalized)?.value ?: return null
         val patterns = listOf(
             "dd-MM-yyyy", "d-M-yyyy", "dd/MM/yyyy", "d/M/yyyy",
