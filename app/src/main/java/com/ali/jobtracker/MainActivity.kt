@@ -3015,9 +3015,15 @@ private fun showHome() {
         val applicationStatus = savedField("status", "Applied / Exam / Completed", "Applied")
         val resultStatus = savedField("resultStatus", "Awaiting / Passed / Failed / Published", "Awaiting")
 
+        // Shared card layout for both Add Application and Edit Application.
+        // Keep the form inside one clear white card, matching the Education Details card style.
+        val density = resources.displayMetrics.density
         val box = verticalCard().apply {
-            setPadding(16, 18, 16, 8)
-            background = rounded(white, 18)
+            setPadding((16 * density).toInt(), (16 * density).toInt(), (16 * density).toInt(), (12 * density).toInt())
+            background = rounded(Color.WHITE, 18).apply {
+                setStroke((density).toInt().coerceAtLeast(1), Color.rgb(218, 228, 242))
+            }
+            elevation = 2f * density
         }
 
         val formHeader = LinearLayout(this).apply {
@@ -3116,7 +3122,13 @@ private fun showHome() {
             showPage("Jobs")
         })
 
-        content.addView(box)
+        content.addView(box, LinearLayout.LayoutParams(-1, -2).apply {
+            val sideSpace = (4 * resources.displayMetrics.density).toInt()
+            leftMargin = sideSpace
+            rightMargin = sideSpace
+            topMargin = (8 * resources.displayMetrics.density).toInt()
+            bottomMargin = (12 * resources.displayMetrics.density).toInt()
+        })
     }
         // --------------------------------------------------
     // NOTICE CENTER
