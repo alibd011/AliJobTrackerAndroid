@@ -2011,7 +2011,7 @@ private fun showHome() {
             .setMessage("একটি PIN সেট করুন। PIN ভুলে গেলে অ্যাপের ডেটা মুছে পুনরায় সেটআপ করতে হবে।")
             .setView(panel).setNegativeButton("বাতিল", null)
             .setPositiveButton("চালু করুন", null).create()
-        dialog.setOnCancelListener { lockSwitch.isChecked = false }
+        dialog.setOnCancelListener { showPage("Settings") }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val pin = first.text.toString()
@@ -2039,9 +2039,9 @@ private fun showHome() {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
         }
         val dialog = AlertDialog.Builder(this).setTitle("অ্যাপ লক বন্ধ করুন")
-            .setView(pinInput).setNegativeButton("বাতিল") { _, _ -> lockSwitch.isChecked = true }
+             .setView(pinInput).setNegativeButton("বাতিল") { _, _ -> showPage("Settings") }
             .setPositiveButton("বন্ধ করুন", null).create()
-        dialog.setOnCancelListener { lockSwitch.isChecked = true }
+        dialog.setOnCancelListener { showPage("Settings") }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (!isValidPin(pinInput.text.toString())) {
