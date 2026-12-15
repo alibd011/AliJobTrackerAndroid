@@ -870,7 +870,7 @@ private fun authField(icon: String, hintText: String): EditText {
     private fun showPage(page: String) {
         dashboardNoticeRunnable?.let { dashboardNoticeHandler.removeCallbacks(it) }
         dashboardNoticeRunnable = null
-        if (page != "Home" && page != "About") {
+        if (page != "Home" && page != "About" && page != "Job Circulars") {
             val user = auth.currentUser
             if (user == null || !user.isEmailVerified) {
                 showLogin()
@@ -913,6 +913,7 @@ val menuButton = TextView(this).apply {
             listOf(
                 Triple("home", "Home", ""),
                 Triple("jobs", "My Jobs", ""),
+                Triple("briefcase", "Job Circulars", ""),
                 Triple("bell", "Notifications", ""),
                 Triple("builder", "Job Builder", ""),
                 Triple("profile", "My Profile", ""),
@@ -924,6 +925,7 @@ val menuButton = TextView(this).apply {
         } else {
             listOf(
                 Triple("home", "Home", ""),
+                Triple("briefcase", "Job Circulars", ""),
                 Triple("profile", "Login", ""),
                 Triple("profile", "Create Account", ""),
                 Triple("info", "About", "")
@@ -984,6 +986,7 @@ val menuButton = TextView(this).apply {
             val iconRes = when (item.first) {
                 "home" -> android.R.drawable.ic_menu_view
                 "jobs" -> android.R.drawable.ic_menu_agenda
+                "briefcase" -> android.R.drawable.ic_menu_search
                 "bell" -> android.R.drawable.ic_menu_recent_history
                 "builder" -> android.R.drawable.ic_menu_edit
                 "profile" -> android.R.drawable.ic_menu_myplaces
@@ -1016,6 +1019,7 @@ val menuButton = TextView(this).apply {
                     "Login" -> showEmailLogin()
                     "Create Account" -> showCreateAccount()
                     "My Jobs" -> showPage("Jobs")
+                    "Job Circulars" -> showPage("Job Circulars")
                     "Notifications" -> showPage("Notices")
                     "Job Builder" -> showPage("Job Builder")
                     "My Profile" -> showPage("Profile")
@@ -1178,6 +1182,7 @@ root.addView(header)
             "Profile" -> showProfile()
             "Congratulations" -> showCongratulations()
             "Jobs" -> showJobs()
+            "Job Circulars" -> showJobCirculars()
             "Notices" -> showNotices()
             "Exam Schedule" -> showExamSchedule()
             "Results" -> showResults()
@@ -3153,6 +3158,76 @@ private fun showHome() {
         })
     }
         // --------------------------------------------------
+    // PUBLIC JOB CIRCULARS
+    // --------------------------------------------------
+
+    private fun showJobCirculars() {
+        heading("Job Circulars")
+        paragraph("Government and private-sector job opportunities. Open a source to view its latest live listings.")
+
+        val intro = verticalCard().apply {
+            setPadding(16, 16, 16, 16)
+            background = rounded(Color.rgb(232, 242, 255), 16)
+        }
+        intro.addView(label("🇧🇩  Find your next opportunity", 17f, navy, true))
+        intro.addView(label(
+            "These links open the source websites, so you can see the newest circulars published there. Check the original notice for eligibility, deadline and application instructions.",
+            13f, ink, false
+        ))
+        content.addView(intro)
+
+        heading("Government Jobs")
+        addCircularSource(
+            "Teletalk All Jobs",
+            "Government recruitment circulars and online applications.",
+            "https://alljobs.teletalk.com.bd"
+        )
+        addCircularSource(
+            "Teletalk Live Jobs",
+            "Live government, semi-government and autonomous organization vacancies.",
+            "https://vas.teletalk.com.bd/clientLivejobs.php"
+        )
+        addCircularSource(
+            "Bangladesh Public Service Commission",
+            "BPSC recruitment notices and examination-related circulars.",
+            "https://bpsc.gov.bd/pages/notification-circulars"
+        )
+
+        heading("Private Jobs")
+        addCircularSource(
+            "Bdjobs",
+            "Private company jobs across Bangladesh. Confirm details on the employer's own website before applying.",
+            "https://www.bdjobs.com"
+        )
+        addCircularSource(
+            "Official Company Career Pages",
+            "For a specific employer, use its official website and verify the vacancy before sharing personal information.",
+            "https://www.google.com/search?q=Bangladesh+company+official+career+jobs"
+        )
+
+        paragraph("Tip: Job Circulars is separate from Notifications. This page does not create phone notifications. Your existing application notice, exam and result notifications remain unchanged.")
+    }
+
+    private fun addCircularSource(title: String, description: String, url: String) {
+        val card = verticalCard().apply {
+            setPadding(14, 14, 14, 14)
+            background = rounded(Color.WHITE, 14).apply {
+                setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(218, 230, 246))
+            }
+        }
+        card.addView(label(title, 16f, ink, true))
+        card.addView(label(description, 12f, muted, false))
+        card.addView(button("Open $title  ↗") {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {
+                toast("Could not open this job source.")
+            }
+        })
+        content.addView(card)
+    }
+
+    // --------------------------------------------------
     // NOTICE CENTER
     // --------------------------------------------------
 
