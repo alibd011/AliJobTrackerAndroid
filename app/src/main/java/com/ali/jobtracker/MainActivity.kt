@@ -2486,9 +2486,14 @@ private fun showHome() {
                 }
                 override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
                     return (super.getDropDownView(position, convertView, parent) as TextView).apply {
-                        setTextColor(ink)
+                        // Keep the placeholder at the top of the opened list visibly muted.
+                        setTextColor(if (position == 0) Color.rgb(155, 163, 176) else ink)
                         textSize = 14f
                         setPadding(16, 12, 16, 12)
+                        background = rounded(
+                            if (position == 0) Color.rgb(246, 248, 251) else Color.WHITE,
+                            8
+                        )
                     }
                 }
             }
