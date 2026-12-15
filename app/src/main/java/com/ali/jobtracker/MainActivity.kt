@@ -1982,8 +1982,8 @@ private fun showHome() {
         paragraph("Keep your photo and signature ready for applications.")
 
         val uploadRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
         }
 
         fun px(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -2001,7 +2001,7 @@ private fun showHome() {
                 elevation = px(2).toFloat()
             }
             val previewFrame = FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(if (isSignature) px(132) else px(88), if (isSignature) px(66) else px(88)).apply { bottomMargin = px(10) }
+                layoutParams = LinearLayout.LayoutParams(if (isSignature) px(210) else px(112), if (isSignature) px(56) else px(112)).apply { bottomMargin = px(10) }
                 background = rounded(Color.rgb(241, 247, 255), 16)
                 clipToOutline = true
             }
@@ -2074,11 +2074,11 @@ private fun showHome() {
         }
         uploadRow.addView(
             uploadCard("Profile Photo", "profilePictureUri", 703, false),
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() }
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) }
         )
         uploadRow.addView(
             uploadCard("Signature", "signatureUri", 704, true),
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = (6 * resources.displayMetrics.density).toInt() }
+            LinearLayout.LayoutParams(-1, -2)
         )
         content.addView(uploadRow)
 
@@ -3646,7 +3646,7 @@ private fun showHome() {
         val targetWidth = 300
         val targetHeight = if (isSignature) 80 else 300
         val ratio = targetWidth.toFloat() / targetHeight.toFloat()
-        val frameWidth = (resources.displayMetrics.widthPixels - px(48)).coerceAtLeast(px(220))
+        val frameWidth = (resources.displayMetrics.widthPixels - px(56)).coerceAtLeast(px(220))
         val frameHeight = (frameWidth / ratio).toInt().coerceAtLeast(px(72))
         val editor = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3691,6 +3691,9 @@ private fun showHome() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Preview Crop", null)
             .create()
+        dialog.setOnDismissListener {
+            if (!source.isRecycled) source.recycle()
+        }
         dialog.setOnShowListener {
             dialog.window?.setLayout(
                 (resources.displayMetrics.widthPixels - px(24)).coerceAtLeast(px(280)),
@@ -3746,9 +3749,15 @@ private fun showHome() {
         private val transform = Matrix()
         private var lastX = 0f
         private var lastY = 0f
+        private var minScale = 1f
         private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                transform.postScale(detector.scaleFactor, detector.scaleFactor, detector.focusX, detector.focusY)
+                val values = FloatArray(9)
+                transform.getValues(values)
+                val currentScale = values[Matrix.MSCALE_X].coerceAtLeast(0.0001f)
+                val nextScale = (currentScale * detector.scaleFactor).coerceAtLeast(minScale)
+                val safeFactor = nextScale / currentScale
+                transform.postScale(safeFactor, safeFactor, detector.focusX, detector.focusY)
                 keepImageCovered()
                 imageMatrix = transform
                 return true
@@ -3786,6 +3795,7 @@ private fun showHome() {
             super.onSizeChanged(w, h, oldw, oldh)
             if (w <= 0 || h <= 0) return
             val scale = maxOf(w.toFloat() / source.width, h.toFloat() / source.height)
+            minScale = scale
             transform.reset()
             transform.setScale(scale, scale)
             transform.postTranslate((w - source.width * scale) / 2f, (h - source.height * scale) / 2f)
@@ -3799,7 +3809,12 @@ private fun showHome() {
 
         fun zoomBy(factor: Float) {
             if (width <= 0 || height <= 0) return
-            transform.postScale(factor, factor, width / 2f, height / 2f)
+            val values = FloatArray(9)
+            transform.getValues(values)
+            val currentScale = values[Matrix.MSCALE_X].coerceAtLeast(0.0001f)
+            val nextScale = (currentScale * factor).coerceAtLeast(minScale)
+            val safeFactor = nextScale / currentScale
+            transform.postScale(safeFactor, safeFactor, width / 2f, height / 2f)
             keepImageCovered()
             imageMatrix = transform
         }
@@ -3857,7 +3872,11 @@ private fun showHome() {
                 val targetWidth = 300
                 val targetHeight = if (isSignature) 80 else 300
                 if (original.width == targetWidth && original.height == targetHeight) {
-                    saveProfileImageBitmap(original, isSignature)
+                    try {
+                        saveProfileImageBitmap(original, isSignature)
+                    } finally {
+                        if (!original.isRecycled) original.recycle()
+                    }
                 } else {
                     showImageCropEditor(original, isSignature)
                 }
