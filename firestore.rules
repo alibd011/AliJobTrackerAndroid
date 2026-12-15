@@ -30,6 +30,21 @@ service cloud.firestore {
         documentId in ['data', 'media_photo', 'media_signature'];
     }
 
+    // Shared public job circular catalogue. App code uses a deterministic
+    // URL-based document ID to prevent duplicate circular records.
+    match /public_job_circulars/{circularId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null &&
+        request.resource.data.keys().hasOnly([
+          'source', 'title', 'publishedDate', 'applyDeadline',
+          'details', 'url', 'collectedAt'
+        ]) &&
+        request.resource.data.title is string &&
+        request.resource.data.url is string &&
+        request.resource.data.collectedAt is int;
+      allow delete: if request.auth != null;
+    }
+
     // No other user documents are accessible from the client.
     match /{document=**} {
       allow read, write: if false;
