@@ -40,6 +40,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.firebase.auth.FirebaseAuth
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -63,8 +65,45 @@ class MainActivity : Activity() {
 
     private val googleSignInRequestCode = 9001
 
+    private companion object {
+        const val FEATURE_AI_CAREER_ASSISTANT = false
+        const val FEATURE_GOOGLE_SIGN_IN = false
+    }
+
+    // Encrypt all local app preferences with a key protected by Android Keystore.
+    // Migrate the previous plaintext preference file once, then clear it.
     private val prefs by lazy {
-        getSharedPreferences("ali_job_tracker", MODE_PRIVATE)
+        val secure = EncryptedSharedPreferences.create(
+            applicationContext,
+            "ali_job_tracker_secure",
+            MasterKey.Builder(applicationContext)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        val legacy = getSharedPreferences("ali_job_tracker", MODE_PRIVATE)
+        if (legacy.all.isNotEmpty() && !secure.getBoolean("_legacy_migrated", false)) {
+            val editor = secure.edit()
+            legacy.all.forEach { (key, value) ->
+                when (value) {
+                    is String -> editor.putString(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            editor.putBoolean("_legacy_migrated", true)
+            if (!editor.commit()) {
+                throw IllegalStateException("Could not securely migrate existing app data.")
+            }
+            if (!legacy.edit().clear().commit()) {
+                throw IllegalStateException("Could not clear the old plaintext app data.")
+            }
+        }
+        secure
     }
 
     private lateinit var root: LinearLayout
@@ -611,12 +650,12 @@ private fun showLogin() {
     page.addView(label("────────────  or  ────────────",
         14f, muted, false))
 
-    val googleButton = button("🌐  Continue with Google") {
-        startGoogleSignIn()
+    if (FEATURE_GOOGLE_SIGN_IN) {
+        val googleButton = button("🌐  Continue with Google") { startGoogleSignIn() }
+        googleButton.setTextColor(ink)
+        googleButton.background = rounded(white, 16)
+        page.addView(googleButton)
     }
-    googleButton.setTextColor(ink)
-    googleButton.background = rounded(white, 16)
-    page.addView(googleButton)
 
     page.addView(label(
         "Made for a Better Career 💙",
@@ -719,17 +758,17 @@ private fun showEmailLogin() {
             .addOnFailureListener { toast(it.message ?: "Login failed") }
     })
 
-    card.addView(label("OR CONTINUE WITH", 12f, muted, true).apply {
-        gravity = Gravity.CENTER
-        textAlignment = View.TEXT_ALIGNMENT_CENTER
-        setPadding(0, 8, 0, 8)
-    })
-    val google = button("🌐  Continue with Google") {
-        startGoogleSignIn()
+    if (FEATURE_GOOGLE_SIGN_IN) {
+        card.addView(label("OR CONTINUE WITH", 12f, muted, true).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            setPadding(0, 8, 0, 8)
+        })
+        val google = button("🌐  Continue with Google") { startGoogleSignIn() }
+        google.setTextColor(navy)
+        google.background = rounded(Color.rgb(239, 245, 255), 16)
+        card.addView(google)
     }
-    google.setTextColor(navy)
-    google.background = rounded(Color.rgb(239, 245, 255), 16)
-    card.addView(google)
 
     card.addView(label("Forgot Password?", 14f, navy, true).apply {
         gravity = Gravity.CENTER
@@ -992,7 +1031,6 @@ val menuButton = TextView(this).apply {
                 Triple("builder", "Job Builder", ""),
                 Triple("profile", "My Profile", ""),
                 Triple("globe", "Teletalk Auto Fill", ""),
-                Triple("sparkles", "AI Career Assistant", ""),
                 Triple("info", "About", ""),
                 Triple("logout", "Logout", "")
             )
@@ -1098,7 +1136,6 @@ val menuButton = TextView(this).apply {
                     "Job Builder" -> showPage("Job Builder")
                     "My Profile" -> showPage("Profile")
                     "Teletalk Auto Fill" -> showTeletalk()
-                    "AI Career Assistant" -> showCareerAssistant()
                     "About" -> showPage("About")
                     "Logout" -> {
                         // Clear the previous account's cached data, but retain local photo/signature URI permissions.
@@ -1703,7 +1740,6 @@ private fun showHome() {
         card.addView(centerLabel("Find • Apply • Track", 15f, ink, true))
         card.addView(centerLabel("Keep your profile and application details together, view job-related notices, and use Job Builder tools.", 14f, muted, false))
         content.addView(card)
-        paragraph("Some features, including automatic result detection and Google Sign-In, may require additional setup and are not yet fully active.")
     }
 
     // --------------------------------------------------
@@ -5290,6 +5326,7 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showCareerAssistant() {
+        if (!FEATURE_AI_CAREER_ASSISTANT) return
         heading("AI Career Assistant")
 
         paragraph(
