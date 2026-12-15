@@ -623,7 +623,11 @@ class NoticeWorker(
                 val cleanTitle = titleText.replace(Regex("\\s+"), " ").trim().take(160)
                     .ifBlank { "$post - ফলাফল প্রকাশ" }
                 val noticeType = classifyNotice(titleText, contextText)
-                val typeLabel = if (noticeType == "EXAM") "পরীক্ষা সংক্রান্ত আপডেট" else "ফলাফল সংক্রান্ত আপডেট"
+                val typeLabel = when (noticeType) {
+                    "EXAM" -> "পরীক্ষা / ভাইভা সংক্রান্ত আপডেট"
+                    "APPLICATION" -> "আবেদন সংক্রান্ত আপডেট"
+                    else -> "ফলাফল সংক্রান্ত আপডেট"
+                }
                 val message = "$organization - $post\n$typeLabel পাওয়া গেছে।\nপ্রকাশের তারিখ: ${formatDate(publishedDate)}\nলিংক খুলে বিস্তারিত দেখুন।"
                 found.add(FoundNotice(cleanTitle, targetUrl, formatIsoDate(publishedDate), noticeType, organization, post, message))
             }
@@ -937,6 +941,12 @@ class NoticeWorker(
             "ফলাফল প্রকাশ", "রেজাল্ট প্রকাশ", "ফলাফল", "রেজাল্ট"
         )
 
+        val applicationWords = listOf(
+            "application", "apply online", "application deadline", "application extended",
+            "application correction", "আবেদন", "আবেদনপত্র", "আবেদন ফরম",
+            "আবেদনের শেষ", "আবেদনের সময়", "আবেদনের তারিখ", "আবেদন সংশোধন"
+        )
+
         val examWords = listOf(
             "exam schedule",
             "examination date",
@@ -958,6 +968,10 @@ class NoticeWorker(
             examWords.any {
                 text.contains(normalize(it))
             } -> "EXAM"
+
+            applicationWords.any {
+                text.contains(normalize(it))
+            } -> "APPLICATION"
 
             else -> "NOTICE"
         }
