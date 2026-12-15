@@ -3228,78 +3228,6 @@ private fun showHome() {
             view.background = rounded(if (active) Color.rgb(27, 105, 214) else Color.rgb(235, 243, 253), 18)
         }
 
-        statusNames.forEach { name ->
-            val chip = TextView(this).apply {
-                text = name
-                gravity = Gravity.CENTER
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                setOnClickListener {
-                    selectedStatus = name
-                    statusViews.forEach { (key, view) -> styleChip(view, key == selectedStatus) }
-                    renderFromCache()
-                }
-            }
-            statusViews[name] = chip
-            statusRow.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        }
-        statusViews.forEach { (key, view) -> styleChip(view, key == selectedStatus) }
-        content.addView(statusRow)
-
-        categoryNames.forEach { name ->
-            val chip = TextView(this).apply {
-                text = name
-                gravity = Gravity.CENTER
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(13), dp(10), dp(13), dp(10))
-                setOnClickListener {
-                    selectedCategory = name
-                    categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
-                    renderFromCache()
-                }
-            }
-            categoryViews[name] = chip
-            categoryRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        }
-        categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
-        categoryScroll.addView(categoryRow)
-        content.addView(categoryScroll)
-
-        val quickRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        listOf("সব", "নতুন", "শেষ সময় কাছাকাছি").forEach { name ->
-            val chip = TextView(this).apply {
-                text = name
-                gravity = Gravity.CENTER
-                textSize = 11f
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-                setOnClickListener {
-                    selectedQuickFilter = name
-                    quickViews.forEach { (key, view) -> styleChip(view, key == selectedQuickFilter) }
-                    renderFromCache()
-                }
-            }
-            quickViews[name] = chip
-            quickRow.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
-        }
-        quickViews.forEach { (key, view) -> styleChip(view, key == selectedQuickFilter) }
-        content.addView(quickRow)
-
-        content.addView(button("↻  সার্কুলার Refresh করুন") {
-            status.text = "নতুন সার্কুলার খোঁজা হচ্ছে..."
-            loadJobCirculars(true)
-        }.apply {
-            textSize = 13f
-            minHeight = dp(44)
-            setTextColor(Color.rgb(28, 95, 165))
-            background = rounded(Color.rgb(228, 240, 255), 12)
-        })
-        content.addView(listContainer)
-
         fun categoryOf(item: JSONObject): String {
             val source = item.optString("source").lowercase(Locale.ROOT)
             val text = (item.optString("title") + " " + item.optString("details") + " " + source).lowercase(Locale.ROOT)
@@ -3446,6 +3374,79 @@ private fun showHome() {
                 listContainer.addView(card)
             }
         }
+
+
+        statusNames.forEach { name ->
+            val chip = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                setOnClickListener {
+                    selectedStatus = name
+                    statusViews.forEach { (key, view) -> styleChip(view, key == selectedStatus) }
+                    renderFromCache()
+                }
+            }
+            statusViews[name] = chip
+            statusRow.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        }
+        statusViews.forEach { (key, view) -> styleChip(view, key == selectedStatus) }
+        content.addView(statusRow)
+
+        categoryNames.forEach { name ->
+            val chip = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(13), dp(10), dp(13), dp(10))
+                setOnClickListener {
+                    selectedCategory = name
+                    categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
+                    renderFromCache()
+                }
+            }
+            categoryViews[name] = chip
+            categoryRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
+        categoryScroll.addView(categoryRow)
+        content.addView(categoryScroll)
+
+        val quickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listOf("সব", "নতুন", "শেষ সময় কাছাকাছি").forEach { name ->
+            val chip = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 11f
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setOnClickListener {
+                    selectedQuickFilter = name
+                    quickViews.forEach { (key, view) -> styleChip(view, key == selectedQuickFilter) }
+                    renderFromCache()
+                }
+            }
+            quickViews[name] = chip
+            quickRow.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+        }
+        quickViews.forEach { (key, view) -> styleChip(view, key == selectedQuickFilter) }
+        content.addView(quickRow)
+
+        content.addView(button("↻  সার্কুলার Refresh করুন") {
+            status.text = "নতুন সার্কুলার খোঁজা হচ্ছে..."
+            loadJobCirculars(true)
+        }.apply {
+            textSize = 13f
+            minHeight = dp(44)
+            setTextColor(Color.rgb(28, 95, 165))
+            background = rounded(Color.rgb(228, 240, 255), 12)
+        })
+        content.addView(listContainer)
 
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
