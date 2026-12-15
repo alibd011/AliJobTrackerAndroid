@@ -2169,11 +2169,16 @@ private fun showHome() {
         addLabeledField(profileBox, "Present Address", present)
         profileBox.addView(sameAddress)
         addLabeledField(profileBox, "Permanent Address", permanent)
-        content.addView(profileBox)
-        var saveProfileButton: Button? = null
+        var profileDetailsDialog: AlertDialog? = null
         val editProfileButton = button("✎ Edit Profile Details") {
             profileBox.visibility = View.VISIBLE
-            saveProfileButton?.visibility = View.VISIBLE
+            profileDetailsDialog = AlertDialog.Builder(this@MainActivity)
+                .setTitle("Edit Profile Details")
+                .setView(ScrollView(this@MainActivity).apply { addView(profileBox) })
+                .setNegativeButton("Cancel", null)
+                .create()
+            profileDetailsDialog?.show()
+            profileDetailsDialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(90, 105, 125))
         }.apply {
             setTextColor(Color.rgb(35, 99, 173))
             background = rounded(Color.rgb(229, 241, 255), 12)
@@ -2228,7 +2233,7 @@ private fun showHome() {
             background = rounded(Color.rgb(229, 241, 255), 12)
         })
 
-        saveProfileButton = button("Save Profile") {
+        val saveProfileButton = button("Save") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
             val digits = mobile.text.toString().filter { it.isDigit() }
@@ -2321,9 +2326,17 @@ private fun showHome() {
             background = rounded(Color.rgb(112, 166, 224), 12)
             textSize = 14f
             minHeight = (48 * resources.displayMetrics.density).toInt()
-            visibility = View.GONE
         }
-        content.addView(saveProfileButton!!)
+        profileBox.addView(saveProfileButton)
+        profileBox.addView(button("Cancel") {
+            profileDetailsDialog?.dismiss()
+            showPage("Profile")
+        }.apply {
+            setTextColor(Color.rgb(90, 105, 125))
+            background = rounded(Color.rgb(241, 244, 248), 12)
+            textSize = 14f
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+        })
 
         content.addView(button("Delete Profile Details") {
             val user = auth.currentUser
