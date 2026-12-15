@@ -267,72 +267,11 @@ class NoticeWorker(
     override fun doWork(): Result {
         return try {
             refreshJobCircularCacheIfDue()
-            val user = auth.currentUser
-
-            // If the account is not email-verified yet, keep monitoring the
-            // locally saved applications instead of silently skipping all checks.
-            val localMode =
-                user == null || user.isAnonymous || !user.isEmailVerified
-
-            val applications: MutableList<MutableMap<String, Any>>
-            val existingNotifications: MutableList<Map<String, Any>>
-
-            var cloudDocument =
-                if (!localMode && user != null) {
-                    db.collection("users")
-                        .document(user.uid)
-                        .collection("private")
-                        .document("data")
-                } else {
-                    null
-                }
-
-            if (localMode) {
-                applications = readLocalArray("applications").map { it.toMutableMap() }.toMutableList()
-                existingNotifications = readLocalArray("notifications").toMutableList()
-            } else {
-                val snapshot = Tasks.await(cloudDocument!!.get())
-                val cloudApplications = if (snapshot.exists()) {
-                    snapshot.get("applications") as? List<Map<String, Any>> ?: emptyList()
-                } else emptyList()
-                val cloudNotifications = if (snapshot.exists()) {
-                    snapshot.get("notifications") as? List<Map<String, Any>> ?: emptyList()
-                } else emptyList()
-
-                // Merge cloud and local copies instead of choosing one. A just-saved
-                // application can be in SharedPreferences while its Firestore write is
-                // still pending; choosing a non-empty cloud list would silently skip it.
-                val localApplications = readLocalArray("applications")
-                val localNotifications = readLocalArray("notifications")
-
-                fun applicationKey(item: Map<String, Any>): String {
-                    return item["applicationId"]?.toString()?.takeIf { it.isNotBlank() }
-                        ?: listOf(
-                            item["createdAt"]?.toString().orEmpty(),
-                            item["organization"]?.toString().orEmpty(),
-                            item["post"]?.toString().orEmpty(),
-                            item["url"]?.toString().orEmpty()
-                        ).joinToString("|")
-                }
-                val mergedApplications = linkedMapOf<String, Map<String, Any>>()
-                cloudApplications.forEach { mergedApplications[applicationKey(it)] = it }
-                // Local wins for matching IDs because it may contain the latest edit.
-                localApplications.forEach { mergedApplications[applicationKey(it)] = it }
-                applications = mergedApplications.values
-                    .map { it.toMutableMap() }.toMutableList()
-
-                fun notificationKey(item: Map<String, Any>): String {
-                    return listOf(
-                        item["applicationId"]?.toString().orEmpty(),
-                        item["url"]?.toString().orEmpty(),
-                        item["type"]?.toString().orEmpty()
-                    ).joinToString("|")
-                }
-                val mergedNotifications = linkedMapOf<String, Map<String, Any>>()
-                cloudNotifications.forEach { mergedNotifications[notificationKey(it)] = it }
-                localNotifications.forEach { mergedNotifications[notificationKey(it)] = it }
-                existingNotifications = mergedNotifications.values.toMutableList()
-            }
+            // Job applications and notice history are always local-only.
+            // Firebase is reserved for profile, education, photo and signature.
+            val applications = readLocalArray("applications")
+                .map { it.toMutableMap() }.toMutableList()
+            val existingNotifications = readLocalArray("notifications").toMutableList()
 
             val knownKeys = mutableSetOf<String>()
 
@@ -450,17 +389,9 @@ class NoticeWorker(
                 combined.addAll(newNotifications)
                 combined.addAll(existingNotifications)
 
-                // Always mirror worker results locally as well as to Firestore.
-                // The app's Notice Center and dashboard read SharedPreferences; without
-                // this mirror cloud users can receive a push alert but see no new notice.
+                // Persist worker results only in local storage.
                 saveLocalArray("notifications", combined)
                 if (applicationsChanged) saveLocalArray("applications", applications)
-
-                if (!localMode) {
-                    val updates = mutableMapOf<String, Any>("notifications" to combined)
-                    if (applicationsChanged) updates["applications"] = applications
-                    Tasks.await(cloudDocument!!.set(updates, SetOptions.merge()))
-                }
 
                 for (notification in newNotifications) {
                     sendNotification(
@@ -472,11 +403,8 @@ class NoticeWorker(
             }
 
             if (applicationsChanged && newNotifications.isEmpty()) {
-                // Keep the local copy in sync even for signed-in users.
+                // Keep the local copy in sync on this device.
                 saveLocalArray("applications", applications)
-                if (!localMode) {
-                    Tasks.await(cloudDocument!!.set(mapOf("applications" to applications), SetOptions.merge()))
-                }
             }
 
             Result.success()
