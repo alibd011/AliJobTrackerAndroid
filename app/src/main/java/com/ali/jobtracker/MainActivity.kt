@@ -3190,131 +3190,290 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showJobCirculars() {
-        heading("Latest Job Circulars")
+        heading("চাকরির সার্কুলার")
+        paragraph("চলমান ও প্রকাশিত চাকরির বিজ্ঞপ্তি খুঁজুন, যোগ্যতা যাচাই করুন এবং অফিসিয়াল লিংক থেকে আবেদন করুন।")
 
-        content.addView(button("↻  Refresh Circulars") {
-            loadJobCirculars(true)
-        })
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
 
-        val status = label("Checking active application deadlines...", 12f, muted, false)
-        content.addView(status)
-        val listContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val search = editField("").apply {
+            hint = "পদের নাম বা প্রতিষ্ঠানের নাম লিখুন"
+            setSingleLine(true)
+            textSize = 15f
         }
+        content.addView(search)
+
+        val statusRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val categoryScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val statusNames = listOf("চলমান", "সব সার্কুলার")
+        val categoryNames = listOf("সব", "সরকারি", "আধা সরকারি", "স্বায়ত্তশাসিত", "ব্যাংক", "বেসরকারি")
+        var selectedStatus = "চলমান"
+        var selectedCategory = "সব"
+        var selectedQuickFilter = "সব"
+        val statusViews = linkedMapOf<String, TextView>()
+        val categoryViews = linkedMapOf<String, TextView>()
+        val quickViews = linkedMapOf<String, TextView>()
+        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val status = label("সার্কুলার লোড হচ্ছে...", 12f, muted, false)
+        content.addView(status)
+
+        fun styleChip(view: TextView, active: Boolean) {
+            view.setTextColor(if (active) Color.WHITE else navy)
+            view.background = rounded(if (active) Color.rgb(27, 105, 214) else Color.rgb(235, 243, 253), 18)
+        }
+
+        statusNames.forEach { name ->
+            val chip = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                setOnClickListener {
+                    selectedStatus = name
+                    statusViews.forEach { (key, view) -> styleChip(view, key == selectedStatus) }
+                    renderFromCache()
+                }
+            }
+            statusViews[name] = chip
+            statusRow.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        }
+        statusViews.forEach { (key, view) -> styleChip(view, key == selectedStatus) }
+        content.addView(statusRow)
+
+        categoryNames.forEach { name ->
+            val chip = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(13), dp(10), dp(13), dp(10))
+                setOnClickListener {
+                    selectedCategory = name
+                    categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
+                    renderFromCache()
+                }
+            }
+            categoryViews[name] = chip
+            categoryRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
+        categoryScroll.addView(categoryRow)
+        content.addView(categoryScroll)
+
+        val quickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listOf("সব", "নতুন", "শেষ সময় কাছাকাছি").forEach { name ->
+            val chip = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 11f
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setOnClickListener {
+                    selectedQuickFilter = name
+                    quickViews.forEach { (key, view) -> styleChip(view, key == selectedQuickFilter) }
+                    renderFromCache()
+                }
+            }
+            quickViews[name] = chip
+            quickRow.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+        }
+        quickViews.forEach { (key, view) -> styleChip(view, key == selectedQuickFilter) }
+        content.addView(quickRow)
+
+        content.addView(button("↻  সার্কুলার Refresh করুন") {
+            status.text = "নতুন সার্কুলার খোঁজা হচ্ছে..."
+            loadJobCirculars(true)
+        }.apply {
+            textSize = 13f
+            minHeight = dp(44)
+            setTextColor(Color.rgb(28, 95, 165))
+            background = rounded(Color.rgb(228, 240, 255), 12)
+        })
         content.addView(listContainer)
 
-        fun render(items: JSONArray) {
-            listContainer.removeAllViews()
-            var shown = 0
-            for (i in 0 until items.length()) {
-                val item = items.optJSONObject(i) ?: continue
-                val isTeletalk = item.optString("source").equals("Teletalk", ignoreCase = true)
-                if (!isApplicationDeadlineActive(item.optString("applyDeadline"))) continue
-                val deadline = item.optString("applyDeadline")
-                shown++
+        fun categoryOf(item: JSONObject): String {
+            val source = item.optString("source").lowercase(Locale.ROOT)
+            val text = (item.optString("title") + " " + item.optString("details") + " " + source).lowercase(Locale.ROOT)
+            return when {
+                Regex("bank|ব্যাংক").containsMatchIn(text) -> "ব্যাংক"
+                Regex("private|বেসরকারি|limited|ltd\\.?|company|কোম্পানি").containsMatchIn(text) -> "বেসরকারি"
+                Regex("autonomous|স্বায়ত্তশাসিত|স্বায়ত্তশাসিত|বিশ্ববিদ্যালয়|বিশ্ববিদ্যালয়|বোর্ড|কর্তৃপক্ষ").containsMatchIn(text) -> "স্বায়ত্তশাসিত"
+                Regex("semi.?government|আধা সরকারি|আধাসরকারি").containsMatchIn(text) -> "আধা সরকারি"
+                else -> "সরকারি"
+            }
+        }
 
+        fun renderFromCache() {
+            listContainer.removeAllViews()
+            val items = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+            val query = search.text.toString().trim().lowercase(Locale.ROOT)
+            val filtered = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+                .filter { item ->
+                    val deadline = item.optString("applyDeadline")
+                    val active = isApplicationDeadlineActive(deadline)
+                    val statusMatch = selectedStatus == "সব সার্কুলার" || active
+                    val categoryMatch = selectedCategory == "সব" || categoryOf(item) == selectedCategory
+                    val searchable = (item.optString("title") + " " + item.optString("details") + " " + item.optString("source")).lowercase(Locale.ROOT)
+                    val queryMatch = query.isBlank() || searchable.contains(query)
+                    val quickMatch = when (selectedQuickFilter) {
+                        "নতুন" -> isCircularRecent(item.optString("publishedDate"))
+                        "শেষ সময় কাছাকাছি" -> {
+                            val date = parseCircularDate(deadline)
+                            if (date == null) false else ((date.time - System.currentTimeMillis()) / 86400000L) in 0..7
+                        }
+                        else -> true
+                    }
+                    statusMatch && categoryMatch && queryMatch && quickMatch
+                }
+                .sortedWith(compareByDescending<JSONObject> { isApplicationDeadlineActive(it.optString("applyDeadline")) }
+                    .thenByDescending { parseCircularDate(it.optString("publishedDate"))?.time ?: 0L })
+
+            val activeCount = (0 until items.length()).count {
+                items.optJSONObject(it)?.let { item -> isApplicationDeadlineActive(item.optString("applyDeadline")) } == true
+            }
+            status.text = "মোট " + items.length() + "টি • চলমান " + activeCount + "টি"
+
+            if (filtered.isEmpty()) {
+                listContainer.addView(label(
+                    if (items.length() == 0) "এখনো সার্কুলার পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে Refresh করুন।"
+                    else "এই Filter-এ কোনো সার্কুলার পাওয়া যায়নি। অন্য Filter দিয়ে দেখুন।",
+                    13f, muted, false
+                ).apply { setPadding(dp(8), dp(22), dp(8), dp(22)) })
+                return
+            }
+
+            filtered.forEach { item ->
+                val title = item.optString("title", "চাকরির বিজ্ঞপ্তি")
+                val source = item.optString("source", "অফিসিয়াল উৎস")
+                val deadline = item.optString("applyDeadline", "উল্লেখ নেই")
+                val url = item.optString("url").trim()
+                val active = isApplicationDeadlineActive(deadline)
+                val category = categoryOf(item)
                 val card = verticalCard().apply {
-                    setPadding(10, 10, 10, 10)
-                    background = rounded(Color.WHITE, 12).apply {
-                        setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(218, 230, 246))
+                    setPadding(dp(13), dp(12), dp(13), dp(12))
+                    background = rounded(Color.WHITE, 15).apply {
+                        setStroke(dp(1).coerceAtLeast(1), Color.rgb(218, 230, 246))
                     }
                 }
-                val row = LinearLayout(this).apply {
+                val titleRow = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                val titleView = label(item.optString("title"), 15f, ink, false).apply {
+                titleRow.addView(label(title, 15f, ink, false).apply {
                     maxLines = 4
-                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
-                        marginEnd = (8 * resources.displayMetrics.density).toInt()
-                    }
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) }
+                })
+                titleRow.addView(label(
+                    if (active) "চলমান" else "মেয়াদ শেষ",
+                    10f,
+                    if (active) Color.rgb(25, 125, 83) else Color.rgb(175, 75, 75),
+                    true
+                ).apply {
+                    setPadding(dp(7), dp(5), dp(7), dp(5))
+                    background = rounded(if (active) Color.rgb(225, 246, 235) else Color.rgb(255, 237, 237), 15)
+                })
+                card.addView(titleRow)
+                card.addView(label(source + " • " + category, 11f, muted, false))
+                card.addView(label("আবেদনের শেষ তারিখ: " + deadline, 11f, muted, false).apply {
+                    setPadding(0, dp(4), 0, dp(7))
+                })
+
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
                 }
-                row.addView(titleView)
-                row.addView(button("Details &\nApply ↗") {
-                    val link = item.optString("url").trim()
-                    if (link.startsWith("https://") || link.startsWith("http://")) {
-                        try {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                        } catch (_: Exception) {
-                            toast("এই লিংকটি খোলা যাচ্ছে না।")
-                        }
-                    } else {
-                        toast("Original circular link is unavailable.")
+                actions.addView(button("বিস্তারিত") {
+                    val details = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(18), dp(8), dp(18), dp(4))
                     }
+                    details.addView(label(title, 16f, ink, true))
+                    details.addView(label("প্রতিষ্ঠান / উৎস: " + source, 12f, muted, false))
+                    details.addView(label("ধরন: " + category, 12f, muted, false))
+                    details.addView(label("প্রকাশের তারিখ: " + item.optString("publishedDate").ifBlank { "উল্লেখ নেই" }, 12f, muted, false))
+                    details.addView(label("আবেদনের শেষ তারিখ: " + deadline, 12f, muted, false))
+                    details.addView(label("বিজ্ঞপ্তির তথ্য: " + item.optString("details").ifBlank { "অফিসিয়াল বিজ্ঞপ্তিতে বিস্তারিত দেখুন।" }, 13f, ink, false).apply {
+                        setPadding(0, dp(8), 0, dp(8))
+                    })
+                    AlertDialog.Builder(this)
+                        .setTitle("সার্কুলারের বিস্তারিত")
+                        .setView(ScrollView(this).apply { addView(details) })
+                        .setNegativeButton("বন্ধ করুন", null)
+                        .setPositiveButton(if (active) "Apply ↗" else "অফিসিয়াল লিংক ↗") { _, _ ->
+                            if (url.startsWith("https://") || url.startsWith("http://")) {
+                                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                catch (_: Exception) { toast("অফিসিয়াল লিংক খোলা যাচ্ছে না।") }
+                            } else toast("অফিসিয়াল লিংক পাওয়া যায়নি।")
+                        }
+                        .show()
                 }.apply {
                     textSize = 12f
-                    minWidth = (100 * resources.displayMetrics.density).toInt()
-                    minHeight = (50 * resources.displayMetrics.density).toInt()
-                    setPadding(10, 4, 10, 4)
+                    minHeight = dp(42)
                     setTextColor(Color.rgb(39, 91, 139))
-                    background = rounded(Color.rgb(225, 239, 255), 12)
-                }, LinearLayout.LayoutParams(-2, -2))
-                card.addView(row)
-                // Keep the application deadline directly under the title/button row.
-                card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
-                val alreadySaved = (0 until savedCirculars().length()).any { savedCirculars().optJSONObject(it)?.optString("url") == item.optString("url") }
-                card.addView(button(if (alreadySaved) "✓ Saved" else "☆ Save Circular") {
+                    background = rounded(Color.rgb(225, 239, 255), 10)
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) }
+                })
+                val alreadySaved = (0 until savedCirculars().length()).any {
+                    savedCirculars().optJSONObject(it)?.optString("url") == url
+                }
+                actions.addView(button(if (alreadySaved) "✓ Saved" else "☆ Save") {
                     if (alreadySaved) {
-                        toast("এই সার্কুলারটি Saved তালিকায় আছে")
+                        toast("এই সার্কুলারটি Saved তালিকায় আছে।")
                     } else {
                         val updated = savedCirculars()
                         updated.put(JSONObject(item.toString()).put("savedAt", System.currentTimeMillis()))
                         prefs.edit().putString("saved_jobs", updated.toString()).apply()
-                        toast("সার্কুলার Saved হয়েছে")
-                        showPage("Job Circulars")
+                        toast("সার্কুলার Saved হয়েছে।")
+                        renderFromCache()
                     }
                 }.apply {
                     textSize = 12f
-                    minHeight = (40 * resources.displayMetrics.density).toInt()
+                    minHeight = dp(42)
                     setTextColor(Color.rgb(36, 98, 174))
                     background = rounded(Color.rgb(239, 246, 255), 10)
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 0.85f)
                 })
+                card.addView(actions)
                 listContainer.addView(card)
             }
-            if (shown == 0) {
-                listContainer.addView(label(
-                    "এখন কোনো চলমান আবেদন পাওয়া যায়নি। নতুন সার্কুলারের জন্য Refresh করুন।",
-                    13f, muted, false
-                ))
-            }
         }
 
-        val cached = try {
-            JSONArray(prefs.getString("job_circulars_cache", "[]"))
-        } catch (_: Exception) { JSONArray() }
-        if (cached.length() > 0) {
-            render(cached)
-            status.text = "Saved active circulars • checking for updates..."
-        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(text: CharSequence?, before: Int, count: Int, after: Int) { renderFromCache() }
+            override fun afterTextChanged(editable: android.text.Editable?) {}
+        })
 
+        renderFromCache()
         Thread {
             val fresh = fetchLatestJobCirculars()
             runOnUiThread {
                 if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
-                val saved = try {
-                    JSONArray(prefs.getString("job_circulars_cache", "[]"))
-                } catch (_: Exception) { JSONArray() }
-                // Never erase a previously working feed when a temporary network scrape returns empty.
-                val displayItems = if (fresh.length() > 0) {
+                val cached = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+                if (fresh.length() > 0) {
                     prefs.edit().putString("job_circulars_cache", fresh.toString())
                         .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
-                    fresh
-                } else {
-                    saved
                 }
-                render(displayItems)
-                val activeCount = (0 until displayItems.length()).count { index ->
-                    displayItems.optJSONObject(index)?.let { item ->
-                        (item.optString("source").equals("Teletalk", true) || isCircularRecent(item.optString("publishedDate"))) &&
-                            isApplicationDeadlineActive(item.optString("applyDeadline"))
-                    } == true
-                }
+                renderFromCache()
                 status.text = if (fresh.length() > 0) {
-                    "Updated just now • $activeCount active circulars"
-                } else if (saved.length() > 0) {
-                    "Refresh unavailable • showing saved circulars ($activeCount)"
+                    val current = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+                    val count = (0 until current.length()).count {
+                        current.optJSONObject(it)?.let { obj -> isApplicationDeadlineActive(obj.optString("applyDeadline")) } == true
+                    }
+                    "আপডেট হয়েছে • চলমান " + count + "টি সার্কুলার"
+                } else if (cached.length() > 0) {
+                    "নেটওয়ার্কে আপডেট পাওয়া যায়নি • সংরক্ষিত সার্কুলার দেখানো হচ্ছে"
                 } else {
-                    "Could not load circulars. Check internet and tap Refresh Circulars."
+                    "সার্কুলার লোড হয়নি। ইন্টারনেট পরীক্ষা করে Refresh করুন।"
                 }
             }
         }.start()
@@ -3438,7 +3597,7 @@ private fun showHome() {
             val cleanPublished = publishedDate.trim()
             val cleanDeadline = applyDeadline.trim()
             if (cleanTitle.length < 4 || !isOfficialUrl(cleanUrl) ||
-                !isApplicationDeadlineActive(cleanDeadline)) return
+                parseCircularDate(cleanDeadline) == null) return
 
             val normalizedUrl = cleanUrl.substringBefore("#").trimEnd('/')
             val vacancyKey = cleanTitle.lowercase(Locale.ROOT)
