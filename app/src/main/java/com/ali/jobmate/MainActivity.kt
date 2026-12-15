@@ -207,7 +207,8 @@ class MainActivity : Activity() {
                 } catch (_: Exception) { toast("Cloud application data could not be read.") }
             } else {
                 val local = applications()
-                ref.set(mapOf("applicationsJson" to local.toString(), "updatedAt" to System.currentTimeMillis()))
+                ref.set(mapOf("applicationsJson" to cloudSafeApplications(local).toString(),
+                    "updatedAt" to System.currentTimeMillis()))
             }
             onComplete?.invoke()
         }.addOnFailureListener {
