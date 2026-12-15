@@ -64,6 +64,7 @@ class MainActivity : Activity() {
     private lateinit var db: FirebaseFirestore
 
     private val googleSignInRequestCode = 9001
+    private val googleDeleteReauthRequestCode = 9002
 
     private companion object {
         const val FEATURE_AI_CAREER_ASSISTANT = false
@@ -2022,39 +2023,88 @@ private fun showHome() {
 
     private fun deleteMyAccount() {
         val user = auth.currentUser ?: run { toast("আগে লগইন করুন।"); return }
-        val email = user.email
-        if (email.isNullOrBlank()) {
-            toast("এই লগইন পদ্ধতির জন্য পুনরায় যাচাই দরকার।")
-            return
-        }
-        val password = authField("🔒", "বর্তমান পাসওয়ার্ড").apply {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(22, 8, 22, 4)
-            addView(password)
-        }
-        val dialog = AlertDialog.Builder(this).setTitle("পরিচয় নিশ্চিত করুন")
-            .setMessage("অ্যাকাউন্ট মুছতে আপনার বর্তমান পাসওয়ার্ড দিন।")
-            .setView(panel).setNegativeButton("বাতিল", null)
-            .setPositiveButton("যাচাই করুন", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (password.text.isNullOrBlank()) {
-                    toast("পাসওয়ার্ড লিখুন।")
-                } else {
-                    val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, password.text.toString())
-                    user.reauthenticate(credential)
-                        .addOnSuccessListener {
-                            dialog.dismiss()
-                            deleteAccountCloudDataAndUser(user)
-                        }
-                        .addOnFailureListener { toast("পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।") }
+        val providers = user.providerData.map { it.providerId }.toSet()
+        if ("password" in providers) {
+            val email = user.email
+            if (email.isNullOrBlank()) {
+                toast("এই অ্যাকাউন্টের ইমেইল পাওয়া যায়নি।")
+                return
+            }
+            val password = authField("🔒", "বর্তমান পাসওয়ার্ড").apply {
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(22, 8, 22, 4)
+                addView(password)
+            }
+            val dialog = AlertDialog.Builder(this).setTitle("পরিচয় নিশ্চিত করুন")
+                .setMessage("অ্যাকাউন্ট মুছতে আপনার বর্তমান পাসওয়ার্ড দিন।")
+                .setView(panel).setNegativeButton("বাতিল", null)
+                .setPositiveButton("যাচাই করুন", null).create()
+            dialog.setOnShowListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    if (password.text.isNullOrBlank()) {
+                        toast("পাসওয়ার্ড লিখুন।")
+                    } else {
+                        val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, password.text.toString())
+                        user.reauthenticate(credential)
+                            .addOnSuccessListener {
+                                dialog.dismiss()
+                                deleteAccountCloudDataAndUser(user)
+                            }
+                            .addOnFailureListener { toast("পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।") }
+                    }
                 }
             }
+            dialog.show()
+        } else if ("google.com" in providers) {
+            startGoogleReauthForDelete()
+        } else {
+            toast("এই লগইন পদ্ধতির জন্য পুনরায় যাচাই সমর্থিত নয়।")
         }
-        dialog.show()
+    }
+
+    private fun startGoogleReauthForDelete() {
+        val webClientIdResource = resources.getIdentifier("default_web_client_id", "string", packageName)
+        if (webClientIdResource == 0) {
+            toast("Google পুনরায় যাচাইয়ের সেটআপ পাওয়া যায়নি।")
+            return
+        }
+        try {
+            val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail()
+                .requestIdToken(getString(webClientIdResource))
+                .build()
+            startActivityForResult(
+                GoogleSignIn.getClient(this, options).signInIntent,
+                googleDeleteReauthRequestCode
+            )
+        } catch (e: Exception) {
+            toast(e.message ?: "Google পুনরায় যাচাই শুরু করা যায়নি।")
+        }
+    }
+
+    private fun finishGoogleReauthForDelete(data: Intent?) {
+        try {
+            val account = GoogleSignIn.getSignedInAccountFromIntent(data)
+                .getResult(ApiException::class.java)
+            val idToken = account.idToken
+            if (idToken.isNullOrBlank()) {
+                toast("Google ID token পাওয়া যায়নি।")
+                return
+            }
+            val user = auth.currentUser ?: run { toast("আবার লগইন করুন।"); return }
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            user.reauthenticate(credential)
+                .addOnSuccessListener { deleteAccountCloudDataAndUser(user) }
+                .addOnFailureListener { toast("Google পরিচয় যাচাই হয়নি। আবার চেষ্টা করুন।") }
+        } catch (e: ApiException) {
+            if (e.statusCode == 12501) toast("Google যাচাই বাতিল হয়েছে।")
+            else toast("Google যাচাই ব্যর্থ (" + e.statusCode + ").")
+        } catch (e: Exception) {
+            toast(e.message ?: "Google যাচাই ব্যর্থ হয়েছে।")
+        }
     }
 
     private fun deleteAccountCloudDataAndUser(user: com.google.firebase.auth.FirebaseUser) {
@@ -5813,8 +5863,11 @@ private fun showHome() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == googleSignInRequestCode) {
             // Always inspect the returned task, even when Android reports RESULT_CANCELED.
-            // This exposes the real Google Sign-In status instead of silently returning to Login.
             finishGoogleSignIn(data)
+            return
+        }
+        if (requestCode == googleDeleteReauthRequestCode) {
+            finishGoogleReauthForDelete(data)
             return
         }
         if (resultCode != RESULT_OK) return
