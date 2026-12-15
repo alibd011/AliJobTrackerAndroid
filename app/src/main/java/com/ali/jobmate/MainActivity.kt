@@ -4880,6 +4880,7 @@ private fun showHome() {
     }
 
     private fun fillTeletalkFields() {
+        // Keep Teletalk form filling local; the applicant still reviews all values and submits manually.
         val p = profile()
         val values = JSONObject()
         val profileKeys = listOf(
