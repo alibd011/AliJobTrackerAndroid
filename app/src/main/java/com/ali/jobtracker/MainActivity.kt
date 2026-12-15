@@ -143,6 +143,8 @@ private val red = Color.rgb(230, 55, 65)
 
         saveCloudData()
         NoticeWorker.checkNow(this)
+    // Refresh the circular feed automatically at app launch (maximum 6-hour cache age).
+    refreshCircularCacheIfDue()
     }
 
     private fun notices(): JSONArray {
@@ -3251,7 +3253,8 @@ private fun showHome() {
             val fresh = fetchLatestJobCirculars()
             runOnUiThread {
                 if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
-                prefs.edit().putString("job_circulars_cache", fresh.toString()).apply()
+                prefs.edit().putString("job_circulars_cache", fresh.toString())
+                    .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
                 render(fresh)
                 val activeCount = (0 until fresh.length()).count { index ->
                     isApplicationDeadlineActive(fresh.optJSONObject(index)?.optString("applyDeadline").orEmpty())
@@ -3261,33 +3264,57 @@ private fun showHome() {
         }.start()
     }
 
-    private fun isApplicationDeadlineActive(rawDate: String): Boolean {
-        if (rawDate.isBlank()) return false
+    private fun normalizeCircularDate(rawDate: String): String {
         val banglaDigits = "০১২৩৪৫৬৭৮৯"
         val englishDigits = "0123456789"
-        val normalized = buildString {
+        return buildString {
             rawDate.forEach { ch ->
                 val index = banglaDigits.indexOf(ch)
                 append(if (index >= 0) englishDigits[index] else ch)
             }
         }.trim()
+    }
+
+    private fun parseCircularDate(rawDate: String): Date? {
+        if (rawDate.isBlank()) return null
+        val normalized = normalizeCircularDate(rawDate)
+        val datePart = Regex("""(?i)(\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})""")
+            .find(normalized)?.value ?: return null
         val patterns = listOf(
             "dd-MM-yyyy", "d-M-yyyy", "dd/MM/yyyy", "d/M/yyyy",
             "yyyy-MM-dd", "yyyy/MM/dd", "dd.MM.yyyy", "d.M.yyyy",
             "d MMM yyyy", "dd MMM yyyy", "MMM d, yyyy", "MMMM d, yyyy",
             "d MMMM yyyy", "dd MMMM yyyy"
         )
-        val datePart = Regex("""(?i)(\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})""")
-            .find(normalized)?.value ?: return false
-        val parsed = patterns.firstNotNullOfOrNull { pattern ->
+        return patterns.firstNotNullOfOrNull { pattern ->
             try {
-                val format = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }
-                format.parse(datePart)
+                SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(datePart)
             } catch (_: Exception) { null }
-        } ?: return false
-        val deadline = java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(parsed)
-        val todayKey = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-        return deadline >= todayKey
+        }
+    }
+
+    private fun isApplicationDeadlineActive(rawDate: String): Boolean {
+        val deadline = parseCircularDate(rawDate) ?: return false
+        val todayStart = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.time
+        return !deadline.before(todayStart)
+    }
+
+    private fun isCircularRecent(rawDate: String): Boolean {
+        val published = parseCircularDate(rawDate) ?: return false
+        val today = java.util.Calendar.getInstance()
+        val earliest = (today.clone() as java.util.Calendar).apply {
+            add(java.util.Calendar.DAY_OF_YEAR, -60)
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.time
+        return !published.before(earliest) && !published.after(today.time)
     }
 
     private fun loadJobCirculars(force: Boolean) {
@@ -3295,89 +3322,143 @@ private fun showHome() {
     }
 
     private fun fetchLatestJobCirculars(): JSONArray {
-        val result = JSONArray()
+        val collected = mutableListOf<JSONObject>()
         val seen = mutableSetOf<String>()
 
-        fun add(source: String, title: String, applyDeadline: String, details: String, url: String) {
-            val cleanTitle = title.trim()
+        fun add(source: String, title: String, publishedDate: String, applyDeadline: String, details: String, url: String) {
+            val cleanTitle = title.trim().replace(Regex("\\s+"), " ")
             val cleanUrl = url.trim()
+            val cleanPublished = publishedDate.trim()
             val cleanDeadline = applyDeadline.trim()
-            if (cleanTitle.isBlank() || cleanUrl.isBlank() ||
+            if (cleanTitle.length < 4 || cleanUrl.isBlank() ||
                 !cleanUrl.startsWith("https://") || cleanUrl in seen ||
-                !isApplicationDeadlineActive(cleanDeadline)) return
+                !isCircularRecent(cleanPublished) || !isApplicationDeadlineActive(cleanDeadline)) return
             seen.add(cleanUrl)
-            result.put(JSONObject().apply {
+            collected.add(JSONObject().apply {
                 put("source", source)
-                put("title", cleanTitle)
+                put("title", cleanTitle.take(180))
+                put("publishedDate", cleanPublished)
                 put("applyDeadline", cleanDeadline)
                 put("details", details.trim().take(260))
                 put("url", cleanUrl)
             })
         }
 
-        // Teletalk official live recruitment list.
+        // Teletalk official live recruitment table.
         try {
             val doc = org.jsoup.Jsoup.connect("https://vas.teletalk.com.bd/clientLivejobs.php")
                 .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                .timeout(20000).get()
+                .timeout(25000).get()
             for (row in doc.select("table tr")) {
                 val cells = row.select("th,td")
                 if (cells.size < 5) continue
-                val rowText = row.text()
-                if (!rowText.contains("Live", true)) continue
                 val title = cells.getOrNull(1)?.text().orEmpty()
                 val startDate = cells.getOrNull(3)?.text().orEmpty()
                 val endDate = cells.getOrNull(4)?.text().orEmpty()
                 val link = row.selectFirst("a[href]")?.absUrl("href").orEmpty()
-                add("Teletalk", title, endDate,
+                add("Teletalk", title, startDate, endDate,
                     "Application window: $startDate - $endDate", link)
             }
         } catch (_: Exception) { }
 
-        // BPSC official notices; keep recruitment-related entries, not routine office notices.
+        // Folafoll's combined government/private circular feed. Only dated,
+        // recently published entries with a still-open deadline are accepted.
+        try {
+            val doc = org.jsoup.Jsoup.connect("https://folafoll.com/job-circulars/")
+                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                .timeout(25000).get()
+            for (anchor in doc.select("a[href*=/job-circulars/]")) {
+                val link = anchor.absUrl("href")
+                if (link.isBlank() || link.endsWith("/job-circulars/")) continue
+                val title = anchor.text().trim()
+                if (title.length < 4) continue
+                var parent: org.jsoup.nodes.Element? = anchor.parent()
+                var details = ""
+                repeat(5) {
+                    val text = parent?.text().orEmpty()
+                    if (text.length in 20..1800 && text.length > details.length) details = text
+                    parent = parent?.parent()
+                }
+                val startMatch = Regex("(?i)(?:শুরু|প্রকাশিত|প্রকাশ|published|posted)\\s*[:：—-]?\\s*([০-৯0-9]{1,2}[/-][০-৯0-9]{1,2}[/-][০-৯0-9]{4})")
+                    .find(details)
+                val deadlineMatch = Regex("(?i)(?:শেষ|আবেদনের শেষ তারিখ|deadline)\\s*[:：—-]?\\s*([০-৯0-9]{1,2}[/-][০-৯0-9]{1,2}[/-][০-৯0-9]{4})")
+                    .find(details)
+                val published = startMatch?.groupValues?.getOrNull(1).orEmpty()
+                val deadline = deadlineMatch?.groupValues?.getOrNull(1).orEmpty()
+                add("Folafoll", title, published, deadline, details, link)
+                if (collected.size >= 150) break
+            }
+        } catch (_: Exception) { }
+
+        // BPSC official recruitment notices. Routine administrative notices
+        // and notices without a verifiable active application deadline are excluded.
         try {
             val doc = org.jsoup.Jsoup.connect("https://bpsc.gov.bd/pages/notification-circulars")
                 .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                .timeout(20000).get()
+                .timeout(25000).get()
             for (row in doc.select("table tr")) {
                 val cells = row.select("th,td")
                 if (cells.size < 3) continue
                 val rowText = row.text()
                 val isRecruitment = listOf("নিয়োগ", "নিয়োগ", "বিজ্ঞপ্তি", "ক্যাডার", "নন-ক্যাডার",
-                    "recruitment", "job circular", "non-cadre", "bpsc").any { rowText.contains(it, true) }
+                    "recruitment", "job circular", "non-cadre").any { rowText.contains(it, true) }
                 if (!isRecruitment) continue
                 val title = cells.getOrNull(1)?.text().orEmpty()
+                val published = cells.lastOrNull()?.text().orEmpty()
                 val deadlineMatch = Regex("(?i)(?:আবেদনের শেষ তারিখ|আবেদনের সময়সীমা|আবেদনের সময়সীমা|application deadline|last date to apply|deadline)\\s*[:：-]?\\s*([^।|;]{3,45})")
                     .find(rowText)
-                val applyDeadline = deadlineMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                val deadline = deadlineMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
                 val link = row.select("a[href]").lastOrNull()?.absUrl("href").orEmpty()
-                add("BPSC", title, applyDeadline, rowText, link)
+                add("BPSC", title, published, deadline, rowText, link)
             }
         } catch (_: Exception) { }
 
-        // Bdjobs live job listings. Each detail link opens the original Bdjobs listing.
+        // Bdjobs current job listing page; use it as an additional source when
+        // its listing provides both a posting date and a valid application deadline.
         try {
             val doc = org.jsoup.Jsoup.connect("https://bdjobs.com/h/jobs/?lang=en")
                 .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                .timeout(20000).get()
+                .timeout(25000).get()
             for (anchor in doc.select("a[href*=/h/details/]")) {
                 val title = anchor.text().trim()
                 if (title.length < 4) continue
                 var parent: org.jsoup.nodes.Element? = anchor.parent()
                 var details = ""
-                repeat(4) {
+                repeat(5) {
                     if (parent != null && parent!!.text().length > details.length &&
-                        parent!!.text().length < 1200) details = parent!!.text()
+                        parent!!.text().length < 1500) details = parent!!.text()
                     parent = parent?.parent()
                 }
                 val deadline = Regex("(?i)(?:application\\s+)?deadline\\s*:?\\s*([^|•]{3,35})")
                     .find(details)?.groupValues?.getOrNull(1)?.trim().orEmpty()
-                add("Bdjobs", title, deadline, details, anchor.absUrl("href"))
-                if (result.length() >= 60) break
+                val published = Regex("(?i)(?:published|posted)\\s*(?:on|date)?\\s*:?\\s*([^|•]{3,35})")
+                    .find(details)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                add("Bdjobs", title, published, deadline, details, anchor.absUrl("href"))
+                if (collected.size >= 150) break
             }
         } catch (_: Exception) { }
 
+        val sorted = collected.sortedByDescending {
+            parseCircularDate(it.optString("publishedDate"))?.time ?: 0L
+        }.take(150)
+        val result = JSONArray()
+        sorted.forEach { result.put(it) }
         return result
+    }
+
+    private fun refreshCircularCacheIfDue(force: Boolean = false) {
+        val last = prefs.getLong("last_circular_sync_time", 0L)
+        if (!force && System.currentTimeMillis() - last < 6 * 60 * 60 * 1000L) return
+        Thread {
+            val fresh = fetchLatestJobCirculars()
+            prefs.edit()
+                .putString("job_circulars_cache", fresh.toString())
+                .putLong("last_circular_sync_time", System.currentTimeMillis())
+                .apply()
+            runOnUiThread {
+                if (currentPage == "Job Circulars") showPage("Job Circulars")
+            }
+        }.start()
     }
 
     // --------------------------------------------------
