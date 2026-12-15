@@ -3187,6 +3187,7 @@ private fun showHome() {
             var shown = 0
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
+                if (!isCircularRecent(item.optString("publishedDate"))) continue
                 val deadline = item.optString("applyDeadline")
                 shown++
 
@@ -3217,7 +3218,7 @@ private fun showHome() {
                             .filter { it.isNotBlank() }.joinToString("\\n\\n"))
                         .setPositiveButton("মূল সার্কুলার দেখুন") { _, _ ->
                             val link = item.optString("url")
-                            if (link.startsWith("https://")) {
+                            if (link.startsWith("https://") || link.startsWith("http://")) {
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
                             } else toast("Original circular link is unavailable.")
                         }
