@@ -3211,21 +3211,16 @@ private fun showHome() {
                 }
                 row.addView(titleView)
                 row.addView(button("Details &\nApply ↗") {
-                    val source = item.optString("source")
-                    val dateText = item.optString("applyDeadline")
-                    val detailsText = item.optString("details")
-                    AlertDialog.Builder(this)
-                        .setTitle(item.optString("title"))
-                        .setMessage(listOf(source, "আবেদনের শেষ তারিখ: $dateText", detailsText)
-                            .filter { it.isNotBlank() }.joinToString("\\n\\n"))
-                        .setPositiveButton("মূল সার্কুলার দেখুন") { _, _ ->
-                            val link = item.optString("url")
-                            if (link.startsWith("https://") || link.startsWith("http://")) {
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                            } else toast("Original circular link is unavailable.")
+                    val link = item.optString("url").trim()
+                    if (link.startsWith("https://") || link.startsWith("http://")) {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                        } catch (_: Exception) {
+                            toast("এই লিংকটি খোলা যাচ্ছে না।")
                         }
-                        .setNegativeButton("বন্ধ করুন", null)
-                        .show()
+                    } else {
+                        toast("Original circular link is unavailable.")
+                    }
                 }.apply {
                     textSize = 12f
                     minWidth = (100 * resources.displayMetrics.density).toInt()
