@@ -512,7 +512,10 @@ class NoticeWorker(
 
         fun remind(keyBase: String, title: String, message: String, url: String, days: Int, organization: String, post: String) {
             if (days !in listOf(7, 3, 1, 0)) return
-            val key = "$" + "keyBase|$" + "days"
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) return
+            val key = keyBase + "|" + days
             if (!sentKeys.add(key)) return
             val label = when (days) {
                 7 -> "৭ দিন বাকি"
@@ -520,7 +523,7 @@ class NoticeWorker(
                 1 -> "আগামীকাল"
                 else -> "আজ"
             }
-            val fullMessage = "$" + "message — $" + "label"
+            val fullMessage = message + " — " + label
             sendNotification(title, fullMessage, url)
             newReminderRows.add(
                 mapOf(
@@ -549,8 +552,8 @@ class NoticeWorker(
             if (days != null && days in 0..7) {
                 remind(
                     "exam|" + (job["applicationId"] ?: organization + "|" + post) + "|" + examDate,
-                    "পরীক্ষার Reminder: $" + "post",
-                    "$" + "organization প্রতিষ্ঠানের $" + "post পদের পরীক্ষা",
+                    "পরীক্ষার Reminder: " + post,
+                    organization + " প্রতিষ্ঠানের " + post + " পদের পরীক্ষা",
                     url,
                     days,
                     organization,
@@ -568,9 +571,9 @@ class NoticeWorker(
             val title = item.optString("title").ifBlank { "চাকরির আবেদন" }
             val url = item.optString("url").takeIf { isSafeHttpUrl(it) } ?: "https://teletalk.com.bd"
             remind(
-                "deadline|$" + "url|$" + "deadline",
-                "আবেদনের শেষ সময়: $" + "title",
-                "চাকরির আবেদনের শেষ তারিখ $" + "deadline",
+                "deadline|" + url + "|" + deadline,
+                "আবেদনের শেষ সময়: " + title,
+                "চাকরির আবেদনের শেষ তারিখ " + deadline,
                 url,
                 days,
                 item.optString("source"),
