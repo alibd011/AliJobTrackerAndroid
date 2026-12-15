@@ -3048,6 +3048,7 @@ private fun showHome() {
         val roll = savedField("roll", "Applicant roll number")
         val userId = savedField("userId", "User ID")
         val examDate = savedField("examDate", "Exam date")
+        val paymentDeadline = savedField("paymentDeadline", "Payment deadline (if applicable)")
         val applicationStatus = savedField("status", "Applied / Exam / Completed", "Applied")
         val resultStatus = savedField("resultStatus", "Awaiting / Passed / Failed / Published", "Awaiting")
 
@@ -3105,6 +3106,7 @@ private fun showHome() {
         addLabeledField("Applicant Roll Number", roll)
         addLabeledField("User ID", userId)
         addLabeledField("Exam Date (if announced)", examDate)
+        addLabeledField("Payment Deadline (if applicable)", paymentDeadline)
         addLabeledField("Application Status", applicationStatus)
         addLabeledField("Result Status", resultStatus)
 
@@ -3143,6 +3145,7 @@ private fun showHome() {
             job.put("roll", roll.text.toString().trim())
             job.put("userId", userId.text.toString().trim())
             job.put("examDate", examDate.text.toString().trim())
+            job.put("paymentDeadline", paymentDeadline.text.toString().trim())
             job.put("status", applicationStatus.text.toString().trim().ifBlank { "Applied" })
             job.put("resultStatus", resultStatus.text.toString().trim().ifBlank { "Awaiting" })
             job.put("applicationDate", existingJob?.optString("applicationDate", today) ?: today)
