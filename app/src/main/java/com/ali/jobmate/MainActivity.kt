@@ -1608,8 +1608,17 @@ private fun showHome() {
         gravity = Gravity.CENTER_VERTICAL
     }
     val welcomeText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    welcomeText.addView(label(greeting, 21f, white, true))
+    val greetingView = label("Welcome back 👋", 21f, white, true)
+    welcomeText.addView(greetingView)
     welcomeText.addView(label("Welcome to Ali Jobsmate", 12f, Color.rgb(190, 205, 231), false))
+    Handler(Looper.getMainLooper()).postDelayed({
+        if (currentPage == "Home" && greetingView.isAttachedToWindow) {
+            greetingView.animate().alpha(0f).setDuration(250).withEndAction {
+                greetingView.text = greeting
+                greetingView.animate().alpha(1f).setDuration(350).start()
+            }.start()
+        }
+    }, 2500)
     val name = p.optString("name").trim()
     if (name.isNotBlank()) welcomeText.addView(label(name, 14f, white, true))
     welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1690,7 +1699,7 @@ private fun showHome() {
 
     heading("Quick Access")
     val shortcuts = listOf(
-        Triple("💼", "Jobs", "Job Circulars"),
+        Triple("💼", "Job Circulars", "Job Circulars"),
         Triple("🔖", "Saved", "Jobs"),
         Triple("📄", "Applications", "Jobs"),
         Triple("🔔", "Notices", "Notices"),
@@ -1725,7 +1734,18 @@ private fun showHome() {
         content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
     }
 
-    heading("Latest Job Circulars")
+    val latestHeader = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    latestHeader.addView(label("Latest Job Circulars", 19f, navy, true),
+        LinearLayout.LayoutParams(0, -2, 1f))
+    latestHeader.addView(label("See All  ›", 12f, teal, true).apply {
+        setPadding(dp(8), dp(8), dp(2), dp(8))
+        isClickable = true
+        setOnClickListener { showPage("Job Circulars") }
+    })
+    content.addView(latestHeader)
     val latestContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     var shown = 0
     for (i in circulars.length() - 1 downTo 0) {
@@ -1768,6 +1788,12 @@ private fun showHome() {
         }
         line.addView(applyButton, LinearLayout.LayoutParams(dp(112), dp(46)))
         card.addView(line)
+        val organization = listOf("organization", "company", "department", "employer", "source")
+            .map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() }
+        if (!organization.isNullOrBlank()) {
+            card.addView(label("প্রতিষ্ঠান: $organization", 11f, muted, false))
+        }
+        card.addView(label("অবস্থা: চলমান", 11f, teal, true))
         card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
         latestContainer.addView(card)
         shown++
@@ -1785,14 +1811,33 @@ private fun showHome() {
         setPadding(dp(13), dp(12), dp(13), dp(12))
         background = rounded(Color.rgb(255, 248, 232), 14)
         isClickable = true
-        setOnClickListener { showPage("Exam Schedule") }
+        setOnClickListener { showPage("Calendar") }
     }
-    reminderCard.addView(label(
-        if (upcomingExamCount > 0) "$upcomingExamCount upcoming exam(s) in your applications"
-        else "No upcoming exam date saved yet.",
-        13f, ink, true
-    ))
-    reminderCard.addView(label("Tap to view your exam schedule", 11f, muted, false))
+    val reminderItems = mutableListOf<String>()
+    val reminderFields = listOf(
+        Triple("reminderDeadlineEnabled", "applicationDeadline", "আবেদনের শেষ তারিখ"),
+        Triple("reminderFeeEnabled", "paymentDeadline", "ফি জমার শেষ তারিখ"),
+        Triple("reminderAdmitEnabled", "admitCardDate", "প্রবেশপত্র"),
+        Triple("reminderExamEnabled", "examDate", "পরীক্ষা")
+    )
+    for (i in 0 until appArray.length()) {
+        val job = appArray.optJSONObject(i) ?: continue
+        val title = job.optString("post").ifBlank { job.optString("title") }.ifBlank { "চাকরির আবেদন" }
+        reminderFields.forEach { (enabledKey, dateKey, labelText) ->
+            val date = job.optString(dateKey).trim()
+            if (job.optBoolean(enabledKey, false) && date.isNotBlank() && date != "Not announced") {
+                reminderItems.add("$labelText • $title • $date")
+            }
+        }
+    }
+    if (reminderItems.isEmpty()) {
+        reminderCard.addView(label("এখনো কোনো রিমাইন্ডার সেট করা হয়নি।", 13f, ink, true))
+    } else {
+        reminderItems.take(4).forEach { item ->
+            reminderCard.addView(label("• $item", 12f, ink, false))
+        }
+    }
+    reminderCard.addView(label("সব রিমাইন্ডার দেখতে ট্যাপ করুন", 11f, muted, false))
     content.addView(reminderCard)
 }
 
