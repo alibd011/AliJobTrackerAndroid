@@ -1185,6 +1185,96 @@ root.addView(header)
     // --------------------------------------------------
 
     
+private fun showAgeCheck() {
+    content.removeAllViews()
+    val density = resources.displayMetrics.density
+    fun dp(value: Int) = (value * density).toInt()
+
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    header.addView(button("‹ Back") { showPage("Home") })
+    header.addView(label("Age & Eligibility Check", 18f, navy, true).apply {
+        setPadding(dp(12), 0, 0, 0)
+    })
+    content.addView(header)
+    paragraph("প্রোফাইলে সংরক্ষিত জন্মতারিখ দিয়ে সার্কুলারের বয়স গণনার নির্দিষ্ট তারিখ অনুযায়ী বয়স হিসাব করুন।")
+
+    val dob = profile().optString("dob").trim()
+    val card = verticalCard().apply {
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = rounded(Color.WHITE, 16).apply {
+            setStroke(dp(1), Color.rgb(221, 231, 245))
+        }
+    }
+    card.addView(label("Date of Birth", 12f, muted, true))
+    card.addView(label(if (dob.isBlank()) "Profile-এ জন্মতারিখ দেওয়া নেই" else dob, 16f, ink, true))
+    if (dob.isBlank()) {
+        card.addView(button("প্রোফাইলে জন্মতারিখ যোগ করুন") { showPage("Profile") })
+    }
+
+    val referenceDate = editField("").apply {
+        hint = "বয়স গণনার তারিখ (dd-MM-yyyy)"
+        setSingleLine(true)
+        setText(java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(java.util.Date()))
+    }
+    val minimumAge = editField("").apply {
+        hint = "সর্বনিম্ন বয়স (ঐচ্ছিক)"
+        inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        setSingleLine(true)
+    }
+    val maximumAge = editField("").apply {
+        hint = "সর্বোচ্চ বয়স (ঐচ্ছিক)"
+        inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        setSingleLine(true)
+    }
+    fun addField(title: String, field: EditText) {
+        card.addView(label(title, 12f, muted, true).apply { setPadding(0, dp(10), 0, dp(4)) })
+        card.addView(field)
+    }
+    addField("বিজ্ঞপ্তিতে উল্লেখিত বয়স গণনার তারিখ", referenceDate)
+    addField("সর্বনিম্ন বয়স", minimumAge)
+    addField("সর্বোচ্চ বয়স", maximumAge)
+
+    val result = label("তারিখ ও বয়সের সীমা দিয়ে হিসাব করুন।", 14f, ink, true).apply {
+        setPadding(0, dp(14), 0, dp(4))
+    }
+    card.addView(button("বয়স হিসাব করুন") {
+        val birthDate = JobCircularFilters.parseCircularDate(dob)
+        val onDate = JobCircularFilters.parseCircularDate(referenceDate.text.toString().trim())
+        if (birthDate == null) {
+            toast("প্রোফাইলে সঠিক জন্মতারিখ যোগ করুন।")
+            return@button
+        }
+        if (onDate == null) {
+            toast("বয়স গণনার তারিখ dd-MM-yyyy ফরম্যাটে লিখুন।")
+            return@button
+        }
+        val age = AgeCalculator.calculate(birthDate, onDate)
+        if (age == null) {
+            toast("বয়স গণনার তারিখ জন্মতারিখের আগে হতে পারবে না।")
+            return@button
+        }
+        val min = minimumAge.text.toString().trim().toIntOrNull()
+        val max = maximumAge.text.toString().trim().toIntOrNull()
+        if ((min != null && min < 0) || (max != null && max < 0) || (min != null && max != null && min > max)) {
+            toast("সর্বনিম্ন ও সর্বোচ্চ বয়সের সীমা সঠিকভাবে দিন।")
+            return@button
+        }
+        val ageText = "বয়স: ${age.years} বছর, ${age.months} মাস, ${age.days} দিন"
+        val eligibility = AgeCalculator.isWithinAgeLimit(age, min, max)
+        result.text = ageText + when (eligibility) {
+            true -> "\nযোগ্য: দেওয়া বয়সসীমার মধ্যে আছেন।"
+            false -> "\nযোগ্য নন: দেওয়া বয়সসীমার বাইরে আছেন।"
+            null -> "\nবয়সসীমা দেওয়া হয়নি; এটি শুধু বয়সের হিসাব।"
+        }
+        result.setTextColor(if (eligibility == false) Color.rgb(180, 55, 55) else Color.rgb(28, 110, 72))
+    })
+    card.addView(result)
+    content.addView(card)
+}
+
 private fun showHome() {
     val p = profile()
     val density = resources.displayMetrics.density
@@ -1313,7 +1403,9 @@ private fun showHome() {
                 }
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { showPage(item.third) }
+                setOnClickListener {
+                    if (item.second == "Age Check") showAgeCheck() else showPage(item.third)
+                }
                 addView(centerLabel(item.first, 25f, ink, false))
                 addView(centerLabel(item.second, 10f, ink, true))
             }
