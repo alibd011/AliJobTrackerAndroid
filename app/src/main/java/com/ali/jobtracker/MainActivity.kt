@@ -3308,7 +3308,7 @@ private fun showHome() {
         val published = parseCircularDate(rawDate) ?: return false
         val today = java.util.Calendar.getInstance()
         val earliest = (today.clone() as java.util.Calendar).apply {
-            add(java.util.Calendar.DAY_OF_YEAR, -60)
+            add(java.util.Calendar.DAY_OF_YEAR, -30)
             set(java.util.Calendar.HOUR_OF_DAY, 0)
             set(java.util.Calendar.MINUTE, 0)
             set(java.util.Calendar.SECOND, 0)
