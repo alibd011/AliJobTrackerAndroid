@@ -3711,71 +3711,181 @@ private fun showHome() {
 
     private fun showNotices() {
         heading("Notice Center")
-        paragraph("Your job-related notice and alert history.")
+        paragraph("আপনার আবেদন করা প্রতিটি পদের পরীক্ষার ধাপ, ফলাফল ও নিয়োগসংক্রান্ত নতুন নোটিশ এখানে দেখুন।")
 
+        val apps = applications()
+        val array = notices()
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
         val lastCheckText = if (lastCheckMillis > 0L) {
-            SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
-                .format(Date(lastCheckMillis))
-        } else {
-            "Not checked yet"
-        }
-        content.addView(label(
-            "Last completed check: $lastCheckText",
-            13f,
-            muted,
-            true
-        ))
+            SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(lastCheckMillis))
+        } else "এখনো চেক করা হয়নি"
 
-        // Keep the two actions at the top; the notice cards scroll underneath.
-        val noticeActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val trackedApps = mutableListOf<JSONObject>()
+        val appLabels = mutableListOf<String>()
+        appLabels.add("সব আবেদন")
+        for (i in 0 until apps.length()) {
+            val job = apps.optJSONObject(i) ?: continue
+            val post = job.optString("post").trim()
+            val org = job.optString("organization").trim()
+            if (post.isBlank()) continue
+            trackedApps.add(job)
+            appLabels.add(post + if (org.isNotBlank()) " • $org" else "")
         }
+
+        val summary = verticalCard().apply {
+            setPadding(14, 12, 14, 12)
+            background = rounded(Color.rgb(242, 247, 255), 16)
+        }
+        val totalNew = (0 until array.length()).count { array.optJSONObject(it)?.optString("read") != "true" }
+        val examCount = (0 until array.length()).count { array.optJSONObject(it)?.optString("type") == "EXAM" }
+        val resultCount = (0 until array.length()).count { array.optJSONObject(it)?.optString("type") == "RESULT" }
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(Triple(totalNew.toString(), "নতুন"), Triple(examCount.toString(), "পরীক্ষা"), Triple(resultCount.toString(), "ফলাফল")).forEach { item ->
+            stats.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                addView(centerLabel(item.first, 22f, navy, true))
+                addView(centerLabel(item.second, 11f, muted, false))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        summary.addView(stats)
+        summary.addView(label("শেষ চেক: $lastCheckText", 11f, muted, false))
+        content.addView(summary)
+
+        val appPicker = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, appLabels)
+        }
+        content.addView(label("কোন আবেদনের নোটিশ দেখতে চান?", 13f, ink, true))
+        content.addView(appPicker)
+
+        val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val noticeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val filterNames = listOf("সব", "পরীক্ষা", "ফলাফল", "আবেদন", "অন্যান্য")
+        var selectedFilter = "সব"
+        fun filterButton(name: String): TextView {
+            return TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(10, 11, 10, 11)
+                isClickable = true
+                setOnClickListener {
+                    selectedFilter = name
+                    renderNotices()
+                }
+            }
+        }
+        val filterViews = filterNames.associateWith { filterButton(it) }
+        filterViews.values.forEach { filters.addView(it, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 3 }) }
+        content.addView(filters)
+        content.addView(noticeList)
+
+        fun applicationKey(job: JSONObject): String {
+            val existing = job.optString("applicationId").trim()
+            if (existing.isNotBlank()) return existing
+            return listOf(job.optString("createdAt"), job.optString("organization"), job.optString("post"), job.optString("url")).joinToString("|")
+        }
+        fun renderNotices() {
+            filterViews.forEach { (name, view) ->
+                val active = name == selectedFilter
+                view.setTextColor(if (active) Color.WHITE else navy)
+                view.background = rounded(if (active) Color.rgb(20, 105, 220) else Color.rgb(233, 241, 252), 16)
+            }
+            noticeList.removeAllViews()
+            val selectedPosition = appPicker.selectedItemPosition
+            val selectedApp = if (selectedPosition > 0) trackedApps.getOrNull(selectedPosition - 1) else null
+            val selectedId = selectedApp?.let { applicationKey(it) }.orEmpty()
+            val matching = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+                .filter { item ->
+                    val appMatches = selectedId.isBlank() || item.optString("applicationId") == selectedId
+                    val typeMatches = when (selectedFilter) {
+                        "পরীক্ষা" -> item.optString("type") == "EXAM"
+                        "ফলাফল" -> item.optString("type") == "RESULT"
+                        "আবেদন" -> item.optString("type") == "APPLICATION"
+                        "অন্যান্য" -> item.optString("type") == "NOTICE"
+                        else -> true
+                    }
+                    appMatches && typeMatches
+                }
+                .sortedByDescending { it.optString("publishedDate", it.optString("date")) }
+
+            if (matching.isEmpty()) {
+                noticeList.addView(label(
+                    if (apps.length() == 0) "প্রথমে My Jobs থেকে আবেদন যোগ করুন এবং Notice / Result Link দিন।"
+                    else "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। Check New Notices চাপ দিয়ে আবার চেষ্টা করুন।",
+                    13f, muted, false
+                ).apply { setPadding(8, 22, 8, 22) })
+                return
+            }
+            matching.forEach { obj ->
+                val card = verticalCard()
+                val typeLabel = when (obj.optString("type")) {
+                    "EXAM" -> "পরীক্ষা / Admit Card"
+                    "RESULT" -> "ফলাফল / মেধাতালিকা"
+                    "APPLICATION" -> "আবেদন সংক্রান্ত"
+                    else -> "অন্যান্য গুরুত্বপূর্ণ নোটিশ"
+                }
+                card.addView(label(typeLabel, 11f, navyLight, true))
+                card.addView(label(obj.optString("title", "Job Notice"), 15f, ink, true))
+                card.addView(label(
+                    listOf(obj.optString("post"), obj.optString("organization")).filter { it.isNotBlank() }.joinToString(" • "),
+                    12f, muted, false
+                ))
+                card.addView(label("প্রকাশ: " + obj.optString("publishedDate", obj.optString("date")), 11f, muted, false))
+                val link = obj.optString("url").trim()
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                actions.addView(button("নোটিশ দেখুন ↗") {
+                    if (link.startsWith("https://") || link.startsWith("http://")) {
+                        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                        catch (_: Exception) { toast("নোটিশ লিংক খোলা যাচ্ছে না।") }
+                    } else toast("Notice link is unavailable")
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+                actions.addView(button(if (obj.optString("read") == "true") "পড়া হয়েছে" else "Read") {
+                    for (i in 0 until array.length()) {
+                        val current = array.optJSONObject(i) ?: continue
+                        if (current.optString("url") == link && current.optString("applicationId") == obj.optString("applicationId")) {
+                            current.put("read", "true")
+                        }
+                    }
+                    saveNotices(array)
+                    showPage("Notices")
+                }.apply {
+                    setTextColor(navy)
+                    background = rounded(Color.rgb(235, 243, 255), 10)
+                }, LinearLayout.LayoutParams(0, -2, 0.8f))
+                card.addView(actions)
+                noticeList.addView(card)
+            }
+        }
+        appPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                renderNotices()
+            }
+        }
+        renderNotices()
+
+        val noticeActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         noticeActions.addView(button("🔄  Check New Notices") {
             NoticeWorker.checkNow(this)
-            toast("Notice check started. Last check time updates after it finishes.")
+            toast("নতুন নোটিশ খোঁজা শুরু হয়েছে। কাজ শেষ হলে Last Check আপডেট হবে।")
         }.apply {
             setTextColor(Color.rgb(28, 115, 76))
             background = rounded(Color.rgb(230, 247, 237), 12)
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             minHeight = (50 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            marginEnd = (6 * resources.displayMetrics.density).toInt()
-        })
-        noticeActions.addView(button("⚙  Sound & Vibration") {
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+        noticeActions.addView(button("⚙ Sound") {
             showNotificationSettings()
         }.apply {
             setTextColor(Color.rgb(15, 91, 220))
             background = rounded(Color.rgb(235, 243, 255), 12)
             textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
             minHeight = (50 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }, LinearLayout.LayoutParams(0, -2, 0.7f))
         content.addView(noticeActions)
-
-        val array = notices()
-        if (array.length() == 0) {
-            paragraph("No notices available yet.")
-        }
-
-        for (i in array.length() - 1 downTo 0) {
-            val obj = array.optJSONObject(i) ?: continue
-            val card = verticalCard()
-            card.addView(label(obj.optString("title", "Job Notice"), 16f, ink, true))
-            card.addView(label(obj.optString("organization", ""), 13f, muted, false))
-            card.addView(label(obj.optString("date", ""), 12f, muted, false))
-            val link = obj.optString("url")
-            card.addView(button("Open Notice") {
-                if (link.startsWith("https://")) {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                } else {
-                    toast("Notice link is unavailable")
-                }
-            })
-            content.addView(card)
-        }
     }
 
     private fun showNotificationSettings() {
