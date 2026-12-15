@@ -3564,6 +3564,527 @@ private fun showHome() {
                 card.addView(label("আবেদনের শেষ তারিখ: " + item.optString("applyDeadline", "উল্লেখ নেই"), 12f, muted, false))
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 actions.addView(button("Details & Apply ↗") {
+                    val link = item.optString("url")
+                    if (link.startsWith("https://") || link.startsWith("http://")) openApplicationUrl(link)
+                    else toast("Original circular link is unavailable.")
+                }.apply {
+                    setTextColor(Color.rgb(47, 105, 82)); background = rounded(Color.rgb(225, 241, 232), 10)
+                    textSize = 12f
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 5 })
+                actions.addView(button("Remove") {
+                    val updated = JSONArray()
+                    for (j in 0 until saved.length()) if (j != i) updated.put(saved.optJSONObject(j))
+                    prefs.edit().putString("saved_jobs", updated.toString()).apply()
+                    showPage("Saved")
+                }.apply { setTextColor(Color.rgb(185, 55, 65)); background = rounded(Color.rgb(255, 238, 239), 10) },
+                    LinearLayout.LayoutParams(0, -2, 0.65f))
+                card.addView(actions)
+                savedList.addView(card)
+            }
+        }
+
+        if (apps.length() == 0) {
+            appList.addView(label("এখনো কোনো আবেদন যোগ করা হয়নি। My Applications থেকে Add Application করুন।", 13f, muted, false).apply { setPadding(8, 20, 8, 20) })
+        } else {
+            for (i in apps.length() - 1 downTo 0) {
+                val job = apps.optJSONObject(i) ?: continue
+                val card = verticalCard().apply { setPadding(13, 13, 13, 13); background = rounded(Color.WHITE, 15) }
+                card.addView(label(job.optString("post", "Job Application"), 15f, ink, true))
+                card.addView(label(job.optString("organization", "Organization"), 12f, muted, false))
+                val status = job.optString("resultStatus", "Awaiting").takeIf { it != "Awaiting" }
+                    ?: job.optString("status", "Applied")
+                card.addView(label("অবস্থা: " + status, 12f, Color.rgb(30, 115, 80), true))
+                card.addView(label("পরীক্ষা: " + job.optString("examDate").ifBlank { "তারিখ ঘোষণা হয়নি" }, 12f, muted, false))
+                val fee = job.optString("feeAmount").ifBlank { "উল্লেখ নেই" }
+                val feeStatus = job.optString("feeStatus").ifBlank { "Not set" }
+                val feeStatusLabel = when (feeStatus) {
+                    "Paid" -> "পরিশোধিত"
+                    "Unpaid" -> "বাকি"
+                    "Pending" -> "অপেক্ষমাণ"
+                    else -> "নির্ধারিত নয়"
+                }
+                card.addView(label("আবেদন ফি: " + fee + "    •    পেমেন্ট: " + feeStatusLabel, 12f, ink, false))
+                if (job.optString("paymentDate").isNotBlank()) {
+                    card.addView(label("পরিশোধের তারিখ: " + job.optString("paymentDate"), 11f, muted, false))
+                }
+                card.addView(button("ফি ও পেমেন্ট পরিচালনা") {
+                    val amount = editField("যেমন: ১১২").apply { setText(job.optString("feeAmount")) }
+                    val transaction = editField("Transaction ID").apply { setText(job.optString("transactionId")) }
+                    val paymentDate = editField("পেমেন্টের তারিখ (dd-MM-yyyy)").apply { setText(job.optString("paymentDate")) }
+                    val statuses = arrayOf("Not set", "Unpaid", "Paid", "Pending")
+                    val statusLabels = arrayOf("নির্ধারিত নয়", "বাকি", "পরিশোধিত", "অপেক্ষমাণ")
+                    val spinner = Spinner(this)
+                    spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, statusLabels)
+                    val oldStatus = job.optString("feeStatus", "Not set")
+                    spinner.setSelection(statuses.indexOf(oldStatus).takeIf { it >= 0 } ?: 0)
+                    val panel = verticalCard().apply { setPadding(12, 8, 12, 8) }
+                    panel.addView(label("আবেদন ফি (টাকা)", 13f, ink, true)); panel.addView(amount)
+                    panel.addView(label("পেমেন্টের অবস্থা", 13f, ink, true)); panel.addView(spinner)
+                    panel.addView(label("ট্রানজেকশন আইডি (ঐচ্ছিক)", 13f, ink, true)); panel.addView(transaction)
+                    panel.addView(label("পেমেন্টের তারিখ", 13f, ink, true)); panel.addView(paymentDate)
+                    AlertDialog.Builder(this).setTitle("ফি ট্র্যাকার").setView(panel)
+                        .setNegativeButton("বাতিল", null)
+                        .setPositiveButton("সংরক্ষণ") { _, _ ->
+                            job.put("feeAmount", amount.text.toString().trim())
+                            job.put("feeStatus", statuses.getOrNull(spinner.selectedItemPosition) ?: "Not set")
+                            job.put("transactionId", transaction.text.toString().trim())
+                            job.put("paymentDate", paymentDate.text.toString().trim().ifBlank {
+                                if ((spinner.selectedItem?.toString() ?: "") == "Paid") today else ""
+                            })
+                            apps.put(i, job)
+                            saveApplications(apps)
+                            showPage("Saved")
+                            toast("পেমেন্টের তথ্য সংরক্ষণ হয়েছে")
+                        }.show()
+                }.apply { textSize = 12f; setTextColor(Color.rgb(36, 98, 174)); background = rounded(Color.rgb(235, 244, 255), 10) })
+                card.addView(button("রিমাইন্ডার সেট করুন") { showReminderDialog(job, i) }.apply {
+                    textSize = 12f
+                    setTextColor(Color.rgb(72, 68, 155))
+                    background = rounded(Color.rgb(239, 238, 255), 10)
+                })
+                appList.addView(card)
+            }
+        }
+        render()
+        content.addView(button("+ Add Application") { showPage("Jobs"); showAddJob() }.apply {
+            setTextColor(Color.rgb(54, 82, 100)); background = rounded(Color.rgb(232, 239, 242), 12)
+            textSize = 13f
+        })
+    }
+
+    private fun showJobs() {
+        heading("Job Applications")
+        paragraph("Manage your applications, exams and results in one place.")
+        val array = applications()
+        // Primary actions replace the old My Applications / Upcoming / Results counter strip.
+        val applicationActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        applicationActions.addView(button("↗  Apply Now") {
+            val googleSearchUrl = "https://www.google.com/search?q=" +
+                Uri.encode("Bangladesh job circular online application Teletalk")
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(googleSearchUrl)))
+            } catch (_: Exception) {
+                toast("Unable to open Google Search.")
+            }
+        }.apply {
+            setTextColor(Color.rgb(28, 115, 76))
+            background = rounded(Color.rgb(230, 247, 237), 16)
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (52 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
+        content.addView(applicationActions)
+
+        // Keep Add Application directly below Apply Now as the next clear primary action.
+        content.addView(button("+  Add Application") { showAddJob() }.apply {
+            setTextColor(Color.rgb(15, 91, 190))
+            background = rounded(Color.rgb(225, 238, 255), 14)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = (8 * resources.displayMetrics.density).toInt()
+        })
+
+        // Compact search field with only the search icon; no duplicate Search heading.
+        val search = editField("").apply {
+            hint = "Search by job"
+            setSingleLine(true)
+            textSize = 18f
+            background = null
+            setPadding(8, 0, 8, 0)
+        }
+        val searchBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.WHITE, 16).apply {
+                setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(202, 216, 238))
+            }
+            setPadding(10, 2, 12, 2)
+            elevation = 1.5f
+        }
+        searchBox.addView(centerLabel("⌕", 28f, navy, true), LinearLayout.LayoutParams(44, (52 * resources.displayMetrics.density).toInt()))
+        searchBox.addView(search, LinearLayout.LayoutParams(0, (52 * resources.displayMetrics.density).toInt(), 1f))
+        content.addView(searchBox, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = (14 * resources.displayMetrics.density).toInt()
+            bottomMargin = (8 * resources.displayMetrics.density).toInt()
+        })
+        val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var selectedFilter = "All"
+        val tabs = mutableMapOf<String, TextView>()
+        fun drawCards(query: String = "") {
+            cards.removeAllViews()
+            var count = 0
+            for (i in array.length() - 1 downTo 0) {
+                val job = array.optJSONObject(i) ?: continue
+                val organization = job.optString("organization", "Organization")
+                val post = job.optString("post")
+                val status = job.optString("status", "Applied")
+                val result = job.optString("resultStatus", "Awaiting")
+                val examDate = job.optString("examDate")
+                val hasExam = examDate.isNotBlank() && examDate != "Not announced"
+                val filterMatch = when (selectedFilter) {
+                    "Applied" -> status.equals("Applied", true)
+                    "Exam" -> hasExam
+                    "Result" -> result != "Awaiting"
+                    else -> true
+                }
+                val q = query.trim().lowercase(Locale.getDefault())
+                val searchMatch = q.isBlank() || organization.lowercase(Locale.getDefault()).contains(q) || post.lowercase(Locale.getDefault()).contains(q)
+                if (!filterMatch || !searchMatch) continue
+                count++
+                val card = verticalCard().apply { setPadding(15, 14, 15, 14); background = rounded(Color.WHITE, 17) }
+                val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                top.addView(label(organization, 16f, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
+                val badgeText = if (result != "Awaiting") result else if (hasExam) "Exam Scheduled" else status
+                val badgeColor = if (result != "Awaiting" || hasExam) Color.rgb(25, 125, 83) else Color.rgb(20, 91, 205)
+                top.addView(label(badgeText, 11f, badgeColor, true).apply { setPadding(9, 6, 9, 6); background = rounded(if (badgeColor == Color.rgb(25, 125, 83)) Color.rgb(224, 246, 235) else Color.rgb(225, 238, 255), 20) })
+                card.addView(top)
+                card.addView(label("▣  $post", 14f, ink, true).apply { setPadding(0, 10, 0, 3) })
+                card.addView(label("＃  Roll: ${job.optString("roll").ifBlank { "Not added" }}", 13f, muted, false))
+                card.addView(label("▦  Exam: ${examDate.ifBlank { "Not announced" }}", 13f, muted, false).apply { setPadding(0, 3, 0, 10) })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val edit = button("✎ Edit") { showAddJob(i) }.apply { setTextColor(Color.rgb(15, 91, 220)); background = rounded(Color.rgb(235, 243, 255), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 0.85f).apply { marginEnd = 4 } }
+                val website = button("↗ Website") { val link = job.optString("url"); if (link.startsWith("https://")) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) else toast("Invalid official website URL") }.apply { setTextColor(Color.rgb(28, 115, 76)); background = rounded(Color.rgb(230, 247, 237), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 1.15f).apply { marginEnd = 4 } }
+                val delete = button("Delete") {
+                    AlertDialog.Builder(this).setTitle("Delete application?").setMessage("This application will be removed from this device.").setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
+                        val updated = JSONArray()
+                        for (j in 0 until array.length()) if (j != i) updated.put(array.optJSONObject(j))
+                        saveApplications(updated)
+                        showPage("Jobs")
+                    }.show()
+                }.apply { setTextColor(Color.rgb(185, 55, 65)); background = rounded(Color.rgb(255, 237, 238), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 0.75f) }
+                actions.addView(edit); actions.addView(website); actions.addView(delete)
+                card.addView(actions)
+                cards.addView(card)
+            }
+            if (count == 0) cards.addView(label(if (array.length() == 0) "No job applications yet. Tap Add Application to get started." else "No applications match this search or filter.", 13f, muted, false).apply { setPadding(8, 20, 8, 20) })
+        }
+        listOf("All", "Applied", "Exam", "Result").forEach { name ->
+            val tab = TextView(this).apply {
+                text = name; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setPadding(12, 14, 12, 14); minHeight = (50 * resources.displayMetrics.density).toInt(); isClickable = true; isFocusable = true
+                setOnClickListener {
+                    selectedFilter = name
+                    tabs.forEach { (key, view) -> view.setTextColor(if (key == selectedFilter) Color.WHITE else navy); view.background = rounded(if (key == selectedFilter) Color.rgb(15, 103, 242) else Color.rgb(235, 241, 250), 20) }
+                    drawCards(search.text.toString())
+                }
+            }
+            tabs[name] = tab
+            filters.addView(tab, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 4 })
+        }
+        tabs.forEach { (key, view) -> view.setTextColor(if (key == selectedFilter) Color.WHITE else navy); view.background = rounded(if (key == selectedFilter) Color.rgb(15, 103, 242) else Color.rgb(235, 241, 250), 20) }
+        content.addView(filters)
+        content.addView(cards)
+        drawCards()
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) { drawCards(text?.toString() ?: "") }
+            override fun afterTextChanged(editable: android.text.Editable?) {}
+        })
+    }
+
+    private fun showAddJob(editIndex: Int? = null) {
+        // Open the editor as its own page instead of appending it below the job list.
+        content.removeAllViews()
+        val existingArray = applications()
+        val existingJob = editIndex?.let { existingArray.optJSONObject(it) }
+        // Existing values must be placed in the editable text, not only used as hints.
+        fun savedField(key: String, hintText: String, defaultValue: String = ""): EditText {
+            return editField("").apply {
+                hint = hintText
+                setText(existingJob?.optString(key, defaultValue) ?: defaultValue)
+            }
+        }
+        val organization = savedField("organization", "Organization / Department")
+        val post = savedField("post", "Post Name")
+        val url = savedField("url", "https://...")
+        val noticeUrl = savedField("noticeUrl", "Optional notice/result link")
+        val roll = savedField("roll", "Applicant roll number")
+        val userId = savedField("userId", "User ID")
+        val examDate = savedField("examDate", "Exam date")
+        val applicationDeadline = savedField("applicationDeadline", "Application deadline (dd-MM-yyyy)")
+        val paymentDeadline = savedField("paymentDeadline", "Fee payment deadline (dd-MM-yyyy)")
+        val admitCardDate = savedField("admitCardDate", "Admit card download date (dd-MM-yyyy)")
+        val applicationStatus = savedField("status", "Applied / Exam / Completed", "Applied")
+        val resultStatus = savedField("resultStatus", "Awaiting / Passed / Failed / Published", "Awaiting")
+
+        // Shared card layout for both Add Application and Edit Application.
+        // Keep the form inside one clear white card, matching the Education Details card style.
+        val density = resources.displayMetrics.density
+        val box = verticalCard().apply {
+            setPadding((16 * density).toInt(), (16 * density).toInt(), (16 * density).toInt(), (12 * density).toInt())
+            background = rounded(Color.WHITE, 18).apply {
+                setStroke((density).toInt().coerceAtLeast(1), Color.rgb(218, 228, 242))
+            }
+            elevation = 2f * density
+        }
+
+        val formHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(2, 4, 2, 12)
+        }
+        val formTitle = label(if (editIndex == null) "New Job Application" else "Edit Job Application", 19f, navy, true)
+        formHeader.addView(formTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        val closeButton = TextView(this).apply {
+            text = "✕"
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(navy)
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(235, 241, 249), 12)
+            isClickable = true
+            isFocusable = true
+            setPadding(12, 6, 12, 6)
+            setOnClickListener { showPage("Jobs") }
+        }
+        formHeader.addView(closeButton, LinearLayout.LayoutParams(
+            (44 * resources.displayMetrics.density).toInt(),
+            (44 * resources.displayMetrics.density).toInt()
+        ))
+        box.addView(formHeader)
+
+        fun addLabeledField(title: String, field: EditText) {
+            val fieldLabel = label(title, 13f, Color.rgb(55, 76, 105), true)
+            fieldLabel.setPadding(2, 5, 2, 6)
+            box.addView(fieldLabel, LinearLayout.LayoutParams(
+                -1, -2
+            ).apply {
+                bottomMargin = (2 * resources.displayMetrics.density).toInt()
+            })
+            box.addView(field)
+        }
+
+        addLabeledField("Organization / Department", organization)
+        addLabeledField("Post Name", post)
+        addLabeledField("Official Application Website", url)
+        addLabeledField("Notice / Result Website (Optional)", noticeUrl)
+        addLabeledField("Applicant Roll Number", roll)
+        addLabeledField("User ID", userId)
+        addLabeledField("আবেদনের শেষ তারিখ", applicationDeadline)
+        addLabeledField("ফি জমার শেষ তারিখ", paymentDeadline)
+        addLabeledField("প্রবেশপত্র ডাউনলোডের তারিখ", admitCardDate)
+        addLabeledField("পরীক্ষার তারিখ", examDate)
+        addLabeledField("Application Status", applicationStatus)
+        addLabeledField("Result Status", resultStatus)
+
+        box.addView(button(if (editIndex == null) "Save Application" else "Update Application") {
+            if (
+                organization.text.isBlank() ||
+                post.text.isBlank() ||
+                url.text.isBlank()
+            ) {
+                toast("Organization, post and website are required")
+                return@button
+            }
+
+            val website = url.text.toString().trim()
+
+            if (!website.startsWith("https://")) {
+                toast("Please enter a secure HTTPS website")
+                return@button
+            }
+
+            val noticeWebsite = noticeUrl.text.toString().trim()
+            if (noticeWebsite.isNotBlank() && !noticeWebsite.startsWith("https://")) {
+                toast("Notice website must use HTTPS")
+                return@button
+            }
+
+            // Start from the saved record so any additional stored fields are preserved.
+            val job = if (existingJob != null) JSONObject(existingJob.toString()) else JSONObject()
+
+            if (job.optString("applicationId").isBlank()) job.put("applicationId", java.util.UUID.randomUUID().toString())
+            if (existingJob == null) job.put("trackingClosed", false)
+            job.put("organization", organization.text.toString().trim())
+            job.put("post", post.text.toString().trim())
+            job.put("url", website)
+            job.put("noticeUrl", noticeWebsite)
+            job.put("roll", roll.text.toString().trim())
+            job.put("userId", userId.text.toString().trim())
+            job.put("applicationDeadline", applicationDeadline.text.toString().trim())
+            job.put("paymentDeadline", paymentDeadline.text.toString().trim())
+            job.put("admitCardDate", admitCardDate.text.toString().trim())
+            job.put("examDate", examDate.text.toString().trim())
+            job.put("status", applicationStatus.text.toString().trim().ifBlank { "Applied" })
+            job.put("resultStatus", resultStatus.text.toString().trim().ifBlank { "Awaiting" })
+            job.put("applicationDate", existingJob?.optString("applicationDate", today) ?: today)
+            job.put("createdAt", existingJob?.optLong("createdAt", System.currentTimeMillis()) ?: System.currentTimeMillis())
+
+            val updatedArray = applications()
+            if (editIndex != null && editIndex in 0 until updatedArray.length()) {
+                updatedArray.put(editIndex, job)
+            } else {
+                updatedArray.put(job)
+            }
+            saveApplications(updatedArray)
+            scheduleRemindersForJob(job)
+            // Immediately scan the saved institution for exam and result updates.
+            NoticeWorker.checkNow(this)
+
+            toast(if (editIndex == null) "Job application saved" else "Application updated")
+            showPage("Jobs")
+        })
+
+        content.addView(box, LinearLayout.LayoutParams(-1, -2).apply {
+            val sideSpace = (4 * resources.displayMetrics.density).toInt()
+            leftMargin = sideSpace
+            rightMargin = sideSpace
+            topMargin = (8 * resources.displayMetrics.density).toInt()
+            bottomMargin = (12 * resources.displayMetrics.density).toInt()
+        })
+    }
+        // --------------------------------------------------
+    // PUBLIC JOB CIRCULARS
+    // --------------------------------------------------
+
+    private fun showJobCirculars() {
+        heading("Find Your Job 💼")
+        paragraph("চাকরি খুঁজুন, ক্যাটাগরি অনুযায়ী Filter করুন, যোগ্যতা যাচাই করুন এবং অফিসিয়াল লিংক থেকে আবেদন করুন.")
+
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        val search = editField("").apply {
+            hint = "পদের নাম বা প্রতিষ্ঠানের নাম লিখুন"
+            setSingleLine(true)
+            textSize = 15f
+        }
+        content.addView(search)
+
+        heading("Job Categories")
+        val categoryScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val categoryNames = listOf("সব", "সরকারি", "আধা সরকারি", "স্বায়ত্তশাসিত", "ব্যাংক", "বেসরকারি")
+        var selectedCategory = "সব"
+        var selectedQuickFilter = "সব"
+        val categoryViews = linkedMapOf<String, TextView>()
+        val quickViews = linkedMapOf<String, TextView>()
+        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val onlyEligible = CheckBox(this).apply {
+            text = "শুধু যেসব চাকরিতে আমি আবেদন করতে পারি"
+            textSize = 13f
+            setTextColor(ink)
+            isChecked = prefs.getBoolean("only_eligible_jobs", false)
+        }
+        content.addView(onlyEligible)
+        heading("Live Job Circulars")
+        val status = label("সার্কুলার লোড হচ্ছে...", 12f, muted, false)
+        content.addView(status)
+
+        fun styleChip(view: TextView, active: Boolean) {
+            view.setTextColor(if (active) Color.WHITE else navy)
+            view.background = rounded(if (active) Color.rgb(27, 105, 214) else Color.rgb(235, 243, 253), 18)
+        }
+
+        fun renderFromCache() {
+            listContainer.removeAllViews()
+            val items = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+            val query = search.text.toString().trim().lowercase(Locale.ROOT)
+            val filtered = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+                .filter { item ->
+                    val deadline = item.optString("applyDeadline")
+                    val active = isApplicationDeadlineActive(deadline)
+                    val categoryMatch = selectedCategory == "সব" || JobCircularFilters.categoryOf(item) == selectedCategory
+                    val searchable = (item.optString("title") + " " + item.optString("details") + " " + item.optString("source")).lowercase(Locale.ROOT)
+                    val queryMatch = query.isBlank() || searchable.contains(query)
+                    val eligibleMatch = !onlyEligible.isChecked ||
+                        JobEligibility.check(item, profile(),
+                            prefs.getInt("general_age_limit", 30),
+                            prefs.getInt("quota_age_limit", 32),
+                            prefs.getBoolean("age_quota_eligible", false)) == JobEligibility.Result.ELIGIBLE
+                    val quickMatch = when (selectedQuickFilter) {
+                        "নতুন" -> isCircularRecent(item.optString("publishedDate"))
+                        "শেষ সময় কাছাকাছি" -> {
+                            val date = parseCircularDate(deadline)
+                            if (date == null) false else ((date.time - System.currentTimeMillis()) / 86400000L) in 0..7
+                        }
+                        else -> true
+                    }
+                    active && categoryMatch && queryMatch && quickMatch && eligibleMatch
+                }
+                .sortedWith(compareByDescending<JSONObject> { isApplicationDeadlineActive(it.optString("applyDeadline")) }
+                    .thenByDescending { parseCircularDate(it.optString("publishedDate"))?.time ?: 0L })
+
+            val activeCount = (0 until items.length()).count {
+                items.optJSONObject(it)?.let { item -> isApplicationDeadlineActive(item.optString("applyDeadline")) } == true
+            }
+            status.text = "মোট " + items.length() + "টি • চলমান " + activeCount + "টি"
+
+            if (filtered.isEmpty()) {
+                listContainer.addView(label(
+                    if (items.length() == 0) "এখনো সার্কুলার পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে Refresh করুন।"
+                    else "এই Filter-এ কোনো সার্কুলার পাওয়া যায়নি। অন্য Filter দিয়ে দেখুন।",
+                    13f, muted, false
+                ).apply { setPadding(dp(8), dp(22), dp(8), dp(22)) })
+                return
+            }
+
+            filtered.forEach { item ->
+                val title = item.optString("title", "চাকরির বিজ্ঞপ্তি")
+                val source = item.optString("source", "অফিসিয়াল উৎস")
+                val deadline = item.optString("applyDeadline", "উল্লেখ নেই")
+                val url = item.optString("url").trim()
+                val active = isApplicationDeadlineActive(deadline)
+                val category = JobCircularFilters.categoryOf(item)
+                val card = verticalCard().apply {
+                    setPadding(dp(13), dp(12), dp(13), dp(12))
+                    background = rounded(Color.WHITE, 15).apply {
+                        setStroke(dp(1).coerceAtLeast(1), Color.rgb(218, 230, 246))
+                    }
+                }
+                val titleRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                titleRow.addView(label(title, 15f, ink, false).apply {
+                    maxLines = 4
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) }
+                })
+                titleRow.addView(label(
+                    if (active) "চলমান" else "মেয়াদ শেষ",
+                    10f,
+                    if (active) Color.rgb(25, 125, 83) else Color.rgb(175, 75, 75),
+                    true
+                ).apply {
+                    setPadding(dp(7), dp(5), dp(7), dp(5))
+                    background = rounded(if (active) Color.rgb(225, 246, 235) else Color.rgb(255, 237, 237), 15)
+                })
+                card.addView(titleRow)
+                val eligibility = JobEligibility.check(item, profile(),
+                    prefs.getInt("general_age_limit", 30),
+                    prefs.getInt("quota_age_limit", 32),
+                    prefs.getBoolean("age_quota_eligible", false))
+                val eligibilityLabel = when (eligibility) {
+                    JobEligibility.Result.ELIGIBLE -> "যোগ্য"
+                    JobEligibility.Result.INELIGIBLE -> "অযোগ্য"
+                    JobEligibility.Result.UNKNOWN -> "তথ্য নেই"
+                }
+                val eligibilityColor = when (eligibility) {
+                    JobEligibility.Result.ELIGIBLE -> Color.rgb(28, 125, 82)
+                    JobEligibility.Result.INELIGIBLE -> Color.rgb(180, 62, 68)
+                    JobEligibility.Result.UNKNOWN -> muted
+                }
+                card.addView(label("যোগ্যতা: " + eligibilityLabel, 11f, eligibilityColor, true).apply {
+                    setPadding(dp(7), dp(4), dp(7), dp(4))
+                    background = rounded(Color.rgb(242, 246, 252), 9)
+                })
+                card.addView(label(source + " • " + category, 11f, muted, false))
+                card.addView(label("আবেদনের শেষ তারিখ: " + deadline, 11f, muted, false).apply {
+                    setPadding(0, dp(4), 0, dp(7))
+                })
+
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                actions.addView(button("Details & Apply ↗") {
                     openCircularDetails(item, "Job Circulars")
                 }.apply {
                     textSize = 12f
