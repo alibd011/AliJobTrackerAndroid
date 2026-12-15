@@ -4602,7 +4602,7 @@ private fun showHome() {
             })();
         """.trimIndent().replace("__ALI_PROFILE_JSON__", "$"+"{values.toString()}")
 
-        webView?.evaluateJavascript(script) { result ->
+        val showSummary: (String?) -> Unit = { result ->
             val parts = result?.trim('"')?.split("|") ?: emptyList()
             val count = parts.getOrNull(0)?.toIntOrNull() ?: 0
             val missing = parts.getOrNull(1)?.split(",")?.filter { it.isNotBlank() }?.distinct().orEmpty()
@@ -4623,6 +4623,8 @@ private fun showHome() {
                 .setPositiveButton("ঠিক আছে", null)
                 .show()
         }
+        webView?.evaluateJavascript(script, null)
+        toast("Teletalk form-এর তথ্য মিলিয়ে Autofill চলছে…")
         webView?.evaluateJavascript(
             """
                 (function() {
@@ -4637,6 +4639,13 @@ private fun showHome() {
             """.trimIndent(),
             null
         )
+        // Show the final count only after dynamic Teletalk form fields have had time to render.
+        Handler(Looper.getMainLooper()).postDelayed({
+            webView?.evaluateJavascript(
+                "window.__aliJobmateFill ? window.__aliJobmateFill() : '0|'",
+                showSummary
+            )
+        }, 14500)
     }
 
     // --------------------------------------------------
