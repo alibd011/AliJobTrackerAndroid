@@ -1502,7 +1502,21 @@ class NoticeWorker(
                 return false
             }
 
+            val manager =
+                applicationContext.getSystemService(
+                    Context.NOTIFICATION_SERVICE
+                ) as NotificationManager
+            if (Build.VERSION.SDK_INT >= 24 && !manager.areNotificationsEnabled()) {
+                return false
+            }
+
             createNotificationChannel()
+            if (Build.VERSION.SDK_INT >= 26) {
+                val channel = manager.getNotificationChannel(currentChannelId(applicationContext))
+                if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                    return false
+                }
+            }
 
             val intent = Intent(
                 Intent.ACTION_VIEW,
@@ -1553,11 +1567,6 @@ class NoticeWorker(
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
                 .build()
-
-            val manager =
-                applicationContext.getSystemService(
-                    Context.NOTIFICATION_SERVICE
-                ) as NotificationManager
 
             manager.notify(
                 notificationId,
