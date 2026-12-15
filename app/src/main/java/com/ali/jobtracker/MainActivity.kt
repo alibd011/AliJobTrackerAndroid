@@ -3277,7 +3277,7 @@ private fun showHome() {
             "d MMM yyyy", "dd MMM yyyy", "MMM d, yyyy", "MMMM d, yyyy",
             "d MMMM yyyy", "dd MMMM yyyy"
         )
-        val datePart = Regex("""(?i)(\\d{1,4}[-/. ]\\d{1,2}[-/. ]\\d{2,4}|\\d{1,2}\\s+[A-Za-z]+\\s+\\d{4}|[A-Za-z]+\\s+\\d{1,2},?\\s+\\d{4})""")
+        val datePart = Regex("""(?i)(\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})""")
             .find(normalized)?.value ?: return false
         val parsed = patterns.firstNotNullOfOrNull { pattern ->
             try {
@@ -3288,10 +3288,6 @@ private fun showHome() {
         val deadline = java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(parsed)
         val todayKey = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
         return deadline >= todayKey
-    }
-
-    private fun loadJobCirculars(force: Boolean) {
-        if (currentPage == "Job Circulars") showPage("Job Circulars")
     }
 
     private fun loadJobCirculars(force: Boolean) {
