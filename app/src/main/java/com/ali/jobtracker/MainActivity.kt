@@ -1471,8 +1471,7 @@ private fun showHome() {
         "📝\nMy Profile" to { requireLogin { showPage("Profile") } },
         "🌐\nTeletalk Auto Fill" to { requireLogin { showTeletalk() } },
         "🤖\nAI Career Assistant" to { requireLogin { showCareerAssistant() } },
-        "🧰\nJob Builder" to { requireLogin { showPage("Job Builder") } },
-        "📢\nJob Circulars" to { showPage("Job Circulars") }
+        "🧰\nJob Builder" to { requireLogin { showPage("Job Builder") } }
     )
 
     val shortcutColors = listOf(
@@ -1633,6 +1632,7 @@ private fun showHome() {
         val pages = listOf(
             Triple("Home", android.R.drawable.ic_menu_view, "Home"),
             Triple("Jobs", android.R.drawable.ic_menu_edit, "Application"),
+            Triple("Job Circulars", android.R.drawable.ic_menu_agenda, "Job Circulars"),
             Triple("Notices", android.R.drawable.ic_popup_reminder, "Notification"),
             Triple("Profile", android.R.drawable.ic_menu_myplaces, "Profile")
         )
