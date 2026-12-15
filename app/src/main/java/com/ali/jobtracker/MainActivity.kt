@@ -2170,6 +2170,7 @@ private fun showHome() {
         profileBox.addView(sameAddress)
         addLabeledField(profileBox, "Permanent Address", permanent)
         content.addView(profileBox)
+        lateinit var saveProfileButton: Button
         lateinit var editProfileButton: Button
         editProfileButton = button("✎ Edit Profile Details") {
             profileBox.visibility = View.VISIBLE
@@ -2199,7 +2200,7 @@ private fun showHome() {
             background = rounded(Color.rgb(229, 241, 255), 12)
         })
 
-        val saveProfileButton = button("Save Profile") {
+        saveProfileButton = button("Save Profile") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
             val digits = mobile.text.toString().filter { it.isDigit() }
