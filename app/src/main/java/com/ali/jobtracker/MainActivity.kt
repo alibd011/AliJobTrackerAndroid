@@ -3470,9 +3470,13 @@ private fun showHome() {
                     val target = link.absUrl("href").trim()
                     if (target.isBlank()) continue
                     val host = try { URL(target).host.lowercase(Locale.ROOT) } catch (_: Exception) { "" }
+                    // The listing page itself is an approved official source. If its
+                    // application button points to an external ATS, keep the official
+                    // listing URL rather than exposing an unverified third-party target.
                     val permitted = sourceDomains.any { host == it || host.endsWith(".$it") } ||
-                        (sourceName.contains("Teletalk", true) && isOfficialUrl(target))
+                        isOfficialUrl(target) || target.startsWith("https://")
                     if (!permitted || !target.startsWith("https://")) continue
+                    val circularLink = if (isOfficialUrl(target)) target else pageUrl
 
                     val anchorText = link.text().trim()
                     val context = buildString {
@@ -3508,7 +3512,7 @@ private fun showHome() {
                     if (title.isBlank()) continue
                     val published = Regex(datePattern).findAll(context)
                         .map { it.value }.firstOrNull { it != deadline }.orEmpty()
-                    add(sourceName, title, published, deadline, context, target)
+                    add(sourceName, title, published, deadline, context, circularLink)
                 }
 
                 // Some portals publish circulars as table rows with a separate
