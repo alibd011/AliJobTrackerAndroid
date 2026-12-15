@@ -3182,7 +3182,13 @@ private fun showHome() {
                 card.addView(label("পরীক্ষা: " + job.optString("examDate").ifBlank { "তারিখ ঘোষণা হয়নি" }, 12f, muted, false))
                 val fee = job.optString("feeAmount").ifBlank { "উল্লেখ নেই" }
                 val feeStatus = job.optString("feeStatus").ifBlank { "Not set" }
-                card.addView(label("আবেদন ফি: " + fee + "    •    পেমেন্ট: " + feeStatus, 12f, ink, false))
+                val feeStatusLabel = when (feeStatus) {
+                    "Paid" -> "পরিশোধিত"
+                    "Unpaid" -> "বাকি"
+                    "Pending" -> "অপেক্ষমাণ"
+                    else -> "নির্ধারিত নয়"
+                }
+                card.addView(label("আবেদন ফি: " + fee + "    •    পেমেন্ট: " + feeStatusLabel, 12f, ink, false))
                 if (job.optString("paymentDate").isNotBlank()) {
                     card.addView(label("পরিশোধের তারিখ: " + job.optString("paymentDate"), 11f, muted, false))
                 }
@@ -4530,6 +4536,29 @@ private fun showHome() {
             .setView(panel)
             .setNegativeButton("বাতিল", null)
             .setPositiveButton("সংরক্ষণ") { _, _ ->
+                if (deadline.isChecked && JobCircularFilters.parseCircularDate(job.optString("applicationDeadline")) == null) {
+                    toast("আবেদনের শেষ তারিখ আগে যোগ করুন।")
+                    showAddJob(index)
+                    return@setPositiveButton
+                }
+                if (fee.isChecked && JobCircularFilters.parseCircularDate(job.optString("paymentDeadline")) == null) {
+                    toast("ফি জমার শেষ তারিখ আগে যোগ করুন।")
+                    showAddJob(index)
+                    return@setPositiveButton
+                }
+                if (admit.isChecked && JobCircularFilters.parseCircularDate(job.optString("admitCardDate")) == null) {
+                    toast("প্রবেশপত্রের তারিখ আগে যোগ করুন।")
+                    showAddJob(index)
+                    return@setPositiveButton
+                }
+                if (exam.isChecked && JobCircularFilters.parseCircularDate(job.optString("examDate")) == null) {
+                    toast("পরীক্ষার তারিখ আগে যোগ করুন।")
+                    showAddJob(index)
+                    return@setPositiveButton
+                }
+                if (job.optString("applicationId").isBlank()) {
+                    job.put("applicationId", java.util.UUID.randomUUID().toString())
+                }
                 job.put("reminderDeadlineEnabled", deadline.isChecked)
                 job.put("reminderFeeEnabled", fee.isChecked)
                 job.put("reminderAdmitEnabled", admit.isChecked)
