@@ -4450,6 +4450,7 @@ private fun showHome() {
         val script = """
             (function() {
                 const data = ${values.toString()};
+                window.__aliJobmateFillTotal = 0;
                 window.__aliJobmateFill = function() {
                     const norm = value => String(value || '').toLowerCase()
                         .replace(/[^\p{L}\p{N}]/gu, '');
@@ -4596,7 +4597,8 @@ private fun showHome() {
                         if (value && setValue(el, value)) filled++;
                         else if (recognized && !String(el.value || '').trim()) missing.push(key || meta.slice(0, 50));
                     });
-                    return filled + '|' + Array.from(new Set(missing)).join(',');
+                    window.__aliJobmateFillTotal = (window.__aliJobmateFillTotal || 0) + filled;
+                    return window.__aliJobmateFillTotal + '|' + Array.from(new Set(missing)).join(',');
                 };
                 return window.__aliJobmateFill();
             })();
