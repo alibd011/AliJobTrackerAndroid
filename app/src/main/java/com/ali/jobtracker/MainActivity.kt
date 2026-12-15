@@ -3283,7 +3283,7 @@ private fun showHome() {
         val patterns = listOf(
             "dd-MM-yyyy", "d-M-yyyy", "dd/MM/yyyy", "d/M/yyyy",
             "yyyy-MM-dd", "yyyy/MM/dd", "dd.MM.yyyy", "d.M.yyyy",
-            "d MMM yyyy", "dd MMM yyyy", "MMM d, yyyy", "MMMM d, yyyy",
+            "d MMM yyyy", "dd MMM yyyy", "d-MMM-yyyy", "dd-MMM-yyyy", "d-MMMM-yyyy", "dd-MMMM-yyyy", "MMM d, yyyy", "MMMM d, yyyy",
             "d MMMM yyyy", "dd MMMM yyyy"
         )
         return patterns.firstNotNullOfOrNull { pattern ->
@@ -3351,13 +3351,17 @@ private fun showHome() {
                 .timeout(25000).get()
             for (row in doc.select("table tr")) {
                 val cells = row.select("th,td")
-                if (cells.size < 5) continue
-                val title = cells.getOrNull(1)?.text().orEmpty()
+                if (cells.size < 7) continue
+                val status = cells.getOrNull(5)?.text()?.trim().orEmpty()
+                if (!status.equals("Live", ignoreCase = true)) continue
+                val organization = cells.getOrNull(1)?.text().orEmpty()
+                val shortName = cells.getOrNull(2)?.text().orEmpty()
+                val title = if (shortName.isNotBlank()) "$organization ($shortName)" else organization
                 val startDate = cells.getOrNull(3)?.text().orEmpty()
                 val endDate = cells.getOrNull(4)?.text().orEmpty()
-                val link = row.selectFirst("a[href]")?.absUrl("href").orEmpty()
+                val link = row.select("a[href]").lastOrNull()?.absUrl("href").orEmpty()
                 add("Teletalk", title, startDate, endDate,
-                    "Application window: $startDate - $endDate", link)
+                    "Application window: $startDate - $endDate | Status: $status", link)
             }
         } catch (_: Exception) { }
 
