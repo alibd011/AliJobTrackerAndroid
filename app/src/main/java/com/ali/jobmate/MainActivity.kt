@@ -459,6 +459,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
     NoticeWorker.schedule(this, 15)
     // Also run the first check immediately.
     NoticeWorker.checkNow(this)
+    rescheduleSavedReminders()
 
     // Sync data if user is logged in
     if (auth.currentUser != null) {
@@ -1328,7 +1329,7 @@ private fun showAgeCheck() {
         gravity = Gravity.CENTER_VERTICAL
     }
     header.addView(button("‹ Back") { showPage("Home") })
-    header.addView(label("Age & Eligibility Check", 18f, navy, true).apply {
+    header.addView(label("বয়স ও যোগ্যতা যাচাই", 18f, navy, true).apply {
         setPadding(dp(12), 0, 0, 0)
     })
     content.addView(header)
@@ -1351,6 +1352,21 @@ private fun showAgeCheck() {
         hint = "বয়স গণনার তারিখ (dd-MM-yyyy)"
         setSingleLine(true)
         setText(java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(java.util.Date()))
+    }
+    val generalLimitField = editField("").apply {
+        hint = "সাধারণ বয়সসীমা (ডিফল্ট ৩০)"
+        inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        setText(prefs.getInt("general_age_limit", 30).toString())
+    }
+    val quotaLimitField = editField("").apply {
+        hint = "কোটা বয়সসীমা (ডিফল্ট ৩২)"
+        inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        setText(prefs.getInt("quota_age_limit", 32).toString())
+    }
+    val quotaEligible = CheckBox(this).apply {
+        text = "আমি বয়স ছাড় সুবিধার কোটার অন্তর্ভুক্ত"
+        setTextColor(ink)
+        isChecked = prefs.getBoolean("age_quota_eligible", false)
     }
     val minimumAge = editField("").apply {
         hint = "সর্বনিম্ন বয়স (ঐচ্ছিক)"
@@ -1375,6 +1391,9 @@ private fun showAgeCheck() {
         card.addView(field)
     }
     addField("বিজ্ঞপ্তিতে উল্লেখিত বয়স গণনার তারিখ", referenceDate)
+    addField("সাধারণ বয়সসীমা", generalLimitField)
+    addField("কোটা বয়সসীমা", quotaLimitField)
+    card.addView(quotaEligible)
     addField("সর্বনিম্ন বয়স", minimumAge)
     addField("সর্বোচ্চ বয়স", maximumAge)
     addField("সর্বনিম্ন শিক্ষাগত যোগ্যতা", requiredEducation)
@@ -1399,6 +1418,15 @@ private fun showAgeCheck() {
             toast("বয়স গণনার তারিখ জন্মতারিখের আগে হতে পারবে না।")
             return@button
         }
+        val generalLimit = generalLimitField.text.toString().trim().toIntOrNull()
+        val quotaLimit = quotaLimitField.text.toString().trim().toIntOrNull()
+        if (generalLimit == null || quotaLimit == null || generalLimit <= 0 || quotaLimit <= 0) {
+            toast("সাধারণ ও কোটা বয়সসীমা সঠিকভাবে দিন।")
+            return@button
+        }
+        prefs.edit().putInt("general_age_limit", generalLimit)
+            .putInt("quota_age_limit", quotaLimit)
+            .putBoolean("age_quota_eligible", quotaEligible.isChecked).apply()
         val min = minimumAge.text.toString().trim().toIntOrNull()
         val max = maximumAge.text.toString().trim().toIntOrNull()
         if ((min != null && min < 0) || (max != null && max < 0) || (min != null && max != null && min > max)) {
@@ -1424,7 +1452,13 @@ private fun showAgeCheck() {
             qualification == false -> "\nশিক্ষাগত যোগ্যতা: প্রোফাইলের তথ্য অনুযায়ী মেলেনি।"
             else -> "\nশিক্ষাগত যোগ্যতা: প্রোফাইলের তথ্য অসম্পূর্ণ বা শর্তটি বোঝা যায়নি; হাতে যাচাই করুন।"
         }
-        result.text = ageText + ageOutcome + qualificationOutcome
+        val generalEligible = AgeCalculator.isWithinAgeLimit(age, null, generalLimit)
+        val quotaEligibleResult = AgeCalculator.isWithinAgeLimit(age, null, quotaLimit)
+        val standardText = if (generalEligible == true) "যোগ্য" else "অযোগ্য"
+        val quotaText = if (quotaEligibleResult == true) "যোগ্য" else "অযোগ্য"
+        result.text = ageText + ageOutcome +
+            "\\nসাধারণ বয়সসীমা ($generalLimit): $standardText" +
+            "\\nকোটা বয়সসীমা ($quotaLimit): $quotaText" + qualificationOutcome
         result.setTextColor(if (eligibility == false || qualification == false) Color.rgb(180, 55, 55) else Color.rgb(28, 110, 72))
     })
     card.addView(result)
@@ -4441,6 +4475,99 @@ private fun showHome() {
                 toast("Notification settings saved.")
             }
             .show()
+    }
+
+
+    private fun scheduleRemindersForJob(job: JSONObject) {
+        val id = job.optString("applicationId").ifBlank { return }
+        val title = job.optString("organization") + " • " + job.optString("post")
+        LocalReminderScheduler.schedule(this, id, "deadline", "আবেদনের শেষ তারিখ: " + title,
+            job.optString("applicationDeadline"), job.optBoolean("reminderDeadlineEnabled", false))
+        LocalReminderScheduler.schedule(this, id, "fee", "ফি জমার শেষ তারিখ: " + title,
+            job.optString("paymentDeadline"), job.optBoolean("reminderFeeEnabled", false))
+        LocalReminderScheduler.schedule(this, id, "admit", "প্রবেশপত্র ডাউনলোড: " + title,
+            job.optString("admitCardDate"), job.optBoolean("reminderAdmitEnabled", false))
+        LocalReminderScheduler.schedule(this, id, "exam", "পরীক্ষার তারিখ: " + title,
+            job.optString("examDate"), job.optBoolean("reminderExamEnabled", false))
+    }
+
+    private fun rescheduleSavedReminders() {
+        val saved = applications()
+        for (i in 0 until saved.length()) saved.optJSONObject(i)?.let { scheduleRemindersForJob(it) }
+    }
+
+    private fun showReminderDialog(job: JSONObject, index: Int) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 8, 18, 4)
+        }
+        fun reminderCheck(text: String, key: String) = CheckBox(this).apply {
+            this.text = text
+            setTextColor(ink)
+            isChecked = job.optBoolean(key, false)
+        }
+        val deadline = reminderCheck("আবেদনের শেষ তারিখ", "reminderDeadlineEnabled")
+        val fee = reminderCheck("ফি জমার শেষ তারিখ", "reminderFeeEnabled")
+        val admit = reminderCheck("প্রবেশপত্র ডাউনলোড", "reminderAdmitEnabled")
+        val exam = reminderCheck("পরীক্ষার তারিখ", "reminderExamEnabled")
+        listOf(deadline, fee, admit, exam).forEach { panel.addView(it) }
+        AlertDialog.Builder(this)
+            .setTitle("রিমাইন্ডার সেটিংস")
+            .setMessage("তারিখের দিন সকাল ৯টায় ফোনে নোটিফিকেশন আসবে।")
+            .setView(panel)
+            .setNegativeButton("বাতিল", null)
+            .setPositiveButton("সংরক্ষণ") { _, _ ->
+                job.put("reminderDeadlineEnabled", deadline.isChecked)
+                job.put("reminderFeeEnabled", fee.isChecked)
+                job.put("reminderAdmitEnabled", admit.isChecked)
+                job.put("reminderExamEnabled", exam.isChecked)
+                val all = applications()
+                all.put(index, job)
+                saveApplications(all)
+                scheduleRemindersForJob(job)
+                toast("রিমাইন্ডার সংরক্ষণ হয়েছে")
+                showPage("Saved")
+            }.show()
+    }
+
+    private fun showCalendar() {
+        heading("ক্যালেন্ডার")
+        paragraph("আপনার আবেদন, ফি, প্রবেশপত্র ও পরীক্ষার আসন্ন তারিখ এক জায়গায় দেখুন।")
+        data class CalendarEntry(val date: Date, val label: String, val job: String)
+        val entries = mutableListOf<CalendarEntry>()
+        val all = applications()
+        for (i in 0 until all.length()) {
+            val job = all.optJSONObject(i) ?: continue
+            val title = job.optString("organization") + " • " + job.optString("post")
+            val fields = listOf(
+                Triple("applicationDeadline", "আবেদনের শেষ তারিখ", "reminderDeadlineEnabled"),
+                Triple("paymentDeadline", "ফি জমার শেষ তারিখ", "reminderFeeEnabled"),
+                Triple("admitCardDate", "প্রবেশপত্র ডাউনলোড", "reminderAdmitEnabled"),
+                Triple("examDate", "পরীক্ষার তারিখ", "reminderExamEnabled")
+            )
+            fields.forEach { (key, labelText, enabledKey) ->
+                if (job.optBoolean(enabledKey, false)) {
+                    val date = JobCircularFilters.parseCircularDate(job.optString(key))
+                    if (date != null && date.time >= System.currentTimeMillis() - 86400000L) {
+                        entries.add(CalendarEntry(date, labelText, title))
+                    }
+                }
+            }
+        }
+        entries.sortBy { it.date.time }
+        if (entries.isEmpty()) {
+            content.addView(label("এখনো কোনো আসন্ন রিমাইন্ডার নেই। My Applications থেকে রিমাইন্ডার সেট করুন।", 13f, muted, false))
+            content.addView(button("আবেদনসমূহ দেখুন") { showPage("Saved") })
+            return
+        }
+        val format = SimpleDateFormat("dd MMM yyyy", Locale("bn", "BD"))
+        entries.forEach { entry ->
+            val card = verticalCard().apply { setPadding(13, 12, 13, 12) }
+            card.addView(label(format.format(entry.date), 15f, navy, true))
+            card.addView(label(entry.label, 13f, ink, true))
+            card.addView(label(entry.job, 12f, muted, false))
+            content.addView(card)
+        }
     }
 
     // --------------------------------------------------
