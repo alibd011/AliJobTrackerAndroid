@@ -256,7 +256,8 @@ private val red = Color.rgb(230, 55, 65)
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { return it }
             } catch (_: Exception) { }
         }
-        val localUri = profile().optString(uriKey)
+        val localKey = if (isSignature) "signature_uri_local" else "profile_picture_uri_local"
+        val localUri = prefs.getString(localKey, null) ?: profile().optString(uriKey)
         if (localUri.isNotBlank()) {
             try {
                 return contentResolver.openInputStream(Uri.parse(localUri))?.use { BitmapFactory.decodeStream(it) }
