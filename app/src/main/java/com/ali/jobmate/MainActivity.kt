@@ -850,7 +850,8 @@ private fun showEmailLogin() {
                     }
             }
             .addOnFailureListener { toast(it.message ?: "Login failed") }
-    })
+    }.apply { setTextColor(Color.WHITE); background = rounded(authPrimary, 18) }
+    card.addView(loginAction)
 
     if (FEATURE_GOOGLE_SIGN_IN) {
         card.addView(label("OR CONTINUE WITH", 12f, muted, true).apply {
@@ -1020,9 +1021,10 @@ private fun showCreateAccount() {
                     else -> "অ্যাকাউন্ট তৈরি হয়নি। ইন্টারনেট ও তথ্য যাচাই করুন।"
                 })
             }
-    })
+    }.apply { setTextColor(Color.WHITE); background = rounded(authPrimary, 18) }
+    card.addView(createAction)
 
-    card.addView(label("Already have an account?  Login", 14f, navy, true).apply {
+    card.addView(label("Already have an account?  Login", 14f, authPrimary, true).apply {
         gravity = Gravity.CENTER
         setPadding(0, 14, 0, 8)
         setOnClickListener { showEmailLogin() }
