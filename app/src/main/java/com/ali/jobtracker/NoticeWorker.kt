@@ -7,6 +7,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -131,6 +133,18 @@ class NoticeWorker(
         )
     }
 
+    private fun hasValidatedInternet(): Boolean {
+        return try {
+            val manager = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = manager.activeNetwork ?: return false
+            val capabilities = manager.getNetworkCapabilities(network) ?: return false
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
@@ -242,13 +256,17 @@ class NoticeWorker(
 
     override fun doWork(): Result {
         return try {
-            refreshJobCircularCacheIfDue()
+            if (hasValidatedInternet()) refreshJobCircularCacheIfDue()
             // Job applications and notice history are always local-only.
             // Firebase is reserved for profile, education, photo and signature.
             val applications = readLocalArray("applications")
                 .map { it.toMutableMap() }.toMutableList()
             val existingNotifications = readLocalArray("notifications").toMutableList()
             checkUpcomingReminders(applications, existingNotifications)
+
+            // Local reminders are handled above even offline; skip web crawling
+            // until a validated internet connection is available.
+            if (!hasValidatedInternet()) return Result.success()
 
             val knownKeys = mutableSetOf<String>()
 
