@@ -299,14 +299,39 @@ class NoticeWorker(
                     snapshot.get("notifications") as? List<Map<String, Any>> ?: emptyList()
                 } else emptyList()
 
-                // A newly saved application may still be only in local storage while
-                // cloud sync is pending. Do not silently skip its notice monitoring.
+                // Merge cloud and local copies instead of choosing one. A just-saved
+                // application can be in SharedPreferences while its Firestore write is
+                // still pending; choosing a non-empty cloud list would silently skip it.
                 val localApplications = readLocalArray("applications")
                 val localNotifications = readLocalArray("notifications")
-                applications = (if (cloudApplications.isNotEmpty()) cloudApplications else localApplications)
+
+                fun applicationKey(item: Map<String, Any>): String {
+                    return item["applicationId"]?.toString()?.takeIf { it.isNotBlank() }
+                        ?: listOf(
+                            item["createdAt"]?.toString().orEmpty(),
+                            item["organization"]?.toString().orEmpty(),
+                            item["post"]?.toString().orEmpty(),
+                            item["url"]?.toString().orEmpty()
+                        ).joinToString("|")
+                }
+                val mergedApplications = linkedMapOf<String, Map<String, Any>>()
+                cloudApplications.forEach { mergedApplications[applicationKey(it)] = it }
+                // Local wins for matching IDs because it may contain the latest edit.
+                localApplications.forEach { mergedApplications[applicationKey(it)] = it }
+                applications = mergedApplications.values
                     .map { it.toMutableMap() }.toMutableList()
-                existingNotifications = (if (cloudNotifications.isNotEmpty()) cloudNotifications else localNotifications)
-                    .toMutableList()
+
+                fun notificationKey(item: Map<String, Any>): String {
+                    return listOf(
+                        item["applicationId"]?.toString().orEmpty(),
+                        item["url"]?.toString().orEmpty(),
+                        item["type"]?.toString().orEmpty()
+                    ).joinToString("|")
+                }
+                val mergedNotifications = linkedMapOf<String, Map<String, Any>>()
+                cloudNotifications.forEach { mergedNotifications[notificationKey(it)] = it }
+                localNotifications.forEach { mergedNotifications[notificationKey(it)] = it }
+                existingNotifications = mergedNotifications.values.toMutableList()
             }
 
             val knownKeys = mutableSetOf<String>()
