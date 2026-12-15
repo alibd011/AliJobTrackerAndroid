@@ -194,7 +194,7 @@ class NoticeWorker(
                 .find(normalized)?.value ?: return null
             val formats = listOf("dd-MM-yyyy", "d-M-yyyy", "dd/MM/yyyy", "d/M/yyyy",
                 "yyyy-MM-dd", "yyyy/MM/dd", "dd.MM.yyyy", "d.M.yyyy",
-                "d MMM yyyy", "dd MMM yyyy", "MMM d, yyyy", "MMMM d, yyyy")
+                "d MMM yyyy", "dd MMM yyyy", "d-MMM-yyyy", "dd-MMM-yyyy", "d-MMMM-yyyy", "dd-MMMM-yyyy", "MMM d, yyyy", "MMMM d, yyyy")
             return formats.firstNotNullOfOrNull { pattern ->
                 try { SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(datePart) }
                 catch (_: Exception) { null }
@@ -236,10 +236,15 @@ class NoticeWorker(
                 .timeout(20000).get()
             for (row in doc.select("table tr")) {
                 val cells = row.select("th,td")
-                if (cells.size < 5) continue
-                add("Teletalk", cells.getOrNull(1)?.text().orEmpty(),
-                    cells.getOrNull(3)?.text().orEmpty(), cells.getOrNull(4)?.text().orEmpty(),
-                    row.selectFirst("a[href]")?.absUrl("href").orEmpty())
+                if (cells.size < 7) continue
+                val status = cells.getOrNull(5)?.text()?.trim().orEmpty()
+                if (!status.equals("Live", ignoreCase = true)) continue
+                val organization = cells.getOrNull(1)?.text().orEmpty()
+                val shortName = cells.getOrNull(2)?.text().orEmpty()
+                val title = if (shortName.isNotBlank()) "$organization ($shortName)" else organization
+                add("Teletalk", title, cells.getOrNull(3)?.text().orEmpty(),
+                    cells.getOrNull(4)?.text().orEmpty(),
+                    row.select("a[href]").lastOrNull()?.absUrl("href").orEmpty())
             }
         } catch (e: Exception) { Log.w(TAG, "Teletalk circular refresh failed", e) }
 
