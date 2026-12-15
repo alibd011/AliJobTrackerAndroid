@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.RectF
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
@@ -23,6 +25,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -2086,10 +2090,21 @@ private fun showHome() {
 
         fun field(key: String): EditText = editField("").apply {
             setText(p.optString(key))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            if (Build.VERSION.SDK_INT >= 24) {
+                imeHintLocales = android.os.LocaleList(Locale.ENGLISH)
+            }
         }
 
-        val name = field("name")
-        val banglaName = field("banglaName")
+        val name = field("name").apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        val banglaName = field("banglaName").apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            if (Build.VERSION.SDK_INT >= 24) {
+                imeHintLocales = android.os.LocaleList(Locale("bn", "BD"))
+            }
+        }
         val genderSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(
                 this@MainActivity,
@@ -2130,7 +2145,9 @@ private fun showHome() {
         val nid = field("nid").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
         val nationality = field("nationality")
         val religion = field("religion")
-        val birthRegistration = field("birthRegistration")
+        val birthRegistration = field("birthRegistration").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
         val passport = field("passport")
         val maritalStatus = field("maritalStatus")
         val spouseName = field("spouseName")
@@ -2143,13 +2160,17 @@ private fun showHome() {
         val presentDistrict = field("presentDistrict")
         val presentUpazila = field("presentUpazila")
         val presentPostOffice = field("presentPostOffice")
-        val presentPostCode = field("presentPostCode")
+        val presentPostCode = field("presentPostCode").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
         val permanentCareOf = field("permanentCareOf")
         val permanentVillage = field("permanentVillage")
         val permanentDistrict = field("permanentDistrict")
         val permanentUpazila = field("permanentUpazila")
         val permanentPostOffice = field("permanentPostOffice")
-        val permanentPostCode = field("permanentPostCode")
+        val permanentPostCode = field("permanentPostCode").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
         val computerSkills = field("computerSkills")
         val drivingLicense = field("drivingLicense")
         val training = field("training")
@@ -3600,6 +3621,223 @@ private fun showHome() {
         startActivityForResult(intent, 702)
     }
 
+    private fun saveProfileImageBitmap(bitmap: Bitmap, isSignature: Boolean) {
+        val prefix = if (isSignature) "SIGNATURE_300x80" else "PHOTO_300x300"
+        val outputName = "ALI_JOBMATE_" + prefix + "_" + System.currentTimeMillis() + ".jpg"
+        val savedUriString = MediaStore.Images.Media.insertImage(
+            contentResolver, bitmap, outputName, "ALI JOBMATE " + prefix
+        ) ?: throw IllegalStateException("Could not save selected image.")
+        val savedUri = Uri.parse(savedUriString)
+        val updatedProfile = profile()
+        if (isSignature) {
+            prefs.edit().putString("signature_uri_local", savedUriString).apply()
+            updatedProfile.put("signatureUri", savedUriString)
+        } else {
+            prefs.edit().putString("profile_picture_uri_local", savedUriString).apply()
+            updatedProfile.put("profilePictureUri", savedUriString)
+        }
+        saveProfile(updatedProfile)
+        uploadProfileImageToCloud(savedUri, isSignature)
+        toast(if (isSignature) "Signature saved (300 × 80 px)" else "Profile photo saved (300 × 300 px)")
+        showPage("Profile")
+    }
+
+    private fun showImageCropEditor(source: Bitmap, isSignature: Boolean) {
+        val targetWidth = 300
+        val targetHeight = if (isSignature) 80 else 300
+        val ratio = targetWidth.toFloat() / targetHeight.toFloat()
+        val frameWidth = (resources.displayMetrics.widthPixels - px(48)).coerceAtLeast(px(220))
+        val frameHeight = (frameWidth / ratio).toInt().coerceAtLeast(px(72))
+        val editor = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(16), px(14), px(16), px(12))
+        }
+        editor.addView(TextView(this).apply {
+            text = if (isSignature) "Adjust your signature inside the frame" else "Adjust your photo inside the square frame"
+            textSize = 13f
+            setTextColor(ink)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, px(10))
+        })
+        val cropView = CropImageView(this, source).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, frameHeight)
+        }
+        editor.addView(cropView)
+        editor.addView(TextView(this).apply {
+            text = "Drag to move • Pinch or use Zoom buttons"
+            textSize = 12f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            setPadding(0, px(8), 0, px(8))
+        })
+        val zoomRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val zoomOut = button("− Zoom Out") { cropView.zoomBy(0.85f) }
+        val zoomIn = button("+ Zoom In") { cropView.zoomBy(1.18f) }
+        listOf(zoomOut, zoomIn).forEach {
+            it.setTextColor(navy)
+            it.background = rounded(Color.rgb(231, 242, 255), 12)
+            it.isAllCaps = false
+            zoomRow.addView(it, LinearLayout.LayoutParams(0, px(42), 1f).apply {
+                if (it === zoomOut) marginEnd = px(6) else marginStart = px(6)
+            })
+        }
+        editor.addView(zoomRow)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (isSignature) "Signature Crop Editor" else "Profile Photo Crop Editor")
+            .setView(editor)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Preview Crop", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels - px(24)).coerceAtLeast(px(280)),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                try {
+                    val cropped = cropView.createCroppedBitmap(targetWidth, targetHeight)
+                    val previewBox = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(px(16), px(14), px(16), px(12))
+                    }
+                    previewBox.addView(TextView(this).apply {
+                        text = "Preview • ${targetWidth} × ${targetHeight} px"
+                        textSize = 14f
+                        setTextColor(ink)
+                        gravity = Gravity.CENTER
+                    })
+                    previewBox.addView(ImageView(this).apply {
+                        setImageBitmap(cropped)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        adjustViewBounds = true
+                        background = rounded(Color.rgb(241, 247, 255), 12)
+                        setPadding(px(8), px(8), px(8), px(8))
+                    }, LinearLayout.LayoutParams(-1, px(if (isSignature) 150 else 280)).apply {
+                        topMargin = px(12)
+                    })
+                    AlertDialog.Builder(this)
+                        .setTitle("Confirm Image")
+                        .setView(previewBox)
+                        .setNegativeButton("Back to Edit") { _, _ -> cropped.recycle() }
+                        .setPositiveButton("Save Image") { _, _ ->
+                            try {
+                                saveProfileImageBitmap(cropped, isSignature)
+                                dialog.dismiss()
+                            } catch (e: Exception) {
+                                toast(e.message ?: "Could not save image.")
+                            } finally {
+                                if (!cropped.isRecycled) cropped.recycle()
+                            }
+                        }
+                        .setOnCancelListener { if (!cropped.isRecycled) cropped.recycle() }
+                        .show()
+                } catch (e: Exception) {
+                    toast(e.message ?: "Could not create crop preview.")
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private inner class CropImageView(context: Context, private val source: Bitmap) : ImageView(context) {
+        private val transform = Matrix()
+        private var lastX = 0f
+        private var lastY = 0f
+        private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                transform.postScale(detector.scaleFactor, detector.scaleFactor, detector.focusX, detector.focusY)
+                keepImageCovered()
+                imageMatrix = transform
+                return true
+            }
+        })
+
+        init {
+            setImageBitmap(source)
+            scaleType = ImageView.ScaleType.MATRIX
+            setBackgroundColor(Color.rgb(18, 28, 48))
+            isClickable = true
+            setOnTouchListener { _, event ->
+                scaleDetector.onTouchEvent(event)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        lastX = event.x
+                        lastY = event.y
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (!scaleDetector.isInProgress && event.pointerCount == 1) {
+                            transform.postTranslate(event.x - lastX, event.y - lastY)
+                            keepImageCovered()
+                            imageMatrix = transform
+                        }
+                        lastX = event.x
+                        lastY = event.y
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> performClick()
+                }
+                true
+            }
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            if (w <= 0 || h <= 0) return
+            val scale = maxOf(w.toFloat() / source.width, h.toFloat() / source.height)
+            transform.reset()
+            transform.setScale(scale, scale)
+            transform.postTranslate((w - source.width * scale) / 2f, (h - source.height * scale) / 2f)
+            imageMatrix = transform
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
+        }
+
+        fun zoomBy(factor: Float) {
+            if (width <= 0 || height <= 0) return
+            transform.postScale(factor, factor, width / 2f, height / 2f)
+            keepImageCovered()
+            imageMatrix = transform
+        }
+
+        private fun keepImageCovered() {
+            if (width <= 0 || height <= 0) return
+            val bounds = RectF(0f, 0f, source.width.toFloat(), source.height.toFloat())
+            transform.mapRect(bounds)
+            val dx = when {
+                bounds.left > 0f -> -bounds.left
+                bounds.right < width -> width - bounds.right
+                else -> 0f
+            }
+            val dy = when {
+                bounds.top > 0f -> -bounds.top
+                bounds.bottom < height -> height - bounds.bottom
+                else -> 0f
+            }
+            transform.postTranslate(dx, dy)
+        }
+
+        fun createCroppedBitmap(outWidth: Int, outHeight: Int): Bitmap {
+            val inverse = Matrix()
+            if (!transform.invert(inverse)) throw IllegalStateException("Crop area is not ready.")
+            val sourceRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+            inverse.mapRect(sourceRect)
+            val left = kotlin.math.floor(sourceRect.left).toInt().coerceIn(0, source.width - 1)
+            val top = kotlin.math.floor(sourceRect.top).toInt().coerceIn(0, source.height - 1)
+            val right = kotlin.math.ceil(sourceRect.right).toInt().coerceIn(left + 1, source.width)
+            val bottom = kotlin.math.ceil(sourceRect.bottom).toInt().coerceIn(top + 1, source.height)
+            val cropped = Bitmap.createBitmap(source, left, top, right - left, bottom - top)
+            return if (cropped.width == outWidth && cropped.height == outHeight) cropped
+            else Bitmap.createScaledBitmap(cropped, outWidth, outHeight, true).also {
+                if (it !== cropped) cropped.recycle()
+            }
+        }
+    }
+
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -3616,34 +3854,14 @@ private fun showHome() {
                 val original = contentResolver.openInputStream(selectedUri)?.use { BitmapFactory.decodeStream(it) }
                     ?: throw IllegalStateException("Could not read selected image.")
                 val isSignature = requestCode == 704
+                val targetWidth = 300
                 val targetHeight = if (isSignature) 80 else 300
-                val resized = if (isSignature) {
-                    Bitmap.createScaledBitmap(original, 300, targetHeight, true)
+                if (original.width == targetWidth && original.height == targetHeight) {
+                    saveProfileImageBitmap(original, isSignature)
                 } else {
-                    val side = minOf(original.width, original.height)
-                    val square = Bitmap.createBitmap(original, (original.width - side) / 2, (original.height - side) / 2, side, side)
-                    Bitmap.createScaledBitmap(square, 300, 300, true).also { if (square !== original) square.recycle() }
+                    showImageCropEditor(original, isSignature)
                 }
-                val prefix = if (isSignature) "SIGNATURE_300x80" else "PHOTO_300x300"
-                val outputName = "ALI_JOBMATE_" + prefix + "_" + System.currentTimeMillis() + ".jpg"
-                val savedUriString = MediaStore.Images.Media.insertImage(contentResolver, resized, outputName, "ALI JOBMATE " + prefix)
-                    ?: throw IllegalStateException("Could not save resized image.")
-                if (resized !== original) resized.recycle()
-                original.recycle()
-                val savedUri = Uri.parse(savedUriString)
-                val updatedProfile = profile()
-                if (isSignature) {
-                    prefs.edit().putString("signature_uri_local", savedUriString).apply()
-                    updatedProfile.put("signatureUri", savedUriString)
-                } else {
-                    prefs.edit().putString("profile_picture_uri_local", savedUriString).apply()
-                    updatedProfile.put("profilePictureUri", savedUriString)
-                }
-                saveProfile(updatedProfile)
-                uploadProfileImageToCloud(savedUri, isSignature)
-                toast(if (isSignature) "Signature saved (300 × 80 px)" else "Profile photo saved (300 × 300 px)")
-                showPage("Profile")
-            } catch (e: Exception) { toast(e.message ?: "Could not save selected image.") }
+            } catch (e: Exception) { toast(e.message ?: "Could not open selected image.") }
             return
         }
         if (requestCode != 702) return
