@@ -2515,9 +2515,38 @@ private fun showHome() {
                 updateBoardInput(degreeOptions[position])
             }
         }
-        addTitle("Group / Subject")
-        val subject = editField("Group / Subject").apply { setText(record.optString("subject")) }
-        panel.addView(subject)
+        val groupContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val groupTitle = label("Group", 13f, Color.rgb(55, 76, 105), true)
+        val groupOptions = listOf("Select Group", "Science", "Arts", "Commerce")
+        val group = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, groupOptions)
+            val savedGroupIndex = groupOptions.indexOf(record.optString("subject"))
+            setSelection(if (savedGroupIndex >= 0) savedGroupIndex else 0)
+        }
+        val subjectTitle = label("Subject", 13f, Color.rgb(55, 76, 105), true)
+        val subject = editField("Subject").apply { setText(record.optString("subject")) }
+        groupContainer.addView(groupTitle)
+        groupContainer.addView(group, LinearLayout.LayoutParams(-1, (50 * resources.displayMetrics.density).toInt()))
+        groupContainer.addView(subjectTitle)
+        groupContainer.addView(subject)
+        panel.addView(groupContainer)
+        fun updateGroupInput(value: String) {
+            val isJsc = value.startsWith("JSC")
+            val hasGroup = value.startsWith("SSC") || value.startsWith("HSC")
+            groupTitle.visibility = if (hasGroup) View.VISIBLE else View.GONE
+            group.visibility = if (hasGroup) View.VISIBLE else View.GONE
+            subjectTitle.visibility = if (!isJsc && !hasGroup) View.VISIBLE else View.GONE
+            subject.visibility = if (!isJsc && !hasGroup) View.VISIBLE else View.GONE
+        }
+        updateGroupInput(degree.selectedItem?.toString().orEmpty())
+        degree.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val selected = degreeOptions[position]
+                updateBoardInput(selected)
+                updateGroupInput(selected)
+            }
+        }
         addTitle("Passing Year")
         val years = listOf("Select passing year") + (2000..2050).map { it.toString() }
         val year = spinner(years, record.optString("year"))
@@ -2563,7 +2592,13 @@ private fun showHome() {
                     boardOther.text.toString().trim()
                 }
                 record.put("board", selectedBoard)
-                record.put("subject", subject.text.toString().trim())
+                val savedSubjectOrGroup = when {
+                    selectedDegree.startsWith("JSC") -> ""
+                    selectedDegree.startsWith("SSC") || selectedDegree.startsWith("HSC") ->
+                        group.selectedItem?.toString().orEmpty().takeIf { it != groupOptions.first() }.orEmpty()
+                    else -> subject.text.toString().trim()
+                }
+                record.put("subject", savedSubjectOrGroup)
                 record.put("year", selectedYear)
                 record.put("result", result.text.toString().trim())
                 record.put("roll", roll.text.toString().trim())
