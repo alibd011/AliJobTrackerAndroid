@@ -95,8 +95,13 @@ class MainActivity : Activity() {
                     is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
                 }
             }
-            editor.putBoolean("_legacy_migrated", true).commit()
-            legacy.edit().clear().commit()
+            editor.putBoolean("_legacy_migrated", true)
+            if (!editor.commit()) {
+                throw IllegalStateException("Could not securely migrate existing app data.")
+            }
+            if (!legacy.edit().clear().commit()) {
+                throw IllegalStateException("Could not clear the old plaintext app data.")
+            }
         }
         secure
     }
