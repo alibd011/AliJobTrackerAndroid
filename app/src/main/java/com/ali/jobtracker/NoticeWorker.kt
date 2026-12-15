@@ -505,7 +505,10 @@ class NoticeWorker(
         val newReminderRows = mutableListOf<Map<String, Any>>()
 
         fun daysUntil(rawDate: String): Int? {
-            val date = parseDate(rawDate) ?: parseDateFromText(rawDate) ?: return null
+            val date = JobCircularFilters.parseCircularDate(rawDate)
+                ?: parseDate(rawDate)
+                ?: parseDateFromText(rawDate)
+                ?: return null
             val target = java.util.Calendar.getInstance().apply {
                 time = date
                 set(java.util.Calendar.HOUR_OF_DAY, 0)
