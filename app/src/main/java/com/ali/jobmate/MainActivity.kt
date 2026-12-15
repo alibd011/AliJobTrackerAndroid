@@ -275,6 +275,9 @@ class MainActivity : Activity() {
         if (user.isAnonymous) return
         val data = hashMapOf(
             "profiles" to listOf(cloudSafeProfile(profile()).toMap()),
+            // Remove any sensitive legacy fields from older versions of the app.
+            "applications" to FieldValue.delete(),
+            "notifications" to FieldValue.delete(),
             "updatedAt" to System.currentTimeMillis()
         )
         db.collection("users").document(user.uid).collection("private").document("data")
