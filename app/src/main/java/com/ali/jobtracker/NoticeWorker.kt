@@ -263,6 +263,9 @@ class NoticeWorker(
                 .map { it.toMutableMap() }.toMutableList()
             val existingNotifications = readLocalArray("notifications").toMutableList()
             checkUpcomingReminders(applications, existingNotifications)
+            // Retry alerts that were discovered while Android notification
+            // permission was denied or the notification service was unavailable.
+            deliverPendingNotifications(existingNotifications)
 
             // Local reminders are handled above even offline; skip web crawling
             // until a validated internet connection is available.
@@ -383,20 +386,24 @@ class NoticeWorker(
                 val combined =
                     mutableListOf<Map<String, Any>>()
 
+                // Deliver immediately when possible. Keep undelivered notices
+                // locally marked pending so granting permission later does not lose them.
+                for (notification in newNotifications) {
+                    val delivered = sendNotification(
+                        title = notification["title"].toString(),
+                        message = notification["message"].toString(),
+                        url = notification["url"].toString()
+                    )
+                    if (delivered) notification["delivered"] = "true"
+                    else notification["pendingDelivery"] = "true"
+                }
+
                 combined.addAll(newNotifications)
                 combined.addAll(existingNotifications)
 
                 // Persist worker results only in local storage.
                 saveLocalArray("notifications", combined)
                 if (applicationsChanged) saveLocalArray("applications", applications)
-
-                for (notification in newNotifications) {
-                    sendNotification(
-                        title = notification["title"].toString(),
-                        message = notification["message"].toString(),
-                        url = notification["url"].toString()
-                    )
-                }
             }
 
             if (applicationsChanged && newNotifications.isEmpty()) {
@@ -489,6 +496,29 @@ class NoticeWorker(
         return result
     }
 
+    private fun deliverPendingNotifications(
+        notifications: MutableList<Map<String, Any>>
+    ) {
+        var changed = false
+        for (index in notifications.indices) {
+            val item = notifications[index]
+            if (item["pendingDelivery"]?.toString() != "true") continue
+            val delivered = sendNotification(
+                title = item["title"]?.toString().orEmpty(),
+                message = item["message"]?.toString().orEmpty(),
+                url = item["url"]?.toString().orEmpty()
+            )
+            if (delivered) {
+                val updated = item.toMutableMap()
+                updated.remove("pendingDelivery")
+                updated["delivered"] = "true"
+                notifications[index] = updated
+                changed = true
+            }
+        }
+        if (changed) saveLocalArray("notifications", notifications)
+    }
+
     // --------------------------------------------------
     // LOCAL APPLICATION & CIRCULAR REMINDERS
     // --------------------------------------------------
@@ -523,11 +553,8 @@ class NoticeWorker(
 
         fun remind(keyBase: String, title: String, message: String, url: String, days: Int, organization: String, post: String) {
             if (days !in listOf(7, 3, 1, 0)) return
-            if (Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) return
             val key = keyBase + "|" + days
-            if (!sentKeys.add(key)) return
+            if (key in sentKeys) return
             val label = when (days) {
                 7 -> "৭ দিন বাকি"
                 3 -> "৩ দিন বাকি"
@@ -535,7 +562,8 @@ class NoticeWorker(
                 else -> "আজ"
             }
             val fullMessage = message + " — " + label
-            sendNotification(title, fullMessage, url, key.hashCode())
+            if (!sendNotification(title, fullMessage, url, key.hashCode())) return
+            sentKeys.add(key)
             newReminderRows.add(
                 mapOf(
                     "title" to title,
@@ -1462,7 +1490,7 @@ class NoticeWorker(
         message: String,
         url: String,
         notificationId: Int = url.hashCode()
-    ) {
+    ): Boolean {
         try {
             if (
                 Build.VERSION.SDK_INT >= 33 &&
@@ -1471,7 +1499,7 @@ class NoticeWorker(
                     Manifest.permission.POST_NOTIFICATIONS
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
-                return
+                return false
             }
 
             createNotificationChannel()
@@ -1535,9 +1563,11 @@ class NoticeWorker(
                 notificationId,
                 notification
             )
+            return true
 
         } catch (e: Exception) {
             Log.e(TAG, "Notification display failed", e)
+            return false
         }
     }
 
