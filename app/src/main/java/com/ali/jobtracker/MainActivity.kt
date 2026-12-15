@@ -2465,80 +2465,86 @@ private fun showHome() {
 
     private fun showEducationEditor(container: LinearLayout, old: JSONObject, editIndex: Int) {
         val record = JSONObject(old.toString())
+        val density = resources.displayMetrics.density
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 8, 20, 0)
+            setPadding(20, 8, 20, 8)
         }
-        fun addTitle(text: String) {
-            panel.addView(label(text, 13f, Color.rgb(55, 76, 105), true))
+        fun addTitle(text: String): TextView {
+            return label(text, 13f, Color.rgb(55, 76, 105), true).also { panel.addView(it) }
         }
-        fun spinner(options: List<String>, saved: String): Spinner {
+        fun styledSpinner(options: List<String>, saved: String, tint: Int): Spinner {
             val view = Spinner(this)
-            view.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
+            val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, options) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    return (super.getView(position, convertView, parent) as TextView).apply {
+                        setTextColor(if (position == 0) Color.rgb(125, 135, 153) else ink)
+                        textSize = 14f
+                        setPadding(12, 8, 12, 8)
+                        background = rounded(tint, 10)
+                    }
+                }
+                override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    return (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                        setTextColor(ink)
+                        textSize = 14f
+                        setPadding(16, 12, 16, 12)
+                    }
+                }
+            }
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            view.adapter = adapter
             val index = options.indexOf(saved).let { if (it >= 0) it else 0 }
             view.setSelection(index)
-            panel.addView(view, LinearLayout.LayoutParams(-1, (50 * resources.displayMetrics.density).toInt()))
+            panel.addView(view, LinearLayout.LayoutParams(-1, (52 * density).toInt()).apply {
+                bottomMargin = (10 * density).toInt()
+            })
             return view
         }
-        addTitle("Degree / Examination")
-        val degreeOptions = listOf("Select degree / exam", "JSC/সমমান", "SSC/সমমান", "HSC/সমমান", "Honours", "Masters", "Other")
-        val degree = spinner(degreeOptions, record.optString("degree"))
+        val degreeOptions = listOf("Select Examination", "JSC/সমমান", "SSC/সমমান", "HSC/সমমান", "Honours", "Masters", "Other")
+        addTitle("Examination")
+        val degree = styledSpinner(degreeOptions, record.optString("degree"), Color.rgb(237, 244, 255))
+
         addTitle("Institute")
         val institute = editField("School / College / University name").apply { setText(record.optString("institute")) }
         panel.addView(institute)
-        addTitle("Board")
+
         val boardOptions = listOf(
             "Select Board", "Barishal", "Chattogram", "Cumilla", "Dhaka",
             "Dinajpur", "Jashore", "Mymensingh", "Rajshahi", "Sylhet",
             "Madrasah", "Technical"
         )
-        val boardContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val board = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, boardOptions)
-            val savedBoardIndex = boardOptions.indexOf(record.optString("board"))
-            setSelection(if (savedBoardIndex >= 0) savedBoardIndex else 0)
-        }
-        val boardOther = editField("Board / University").apply { setText(record.optString("board")) }
-        boardContainer.addView(board, LinearLayout.LayoutParams(-1, (50 * resources.displayMetrics.density).toInt()))
-        boardContainer.addView(boardOther)
-        panel.addView(boardContainer)
+        addTitle("Board")
+        val board = styledSpinner(boardOptions, record.optString("board"), Color.rgb(235, 249, 241))
+        val boardOther = editField("Board / University").apply { setText(record.optString("board") }
+        panel.addView(boardOther)
+
         fun isSchoolExam(value: String) = value.startsWith("JSC") || value.startsWith("SSC") || value.startsWith("HSC")
         fun updateBoardInput(value: String) {
             val schoolExam = isSchoolExam(value)
             board.visibility = if (schoolExam) View.VISIBLE else View.GONE
             boardOther.visibility = if (schoolExam) View.GONE else View.VISIBLE
-            if (!schoolExam && boardOther.text.isNullOrBlank()) boardOther.setText(record.optString("board"))
         }
-        updateBoardInput(degree.selectedItem?.toString().orEmpty())
-        degree.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                updateBoardInput(degreeOptions[position])
-            }
-        }
-        val groupContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val groupTitle = label("Group", 13f, Color.rgb(55, 76, 105), true)
+
         val groupOptions = listOf("Select Group", "Science", "Arts", "Commerce")
-        val group = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, groupOptions)
-            val savedGroupIndex = groupOptions.indexOf(record.optString("subject"))
-            setSelection(if (savedGroupIndex >= 0) savedGroupIndex else 0)
-        }
-        val subjectTitle = label("Subject", 13f, Color.rgb(55, 76, 105), true)
+        addTitle("Group")
+        val group = styledSpinner(groupOptions, record.optString("subject"), Color.rgb(246, 240, 255))
+        addTitle("Subject")
         val subject = editField("Subject").apply { setText(record.optString("subject")) }
-        groupContainer.addView(groupTitle)
-        groupContainer.addView(group, LinearLayout.LayoutParams(-1, (50 * resources.displayMetrics.density).toInt()))
-        groupContainer.addView(subjectTitle)
-        groupContainer.addView(subject)
-        panel.addView(groupContainer)
+        panel.addView(subject)
+
         fun updateGroupInput(value: String) {
             val isJsc = value.startsWith("JSC")
             val hasGroup = value.startsWith("SSC") || value.startsWith("HSC")
-            groupTitle.visibility = if (hasGroup) View.VISIBLE else View.GONE
             group.visibility = if (hasGroup) View.VISIBLE else View.GONE
-            subjectTitle.visibility = if (!isJsc && !hasGroup) View.VISIBLE else View.GONE
+            // SSC/HSC use Group, JSC has neither Group nor Subject.
             subject.visibility = if (!isJsc && !hasGroup) View.VISIBLE else View.GONE
+            panel.getChildAt(panel.indexOfChild(group) - 1)?.visibility =
+                if (hasGroup) View.VISIBLE else View.GONE
+            panel.getChildAt(panel.indexOfChild(subject) - 1)?.visibility =
+                if (!isJsc && !hasGroup) View.VISIBLE else View.GONE
         }
+        updateBoardInput(degree.selectedItem?.toString().orEmpty())
         updateGroupInput(degree.selectedItem?.toString().orEmpty())
         degree.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
@@ -2548,9 +2554,11 @@ private fun showHome() {
                 updateGroupInput(selected)
             }
         }
+
+        val years = listOf("Select Passing Year") + (2000..2050).map { it.toString() }
         addTitle("Passing Year")
-        val years = listOf("Select passing year") + (2000..2050).map { it.toString() }
-        val year = spinner(years, record.optString("year"))
+        val year = styledSpinner(years, record.optString("year"), Color.rgb(255, 247, 231))
+
         addTitle("Result")
         val result = editField("GPA / CGPA / Result").apply { setText(record.optString("result")) }
         panel.addView(result)
@@ -2566,54 +2574,67 @@ private fun showHome() {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
         }
         panel.addView(registration)
-        AlertDialog.Builder(this)
+
+        val dialog = AlertDialog.Builder(this)
             .setTitle(if (editIndex >= 0) "Edit Education Details" else "Add Education Details")
             .setView(ScrollView(this).apply { addView(panel) })
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton("Save", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val selectedDegree = degree.selectedItem?.toString().orEmpty()
                 val selectedYear = year.selectedItem?.toString().orEmpty()
-                if (selectedDegree == degreeOptions.first()) {
-                    toast("Select Degree / Examination")
-                    return@setPositiveButton
-                }
-                if (institute.text.toString().trim().isBlank()) {
-                    toast("Enter Institute name")
-                    return@setPositiveButton
-                }
                 val selectedBoardValue = if (isSchoolExam(selectedDegree)) {
                     board.selectedItem?.toString().orEmpty().takeIf { it != boardOptions.first() }.orEmpty()
-                } else {
-                    boardOther.text.toString().trim()
+                } else boardOther.text.toString().trim()
+                val selectedGroup = group.selectedItem?.toString().orEmpty()
+
+                val requiredViews = mutableListOf<View>()
+                fun mark(view: View, invalid: Boolean) {
+                    val invalidBg = rounded(Color.rgb(255, 235, 236), 12).apply {
+                        setStroke((2 * density).toInt(), Color.rgb(220, 55, 65))
+                    }
+                    val normalBg = rounded(Color.rgb(250, 252, 255), 12)
+                    view.background = if (invalid) invalidBg else normalBg
                 }
-                if (selectedBoardValue.isBlank()) {
-                    toast("Select or enter Board")
-                    return@setPositiveButton
+                val missingDegree = selectedDegree == degreeOptions.first()
+                val missingInstitute = institute.text.toString().trim().isBlank()
+                val missingBoard = selectedBoardValue.isBlank()
+                val needsGroup = selectedDegree.startsWith("SSC") || selectedDegree.startsWith("HSC")
+                val missingGroup = needsGroup && selectedGroup == groupOptions.first()
+                val missingYear = selectedYear == years.first()
+                val missingResult = result.text.toString().trim().isBlank()
+
+                mark(degree, missingDegree)
+                mark(institute, missingInstitute)
+                if (isSchoolExam(selectedDegree)) mark(board, missingBoard)
+                else mark(boardOther, missingBoard)
+                if (needsGroup) mark(group, missingGroup)
+                mark(year, missingYear)
+                mark(result, missingResult)
+                mark(roll, false)
+                mark(registration, false)
+
+                if (missingDegree || missingInstitute || missingBoard || missingGroup || missingYear || missingResult) {
+                    toast("লাল চিহ্নিত ঘরগুলো পূরণ করুন")
+                    return@setOnClickListener
                 }
-                if ((selectedDegree.startsWith("SSC") || selectedDegree.startsWith("HSC")) &&
-                    group.selectedItem?.toString().orEmpty() == groupOptions.first()) {
-                    toast("Select Group")
-                    return@setPositiveButton
+                if ((roll.text.toString().isNotBlank() && !roll.text.toString().all { it.isDigit() }) ||
+                    (registration.text.toString().isNotBlank() && !registration.text.toString().all { it.isDigit() })) {
+                    if (roll.text.toString().isNotBlank() && !roll.text.toString().all { it.isDigit() }) mark(roll, true)
+                    if (registration.text.toString().isNotBlank() && !registration.text.toString().all { it.isDigit() }) mark(registration, true)
+                    toast("Roll ও Registration শুধু সংখ্যা দিয়ে লিখুন")
+                    return@setOnClickListener
                 }
-                if (selectedYear == years.first()) {
-                    toast("Select Passing Year")
-                    return@setPositiveButton
-                }
-                if (result.text.toString().trim().isBlank()) {
-                    toast("Enter Result")
-                    return@setPositiveButton
-                }
-                if (!roll.text.toString().all { it.isDigit() } || !registration.text.toString().all { it.isDigit() }) {
-                    toast("Roll and Registration Number must contain digits only")
-                    return@setPositiveButton
-                }
+
                 record.put("degree", selectedDegree)
                 record.put("institute", institute.text.toString().trim())
                 record.put("board", selectedBoardValue)
                 val savedSubjectOrGroup = when {
                     selectedDegree.startsWith("JSC") -> ""
-                    selectedDegree.startsWith("SSC") || selectedDegree.startsWith("HSC") ->
-                        group.selectedItem?.toString().orEmpty().takeIf { it != groupOptions.first() }.orEmpty()
+                    needsGroup -> selectedGroup
                     else -> subject.text.toString().trim()
                 }
                 record.put("subject", savedSubjectOrGroup)
@@ -2621,21 +2642,20 @@ private fun showHome() {
                 record.put("result", result.text.toString().trim())
                 record.put("roll", roll.text.toString().trim())
                 record.put("registration", registration.text.toString().trim())
+
                 val p = profile()
                 val education = p.optJSONArray("education") ?: JSONArray()
-                if (editIndex >= 0 && editIndex < education.length()) {
-                    education.put(editIndex, record)
-                } else {
-                    education.put(record)
-                }
+                if (editIndex >= 0 && editIndex < education.length()) education.put(editIndex, record)
+                else education.put(record)
                 p.put("education", education)
                 saveProfile(p)
+                dialog.dismiss()
                 showPage("Profile")
                 toast("Education details saved")
             }
-            .show()
+        }
+        dialog.show()
     }
-
 
     // --------------------------------------------------
     // JOB APPLICATIONS
