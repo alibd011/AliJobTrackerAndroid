@@ -131,13 +131,36 @@ private val red = Color.rgb(230, 55, 65)
     }
 
     private fun saveApplications(array: JSONArray) {
-        prefs.edit()
-            .putString("applications", array.toString())
-            .apply()
-
+        prefs.edit().putString("applications", array.toString()).apply()
+        val user = auth.currentUser
+        if (user != null && !user.isAnonymous) {
+            db.collection("users").document(user.uid).collection("private").document("applications")
+                .set(mapOf("applicationsJson" to array.toString(), "updatedAt" to System.currentTimeMillis()))
+                .addOnFailureListener { toast("Cloud sync failed. Application data is still saved on this phone.") }
+        }
         NoticeWorker.checkNow(this)
-    // Refresh the circular feed automatically at app launch (maximum 6-hour cache age).
-    refreshCircularCacheIfDue(force = true)
+        refreshCircularCacheIfDue(force = true)
+    }
+
+    private fun syncApplicationsFromCloud(onComplete: (() -> Unit)? = null) {
+        val user = auth.currentUser
+        if (user == null || user.isAnonymous) { onComplete?.invoke(); return }
+        val ref = db.collection("users").document(user.uid).collection("private").document("applications")
+        ref.get().addOnSuccessListener { document ->
+            if (document.exists()) {
+                try {
+                    val array = JSONArray(document.getString("applicationsJson").orEmpty())
+                    prefs.edit().putString("applications", array.toString()).apply()
+                } catch (_: Exception) { toast("Cloud application data could not be read.") }
+            } else {
+                val local = applications()
+                ref.set(mapOf("applicationsJson" to local.toString(), "updatedAt" to System.currentTimeMillis()))
+            }
+            onComplete?.invoke()
+        }.addOnFailureListener {
+            toast("Could not sync My Applications. Local data is available.")
+            onComplete?.invoke()
+        }
     }
 
     private fun notices(): JSONArray {
@@ -336,8 +359,10 @@ private val red = Color.rgb(230, 55, 65)
                     // silently upload this device's profile: it may belong to a
                     // different person/account. The user can save it explicitly.
                     prefs.edit().putString("profile_sync_uid", user.uid).apply()
-                    syncProfileImagesFromCloud {
-                        if (onComplete != null) onComplete() else showPage("Home")
+                    syncApplicationsFromCloud {
+                        syncProfileImagesFromCloud {
+                            if (onComplete != null) onComplete() else showPage("Home")
+                        }
                     }
                     return@addOnSuccessListener
                 }
@@ -363,8 +388,10 @@ private val red = Color.rgb(230, 55, 65)
                 // Re-save only the allowed profile fields and purge legacy cloud-only
                 // application/notification fields from older app versions.
                 saveCloudData()
-                syncProfileImagesFromCloud {
-                    if (onComplete != null) onComplete() else showPage("Home")
+                syncApplicationsFromCloud {
+                    syncProfileImagesFromCloud {
+                        if (onComplete != null) onComplete() else showPage("Home")
+                    }
                 }
             }
             .addOnFailureListener {
@@ -2976,7 +3003,7 @@ private fun showHome() {
                 background = rounded(Color.rgb(250, 252, 255), 14).apply {
                     setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(224, 233, 248))
                 }
-                addView(centerLabel(icon, 20f, navyLight, true))
+                addView(centerLabel(icon, 20f, Color.rgb(105, 145, 130), true))
                 addView(centerLabel(value, 20f, ink, true))
                 addView(centerLabel(title, 9f, muted, false))
             }
@@ -2995,11 +3022,18 @@ private fun showHome() {
         val savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun styleTab(v: TextView, active: Boolean) {
-            v.setTextColor(if (active) Color.WHITE else navy)
-            v.background = rounded(if (active) Color.rgb(20, 105, 220) else Color.rgb(233, 241, 252), 18)
+            v.setTextColor(if (active) Color.rgb(43, 91, 72) else Color.rgb(76, 91, 105))
+            v.background = rounded(if (active) Color.rgb(222, 239, 230) else Color.rgb(242, 245, 247), 14)
+            v.elevation = if (active) 1.5f else 0f
         }
-        val savedTab = button("Saved Jobs  (" + saved.length() + ")") {}
-        val appliedTab = button("My Applications  (" + apps.length() + ")") {}
+        val savedTab = button("Saved Jobs  (" + saved.length() + ")") {}.apply {
+            setTextColor(Color.rgb(43, 91, 72)); background = rounded(Color.rgb(222, 239, 230), 14)
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+        }
+        val appliedTab = button("My Applications  (" + apps.length() + ")") {}.apply {
+            setTextColor(Color.rgb(76, 91, 105)); background = rounded(Color.rgb(242, 245, 247), 14)
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+        }
         var selected = "saved"
         fun render() {
             savedList.visibility = if (selected == "saved") View.VISIBLE else View.GONE
@@ -3030,6 +3064,9 @@ private fun showHome() {
                     val link = item.optString("url")
                     if (link.startsWith("https://") || link.startsWith("http://")) openApplicationUrl(link)
                     else toast("Original circular link is unavailable.")
+                }.apply {
+                    setTextColor(Color.rgb(47, 105, 82)); background = rounded(Color.rgb(225, 241, 232), 10)
+                    textSize = 12f
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 5 })
                 actions.addView(button("Remove") {
                     val updated = JSONArray()
@@ -3086,7 +3123,10 @@ private fun showHome() {
             }
         }
         render()
-        content.addView(button("+ Add Application") { showPage("Jobs"); showAddJob() })
+        content.addView(button("+ Add Application") { showPage("Jobs"); showAddJob() }.apply {
+            setTextColor(Color.rgb(54, 82, 100)); background = rounded(Color.rgb(232, 239, 242), 12)
+            textSize = 13f
+        })
     }
 
     private fun showJobs() {
@@ -4414,9 +4454,16 @@ private fun showHome() {
             setPadding(4, 10, 4, 10)
         }
         browserHeader.addView(
-            label("Teletalk Application", 18f, navy, true),
+            label("Teletalk Application", 16f, Color.rgb(49, 82, 68), true),
             LinearLayout.LayoutParams(0, -2, 1f)
         )
+        val externalButton = TextView(this).apply {
+            text = "Browser ↗"; textSize = 12f; setTextColor(Color.rgb(49, 82, 68))
+            gravity = Gravity.CENTER; background = rounded(Color.rgb(226, 239, 231), 10)
+            setPadding(10, 8, 10, 8)
+            setOnClickListener { openInExternalBrowser(url) }
+        }
+        browserHeader.addView(externalButton)
         val closeButton = TextView(this).apply {
             text = "✕"
             textSize = 22f
@@ -4448,17 +4495,25 @@ private fun showHome() {
 
         browser.settings.javaScriptEnabled = true
         browser.settings.domStorageEnabled = true
+        browser.settings.useWideViewPort = true
+        browser.settings.loadWithOverviewMode = true
+        browser.settings.setSupportZoom(true)
+        browser.settings.builtInZoomControls = true
+        browser.settings.displayZoomControls = false
 
         browser.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: android.webkit.WebResourceRequest?
             ): Boolean {
-                val host = request?.url?.host ?: return true
-                return !(
-                    host == "teletalk.com.bd" ||
-                    host.endsWith(".teletalk.com.bd")
-                )
+                val target = request?.url ?: return true
+                val host = target.host?.lowercase(Locale.ROOT).orEmpty()
+                val allowed = host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd")
+                if (!allowed && (target.scheme == "https" || target.scheme == "http")) {
+                    openInExternalBrowser(target.toString())
+                    return true
+                }
+                return !allowed
             }
 
             override fun onPageFinished(
@@ -4469,11 +4524,19 @@ private fun showHome() {
             }
         }
 
-        content.addView(
-            browser,
-            LinearLayout.LayoutParams(-1, 650)
-        )
+        val availableHeightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt() - 190
+        content.addView(browser, LinearLayout.LayoutParams(
+            -1, (availableHeightDp.coerceIn(420, 760) * resources.displayMetrics.density).toInt()
+        ))
         browser.loadUrl(url)
+    }
+
+    private fun openInExternalBrowser(url: String) {
+        try {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Open application with"))
+        } catch (_: Exception) {
+            toast("কোনো Browser পাওয়া যায়নি।")
+        }
     }
 
     private fun fillTeletalkFields() {
