@@ -67,7 +67,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val FEATURE_AI_CAREER_ASSISTANT = false
-        const val FEATURE_GOOGLE_SIGN_IN = false
+        const val FEATURE_GOOGLE_SIGN_IN = true
     }
 
     // Encrypt all local app preferences with a key protected by Android Keystore.
