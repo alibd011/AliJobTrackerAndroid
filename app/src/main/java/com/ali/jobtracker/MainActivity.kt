@@ -2315,6 +2315,7 @@ private fun showHome() {
             updated.put("education", savedEducation)
             saveProfile(updated)
             toast("Profile saved successfully")
+            showPage("Profile")
         }.apply {
             setTextColor(Color.WHITE)
             background = rounded(Color.rgb(112, 166, 224), 12)
