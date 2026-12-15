@@ -1427,7 +1427,7 @@ class NoticeWorker(
     private fun normalize(value: String): String {
         return convertBanglaDigits(value)
             .lowercase(Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
     }
