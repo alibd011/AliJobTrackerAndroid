@@ -1658,7 +1658,8 @@ private fun showHome() {
     for (i in 0 until appArray.length()) {
         val app = appArray.optJSONObject(i) ?: continue
         val examDate = app.optString("examDate")
-        if (examDate.isNotBlank() && examDate != "Not announced") upcomingExamCount++
+        val parsedExamDate = parseCircularDate(examDate)
+        if (parsedExamDate != null && parsedExamDate.time >= System.currentTimeMillis()) upcomingExamCount++
     }
     val savedCount = try { JSONArray(prefs.getString("saved_jobs", "[]")).length() } catch (_: Exception) { 0 }
 
@@ -1825,7 +1826,9 @@ private fun showHome() {
         val title = job.optString("post").ifBlank { job.optString("title") }.ifBlank { "চাকরির আবেদন" }
         reminderFields.forEach { (enabledKey, dateKey, labelText) ->
             val date = job.optString(dateKey).trim()
-            if (job.optBoolean(enabledKey, false) && date.isNotBlank() && date != "Not announced") {
+            val parsedDate = parseCircularDate(date)
+            if (job.optBoolean(enabledKey, false) && parsedDate != null &&
+                parsedDate.time >= System.currentTimeMillis()) {
                 reminderItems.add("$labelText • $title • $date")
             }
         }
