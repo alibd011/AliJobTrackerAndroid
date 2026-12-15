@@ -1227,19 +1227,23 @@ private fun showHome() {
         hour in 17..20 -> "Good evening 🌆"
         else -> "Good night 🌙"
     }
-    val greetingText = label("Welcome back 👋", 21f, white, true)
+    // Greeting stays above the user's saved profile name.
+    val greetingText = label("Welcome back 👋", 19f, white, true)
     greetingText.alpha = 0f
     greetingText.translationY = (8 * resources.displayMetrics.density)
     welcomeText.addView(greetingText)
-    welcomeText.addView(label("Your career journey starts here.", 12f, white, false))
+    val displayName = p.optString("name").trim().ifBlank { "Job Seeker" }
+    welcomeText.addView(label(displayName, 17f, white, true))
     greetingText.animate().alpha(1f).translationY(0f).setDuration(650).start()
-    // After a short welcome animation, show the greeting based on local device time.
+    // After 2.5 seconds, smoothly replace Welcome back with the time-based greeting.
     greetingText.postDelayed({
         if (currentPage == "Home" && greetingText.isAttachedToWindow) {
-            greetingText.animate().alpha(0f).setDuration(250).withEndAction {
-                greetingText.text = timeGreeting
-                greetingText.animate().alpha(1f).setDuration(450).start()
-            }.start()
+            greetingText.animate().alpha(0f).translationY((-4 * resources.displayMetrics.density))
+                .setDuration(250).withEndAction {
+                    greetingText.text = timeGreeting
+                    greetingText.translationY = (4 * resources.displayMetrics.density)
+                    greetingText.animate().alpha(1f).translationY(0f).setDuration(450).start()
+                }.start()
         }
     }, 2500)
     welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
