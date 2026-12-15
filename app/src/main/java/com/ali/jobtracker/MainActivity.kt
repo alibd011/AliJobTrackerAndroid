@@ -2879,41 +2879,20 @@ private fun showHome() {
             gravity = Gravity.CENTER_VERTICAL
         }
         applicationActions.addView(button("↗  Apply Now") {
-            val saved = applications()
-            if (saved.length() == 0) {
-                toast("Add an application first to open its official website.")
-            } else {
-                val titles = Array(saved.length()) { index ->
-                    val item = saved.optJSONObject(index)
-                    "${item?.optString("organization").orEmpty()} — ${item?.optString("post").orEmpty()}"
-                }
-                AlertDialog.Builder(this)
-                    .setTitle("Choose a job application")
-                    .setItems(titles) { _, which ->
-                        val link = saved.optJSONObject(which)?.optString("url").orEmpty().trim()
-                        if (link.startsWith("https://") || link.startsWith("http://")) {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                        } else {
-                            toast("No valid official website saved for this application.")
-                        }
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
+            val googleSearchUrl = "https://www.google.com/search?q=" +
+                Uri.encode("Bangladesh job circular online application Teletalk")
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(googleSearchUrl)))
+            } catch (_: Exception) {
+                toast("Unable to open Google Search.")
             }
         }.apply {
             setTextColor(Color.rgb(28, 115, 76))
             background = rounded(Color.rgb(230, 247, 237), 16)
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            minHeight = (104 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
-        applicationActions.addView(button("+  Add Application") { showAddJob() }.apply {
-            setTextColor(Color.rgb(15, 91, 190))
-            background = rounded(Color.rgb(225, 238, 255), 16)
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             minHeight = (52 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 1.15f))
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
         content.addView(applicationActions)
 
         // Clear search field with a visible search icon, label and white rounded surface.
