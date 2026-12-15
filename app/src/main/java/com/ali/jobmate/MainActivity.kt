@@ -450,6 +450,10 @@ override fun onCreate(savedInstanceState: Bundle?) {
 
     auth = FirebaseAuth.getInstance()
     db = FirebaseFirestore.getInstance()
+    // Firebase Auth persists sessions by default. Honour the user's opt-out on the next launch.
+    if (!prefs.getBoolean("remember_me", true)) {
+        auth.signOut()
+    }
 
     createNotificationChannel()
 
