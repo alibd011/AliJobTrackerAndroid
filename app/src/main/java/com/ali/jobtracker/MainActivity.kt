@@ -2895,9 +2895,21 @@ private fun showHome() {
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
         content.addView(applicationActions)
 
-        // Clear search field with a visible search icon, label and white rounded surface.
+        // Keep Add Application directly below Apply Now as the next clear primary action.
+        content.addView(button("+  Add Application") { showAddJob() }.apply {
+            setTextColor(Color.rgb(15, 91, 190))
+            background = rounded(Color.rgb(225, 238, 255), 14)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = (8 * resources.displayMetrics.density).toInt()
+        })
+
+        // Compact search field with only the search icon; no duplicate Search heading.
+ with a visible search icon, label and white rounded surface.
         val search = editField("").apply {
-            hint = "Search by organization or post"
+            hint = "Search by job"
             setSingleLine(true)
             textSize = 18f
             background = null
@@ -2909,11 +2921,11 @@ private fun showHome() {
             background = rounded(Color.WHITE, 16).apply {
                 setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(202, 216, 238))
             }
-            setPadding(14, 2, 14, 2)
+            setPadding(10, 2, 12, 2)
             elevation = 1.5f
         }
-        searchBox.addView(centerLabel("⌕", 36f, navy, true), LinearLayout.LayoutParams(48, 104))
-        searchBox.addView(search, LinearLayout.LayoutParams(0, 104, 1f))
+        searchBox.addView(centerLabel("⌕", 28f, navy, true), LinearLayout.LayoutParams(44, (52 * resources.displayMetrics.density).toInt()))
+        searchBox.addView(search, LinearLayout.LayoutParams(0, (52 * resources.displayMetrics.density).toInt(), 1f))
         content.addView(searchBox, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = (14 * resources.displayMetrics.density).toInt()
             bottomMargin = (8 * resources.displayMetrics.density).toInt()
