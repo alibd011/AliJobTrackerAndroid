@@ -4432,7 +4432,8 @@ private fun showHome() {
                     const fields = document.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=file]):not([type=submit]):not([type=button]), textarea, select');
                     fields.forEach(el => {
                         if (el.type === 'checkbox' || el.type === 'radio') return;
-                        if (el.tagName.toLowerCase() !== 'select' && String(el.value || '').trim()) return;
+                        // Never overwrite anything the applicant has already entered.
+                        if (String(el.value || '').trim()) return;
                         const meta = readText(el);
                         let key = null;
                         for (const [tokens, candidate] of profileMap) {
@@ -4467,7 +4468,11 @@ private fun showHome() {
 
         webView?.evaluateJavascript(script) { result ->
             val count = result?.trim('"')?.toIntOrNull() ?: 0
-            if (count > 0) toast("Auto Fill: $count টি field পূরণ হয়েছে। সব তথ্য যাচাই করুন।")
+            if (count > 0) {
+                toast("Auto Fill: $count টি field পূরণ হয়েছে। সব তথ্য যাচাই করুন; ছবি/স্বাক্ষর, CAPTCHA ও OTP নিজে দিন।")
+            } else {
+                toast("কোনো field মেলেনি। এই Teletalk form-এ তথ্য হাতে পূরণ করে যাচাই করুন।")
+            }
         }
         webView?.evaluateJavascript(
             """
