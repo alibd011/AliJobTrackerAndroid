@@ -4642,9 +4642,8 @@ private fun showHome() {
         // Show the final count only after dynamic Teletalk form fields have had time to render.
         Handler(Looper.getMainLooper()).postDelayed({
             webView?.evaluateJavascript(
-                "window.__aliJobmateFill ? window.__aliJobmateFill() : '0|'",
-                showSummary
-            )
+                "window.__aliJobmateFill ? window.__aliJobmateFill() : '0|'"
+            ) { value -> showSummary(value) }
         }, 14500)
     }
 
