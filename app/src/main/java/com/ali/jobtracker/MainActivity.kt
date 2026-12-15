@@ -3416,7 +3416,7 @@ private fun showHome() {
                         }
                         else -> true
                     }
-                    categoryMatch && queryMatch && quickMatch
+                    active && categoryMatch && queryMatch && quickMatch
                 }
                 .sortedWith(compareByDescending<JSONObject> { isApplicationDeadlineActive(it.optString("applyDeadline")) }
                     .thenByDescending { parseCircularDate(it.optString("publishedDate"))?.time ?: 0L })
