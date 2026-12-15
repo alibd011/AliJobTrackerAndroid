@@ -105,13 +105,6 @@ private val red = Color.rgb(230, 55, 65)
         } catch (_: Exception) {
             JSONObject()
         }
-        // Keep document URIs separately so changing one image cannot clear the other.
-        prefs.getString("profile_picture_uri_local", null)?.takeIf { it.isNotBlank() }?.let {
-            obj.put("profilePictureUri", it)
-        }
-        prefs.getString("signature_uri_local", null)?.takeIf { it.isNotBlank() }?.let {
-            obj.put("signatureUri", it)
-        }
         return obj
     }
 
@@ -240,6 +233,10 @@ private val red = Color.rgb(230, 55, 65)
                     val encoded = doc.getString("imageBase64")
                     if (!encoded.isNullOrBlank() && encoded.length <= 420_000) {
                         prefs.edit().putString(prefKey, encoded).apply()
+                    } else {
+                        // Do not display a previous account's cached image when the
+                        // current account has no cloud copy for this image slot.
+                        prefs.edit().remove(prefKey).apply()
                     }
                     finished()
                 }
@@ -249,19 +246,24 @@ private val red = Color.rgb(230, 55, 65)
 
     private fun profileImageBitmap(isSignature: Boolean): Bitmap? {
         val uriKey = if (isSignature) "signatureUri" else "profilePictureUri"
-        val localUri = profile().optString(uriKey)
-        if (localUri.isNotBlank()) {
+        // The cloud copy is authoritative for signed-in accounts, so it wins over
+        // any device-specific MediaStore URI left from an older installation.
+        val prefKey = if (isSignature) "signature_cloud_b64" else "profile_picture_cloud_b64"
+        val encoded = prefs.getString(prefKey, null)
+        if (!encoded.isNullOrBlank()) {
             try {
-                val local = contentResolver.openInputStream(Uri.parse(localUri))?.use { BitmapFactory.decodeStream(it) }
-                if (local != null) return local
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { return it }
             } catch (_: Exception) { }
         }
-        val prefKey = if (isSignature) "signature_cloud_b64" else "profile_picture_cloud_b64"
-        val encoded = prefs.getString(prefKey, null) ?: return null
-        return try {
-            val bytes = Base64.decode(encoded, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        } catch (_: Exception) { null }
+        val localKey = if (isSignature) "signature_uri_local" else "profile_picture_uri_local"
+        val localUri = prefs.getString(localKey, null) ?: profile().optString(uriKey)
+        if (localUri.isNotBlank()) {
+            try {
+                return contentResolver.openInputStream(Uri.parse(localUri))?.use { BitmapFactory.decodeStream(it) }
+            } catch (_: Exception) { }
+        }
+        return null
     }
 
     private fun jsonArrayToList(
@@ -329,11 +331,6 @@ private val red = Color.rgb(230, 55, 65)
                         first.forEach { (key, value) ->
                             if (key != null) obj.put(key.toString(), value ?: JSONObject.NULL)
                         }
-                        // Preserve this device's persisted photo/signature permissions.
-                        prefs.getString("profile_picture_uri_local", null)
-                            ?.takeIf { it.isNotBlank() }?.let { obj.put("profilePictureUri", it) }
-                        prefs.getString("signature_uri_local", null)
-                            ?.takeIf { it.isNotBlank() }?.let { obj.put("signatureUri", it) }
                         val array = JSONArray().put(obj)
                         editor.putString("profiles", array.toString())
                     }
@@ -461,10 +458,10 @@ private fun finishGoogleSignIn(data: Intent?) {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
         auth.signInWithCredential(credential)
             .addOnSuccessListener {
-                saveCloudData()
+                // Pull the existing cloud profile first; never overwrite it with
+                // this phone's empty/local profile during the sign-in transition.
                 syncCloudData()
                 toast("Google Login successful.")
-                showPage("Home")
             }
             .addOnFailureListener { toast(it.message ?: "Firebase Google Login failed.") }
     } catch (e: ApiException) {
