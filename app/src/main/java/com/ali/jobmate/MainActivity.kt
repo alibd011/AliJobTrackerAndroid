@@ -251,7 +251,8 @@ class MainActivity : Activity() {
             val normalized = key.lowercase().replace(Regex("[^a-z0-9]"), "")
             if (normalized in blocked || normalized.contains("nid") || normalized.contains("passport") ||
                 normalized.contains("password") || normalized.contains("passcode") ||
-                normalized.contains("secret") || normalized == "otp") continue
+                normalized.contains("secret") || normalized == "otp" ||
+                normalized.contains("teletalk") && (normalized.contains("pass") || normalized.contains("credential"))) continue
             when (val value = source.opt(key)) {
                 is JSONObject -> result.put(key, cloudSafeProfile(value))
                 is JSONArray -> {
