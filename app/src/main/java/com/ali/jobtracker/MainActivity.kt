@@ -3192,8 +3192,7 @@ private fun showHome() {
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
                 val isTeletalk = item.optString("source").equals("Teletalk", ignoreCase = true)
-                if ((!isTeletalk && !isCircularRecent(item.optString("publishedDate"))) ||
-                    !isApplicationDeadlineActive(item.optString("applyDeadline"))) continue
+                if (!isApplicationDeadlineActive(item.optString("applyDeadline"))) continue
                 val deadline = item.optString("applyDeadline")
                 shown++
 
@@ -3348,34 +3347,63 @@ private fun showHome() {
 
     private fun fetchLatestJobCirculars(): JSONArray {
         val collected = mutableListOf<JSONObject>()
-        val seen = mutableSetOf<String>()
+        val seenUrls = mutableSetOf<String>()
+        val seenVacancies = mutableSetOf<String>()
 
-        fun add(source: String, title: String, publishedDate: String, applyDeadline: String, details: String, url: String) {
+        val allowedDomains = setOf(
+            "teletalk.com.bd",
+            "alljobs.teletalk.com.bd",
+            "jobsbangladesh.gov.bd",
+            "bpsc.gov.bd",
+            "notices.bpsc.gov.bd",
+            "circulars.bpsc.gov.bd",
+            "erecruitment.bb.org.bd",
+            "erecruitment.bcc.gov.bd",
+            "notices.ntrca.gov.bd",
+            "dpe.gov.bd",
+            "bjsc.gov.bd"
+        )
+
+        fun isOfficialUrl(raw: String): Boolean {
+            return try {
+                val parsed = URL(raw)
+                val host = parsed.host.lowercase(Locale.ROOT)
+                parsed.protocol.equals("https", true) &&
+                    allowedDomains.any { host == it || host.endsWith(".$it") }
+            } catch (_: Exception) { false }
+        }
+
+        fun add(source: String, title: String, publishedDate: String, applyDeadline: String,
+                details: String, url: String) {
             val cleanTitle = title.trim().replace(Regex("\\s+"), " ")
             val cleanUrl = url.trim()
             val cleanPublished = publishedDate.trim()
             val cleanDeadline = applyDeadline.trim()
-            val host = try { URL(cleanUrl).host.lowercase(Locale.ROOT) } catch (_: Exception) { "" }
-            if (cleanTitle.length < 4 || cleanUrl.isBlank() ||
-                (host != "vas.teletalk.com.bd" && !host.endsWith(".teletalk.com.bd")) || cleanUrl in seen ||
-                !isApplicationDeadlineActive(cleanDeadline) ||
-                (!source.equals("Teletalk", ignoreCase = true) && !isCircularRecent(cleanPublished))) return
-            seen.add(cleanUrl)
+            if (cleanTitle.length < 4 || !isOfficialUrl(cleanUrl) ||
+                !isApplicationDeadlineActive(cleanDeadline)) return
+
+            val normalizedUrl = cleanUrl.substringBefore("#").trimEnd('/')
+            val vacancyKey = cleanTitle.lowercase(Locale.ROOT)
+                .replace(Regex("[^\\p{L}\\p{N}]"), "") + "|" +
+                (parseCircularDate(cleanDeadline)?.time ?: cleanDeadline.lowercase(Locale.ROOT))
+            if (normalizedUrl in seenUrls || vacancyKey in seenVacancies) return
+            seenUrls.add(normalizedUrl)
+            seenVacancies.add(vacancyKey)
             collected.add(JSONObject().apply {
                 put("source", source)
                 put("title", cleanTitle.take(180))
                 put("publishedDate", cleanPublished)
                 put("applyDeadline", cleanDeadline)
-                put("details", details.trim().take(260))
+                put("details", details.trim().take(500))
                 put("url", cleanUrl)
             })
         }
 
-        // Teletalk official live recruitment table.
+        // Teletalk's official live recruitment table.
         try {
             val doc = org.jsoup.Jsoup.connect("https://vas.teletalk.com.bd/clientLivejobs.php")
                 .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                .timeout(25000).get()
+                .timeout(15000).get()
             for (row in doc.select("table tr")) {
                 val cells = row.select("th,td")
                 if (cells.size < 6) continue
@@ -3390,16 +3418,103 @@ private fun showHome() {
                 add("Teletalk", title, startDate, endDate,
                     "Application window: $startDate - $endDate | Status: $status", link)
             }
-        } catch (_: Exception) { }
+        } catch (e: Exception) {
+            android.util.Log.w("AliJobTracker", "Teletalk live source unavailable", e)
+        }
 
-        // Only official Teletalk source is enabled until other official sources have verified parsers.
+        // Verified official portals. Each is isolated: one failed website cannot stop
+        // the remaining sources or erase the last successful cache.
+        val officialSources = listOf(
+            Triple("AllJobs by Teletalk", "https://alljobs.teletalk.com.bd/", setOf("alljobs.teletalk.com.bd", "teletalk.com.bd")),
+            Triple("Teletalk Jobs", "https://jobs.teletalk.com.bd/", setOf("teletalk.com.bd")),
+            Triple("BPSC Notices", "https://notices.bpsc.gov.bd/", setOf("bpsc.gov.bd")),
+            Triple("BPSC Circulars", "https://circulars.bpsc.gov.bd/", setOf("bpsc.gov.bd")),
+            Triple("Bangladesh Government Jobs Portal", "https://jobsbangladesh.gov.bd/", setOf("jobsbangladesh.gov.bd")),
+            Triple("Bangladesh Bank e-Recruitment", "https://erecruitment.bb.org.bd/", setOf("erecruitment.bb.org.bd")),
+            Triple("Bangladesh Computer Council e-Recruitment", "https://erecruitment.bcc.gov.bd/", setOf("erecruitment.bcc.gov.bd")),
+            Triple("NTRCA Notices", "https://notices.ntrca.gov.bd/", setOf("ntrca.gov.bd")),
+            Triple("Directorate of Primary Education", "https://www.dpe.gov.bd/", setOf("dpe.gov.bd")),
+            Triple("Bangladesh Judicial Service Commission", "https://bjsc.gov.bd/", setOf("bjsc.gov.bd"))
+        )
+
+        val datePattern = """(?:\d{1,2}[-/. ]+[A-Za-z]{3,9}[-/. ]+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|[০-৯]{1,4}[-/. ]+[০-৯]{1,2}[-/. ]+[০-৯]{2,4})"""
+        val deadlineLabel = Regex(
+            """(?i)(?:last\s*date(?:\s*of\s*application)?|application\s*deadline|apply\s*(?:before|by|till|until)|closing\s*date|deadline|আবেদনের\s*শেষ\s*তারিখ|আবেদনের\s*শেষ|শেষ\s*তারিখ|আবেদনের\s*সময়সীমা)\s*[:：\-]?\s*($datePattern)"""
+        )
+        val jobWords = Regex(
+            """(?i)(job|career|recruit|vacan|circular|application|নিয়োগ|নিয়োগ|চাকরি|সার্কুলার|আবেদন|পদে)"""
+        )
+
+        for ((sourceName, pageUrl, sourceDomains) in officialSources) {
+            try {
+                val doc = org.jsoup.Jsoup.connect(pageUrl)
+                    .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                    .timeout(9000)
+                    .maxBodySize(3 * 1024 * 1024)
+                    .get()
+
+                // Inspect official listing links and their nearby table/card text.
+                for (link in doc.select("a[href]")) {
+                    val target = link.absUrl("href").trim()
+                    if (target.isBlank()) continue
+                    val host = try { URL(target).host.lowercase(Locale.ROOT) } catch (_: Exception) { "" }
+                    val permitted = sourceDomains.any { host == it || host.endsWith(".$it") } ||
+                        (sourceName.contains("Teletalk", true) && isOfficialUrl(target))
+                    if (!permitted || !target.startsWith("https://")) continue
+
+                    val anchorText = link.text().trim()
+                    val context = buildString {
+                        append(anchorText)
+                        var parent = link.parent()
+                        var depth = 0
+                        while (parent != null && depth < 4) {
+                            val parentText = parent.text().trim()
+                            if (parentText.length > length) append(" ").append(parentText)
+                            parent = parent.parent()
+                            depth++
+                        }
+                    }.replace(Regex("\\s+"), " ").take(1800)
+
+                    if (!jobWords.containsMatchIn(context)) continue
+                    val deadline = deadlineLabel.find(context)?.groupValues?.getOrNull(1).orEmpty()
+                    if (deadline.isBlank() || !isApplicationDeadlineActive(deadline)) continue
+
+                    val title = when {
+                        anchorText.length in 4..180 -> anchorText
+                        else -> context.split(" | ", " • ", " - ")
+                            .firstOrNull { it.length in 4..180 && jobWords.containsMatchIn(it) }
+                            ?: ""
+                    }
+                    if (title.isBlank()) continue
+                    val published = Regex(datePattern).findAll(context)
+                        .map { it.value }.firstOrNull { it != deadline }.orEmpty()
+                    add(sourceName, title, published, deadline, context, target)
+                }
+
+                // Some portals publish circulars as table rows with a separate
+                // "Apply" link. Parse row context as a second, deduplicated pass.
+                for (row in doc.select("table tr")) {
+                    val context = row.text().replace(Regex("\\s+"), " ").trim()
+                    if (!jobWords.containsMatchIn(context)) continue
+                    val deadline = deadlineLabel.find(context)?.groupValues?.getOrNull(1).orEmpty()
+                    if (deadline.isBlank() || !isApplicationDeadlineActive(deadline)) continue
+                    val link = row.select("a[href]").firstOrNull()?.absUrl("href").orEmpty()
+                    if (link.isBlank()) continue
+                    val title = row.select("th,td").firstOrNull()?.text()?.takeIf { it.length >= 4 }
+                        ?: context.take(180)
+                    val published = Regex(datePattern).findAll(context)
+                        .map { it.value }.firstOrNull { it != deadline }.orEmpty()
+                    add(sourceName, title, published, deadline, context, link)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("AliJobTracker", "Official source unavailable: $sourceName", e)
+            }
+        }
 
         val sorted = collected.sortedByDescending {
-            parseCircularDate(it.optString("publishedDate"))?.time ?: 0L
-        }.take(150)
-        val result = JSONArray()
-        sorted.forEach { result.put(it) }
-        return result
+            parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L
+        }.take(200)
+        return JSONArray().also { result -> sorted.forEach { result.put(it) } }
     }
 
     private fun refreshCircularCacheIfDue(force: Boolean = false) {
