@@ -1319,7 +1319,7 @@ root.addView(header)
     // --------------------------------------------------
 
     
-private fun showAgeCheck() {
+private fun showAgeCheck(preselectedDate: String? = null) {
     content.removeAllViews()
     val density = resources.displayMetrics.density
     fun dp(value: Int) = (value * density).toInt()
@@ -1351,7 +1351,9 @@ private fun showAgeCheck() {
     val referenceDate = editField("").apply {
         hint = "বয়স গণনার তারিখ (dd-MM-yyyy)"
         setSingleLine(true)
-        setText(java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(java.util.Date()))
+        val chosenDate = preselectedDate?.let { JobCircularFilters.parseCircularDate(it) }
+        setText(chosenDate?.let { java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(it) }
+            ?: java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(java.util.Date()))
     }
     val generalLimitField = editField("").apply {
         hint = "সাধারণ বয়সসীমা (ডিফল্ট ৩০)"
@@ -1457,8 +1459,8 @@ private fun showAgeCheck() {
         val standardText = if (generalEligible == true) "যোগ্য" else "অযোগ্য"
         val quotaText = if (quotaEligibleResult == true) "যোগ্য" else "অযোগ্য"
         result.text = ageText + ageOutcome +
-            "\\nসাধারণ বয়সসীমা ($generalLimit): $standardText" +
-            "\\nকোটা বয়সসীমা ($quotaLimit): $quotaText" + qualificationOutcome
+            "\nসাধারণ বয়সসীমা ($generalLimit): $standardText" +
+            "\nকোটা বয়সসীমা ($quotaLimit): $quotaText" + qualificationOutcome
         result.setTextColor(if (eligibility == false || qualification == false) Color.rgb(180, 55, 55) else Color.rgb(28, 110, 72))
     })
     card.addView(result)
@@ -3092,7 +3094,8 @@ private fun showHome() {
         val paidTotal = (0 until apps.length()).sumOf { index ->
             val job = apps.optJSONObject(index) ?: JSONObject()
             if (job.optString("feeStatus") == "Paid") {
-                JobCircularFilters.normalizeCircularDate(job.optString("feeAmount")).replace(",", "").toDoubleOrNull() ?: 0.0
+                JobCircularFilters.normalizeCircularDate(job.optString("feeAmount"))
+                    .filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
             } else 0.0
         }
         summaryRow.addView(metric("৳" + String.format(Locale.US, "%.0f", paidTotal), "ফি পরিশোধ", "৳"),
@@ -3177,6 +3180,9 @@ private fun showHome() {
                 val fee = job.optString("feeAmount").ifBlank { "উল্লেখ নেই" }
                 val feeStatus = job.optString("feeStatus").ifBlank { "Not set" }
                 card.addView(label("আবেদন ফি: " + fee + "    •    পেমেন্ট: " + feeStatus, 12f, ink, false))
+                if (job.optString("paymentDate").isNotBlank()) {
+                    card.addView(label("পরিশোধের তারিখ: " + job.optString("paymentDate"), 11f, muted, false))
+                }
                 card.addView(button("Manage Fee & Payment") {
                     val amount = editField("যেমন: ১১২").apply { setText(job.optString("feeAmount")) }
                     val transaction = editField("Transaction ID").apply { setText(job.optString("transactionId")) }
@@ -3668,6 +3674,9 @@ private fun showHome() {
                         .setTitle("সার্কুলারের বিস্তারিত")
                         .setView(ScrollView(this).apply { addView(details) })
                         .setNegativeButton("বন্ধ করুন", null)
+                        .setNeutralButton("বয়স যাচাই") { _, _ ->
+                            showAgeCheck(item.optString("ageCalculationDate").ifBlank { deadline })
+                        }
                         .setPositiveButton(if (active) "Apply ↗" else "অফিসিয়াল লিংক ↗") { _, _ ->
                             if (url.startsWith("https://") || url.startsWith("http://")) {
                                 openApplicationUrl(url)
@@ -4546,7 +4555,7 @@ private fun showHome() {
                 Triple("examDate", "পরীক্ষার তারিখ", "reminderExamEnabled")
             )
             fields.forEach { (key, labelText, enabledKey) ->
-                if (job.optBoolean(enabledKey, false)) {
+                run {
                     val date = JobCircularFilters.parseCircularDate(job.optString(key))
                     if (date != null && date.time >= System.currentTimeMillis() - 86400000L) {
                         entries.add(CalendarEntry(date, labelText, title))
