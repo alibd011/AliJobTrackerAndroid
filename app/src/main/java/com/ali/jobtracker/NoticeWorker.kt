@@ -326,9 +326,9 @@ class NoticeWorker(
                 }
 
                 applications =
-                    snapshot.get("applications")
+                    (snapshot.get("applications")
                         as? List<Map<String, Any>>
-                        ?: emptyList()
+                        ?: emptyList()).map { it.toMutableMap() }.toMutableList()
 
                 existingNotifications =
                     (snapshot.get("notifications")
@@ -391,11 +391,8 @@ class NoticeWorker(
                 val sources = linkedSetOf<String>()
 
                 // Prefer the institution-specific notice page supplied by the user.
-                if (isSafeHttpUrl(customNoticeUrl)) {
-                    sources.add(customNoticeUrl)
-                } else if (isSafeHttpUrl(officialUrl)) {
-                    sources.add(officialUrl)
-                }
+                if (isSafeHttpUrl(customNoticeUrl)) sources.add(customNoticeUrl)
+                if (isSafeHttpUrl(officialUrl)) sources.add(officialUrl)
 
                 for (source in sources) {
                     val notices = scanSource(
@@ -596,7 +593,7 @@ class NoticeWorker(
             "দেখুন", "ডাউনলোড", "আর্কাইভ", "পুরাতন"
         )
 
-        val maxPages = 8
+        val maxPages = 12
         var scannedPages = 0
 
         while (
@@ -833,6 +830,9 @@ class NoticeWorker(
 
             // Results / merit / selection
             "result", "results", "merit list", "selected", "selection",
+            "final result", "final merit list", "final selection", "final selected candidates",
+            "চূড়ান্ত ফলাফল", "চূড়ান্ত ফলাফল", "চূড়ান্ত মেধা তালিকা", "চূড়ান্ত মেধা তালিকা",
+            "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত",
             "qualified", "final result", "published result",
             "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "মনোনীত",
             "ফলাফল", "রেজাল্ট", "মেধা তালিকা", "চূড়ান্ত ফলাফল",
