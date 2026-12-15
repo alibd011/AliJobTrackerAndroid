@@ -1996,22 +1996,23 @@ private fun showHome() {
 
     private fun deleteAccountCloudDataAndUser(user: com.google.firebase.auth.FirebaseUser) {
         val uid = user.uid
-        db.collection("users").document(uid).collection("private").get()
-            .addOnSuccessListener { snapshot ->
-                val batch = db.batch()
-                snapshot.documents.forEach { batch.delete(it.reference) }
-                batch.delete(db.collection("users").document(uid))
-                batch.commit().addOnSuccessListener {
-                    user.delete().addOnSuccessListener {
-                        auth.signOut()
-                        prefs.edit().clear().apply()
-                        showPage("Home")
-                        toast("আপনার অ্যাকাউন্ট মুছে ফেলা হয়েছে।")
-                    }.addOnFailureListener {
-                        toast("অ্যাকাউন্ট মুছতে আবার লগইন করে চেষ্টা করুন।")
-                    }
-                }.addOnFailureListener { toast("ক্লাউড ডেটা মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।") }
-            }.addOnFailureListener { toast("অ্যাকাউন্ট ডেটা যাচাই করা যায়নি। ইন্টারনেট পরীক্ষা করুন।") }
+        val userDoc = db.collection("users").document(uid)
+        val privateDocs = userDoc.collection("private")
+        val batch = db.batch()
+        listOf("data", "applications", "media_photo", "media_signature").forEach { id ->
+            batch.delete(privateDocs.document(id))
+        }
+        batch.delete(userDoc)
+        batch.commit().addOnSuccessListener {
+            user.delete().addOnSuccessListener {
+                auth.signOut()
+                prefs.edit().clear().apply()
+                showPage("Home")
+                toast("আপনার অ্যাকাউন্ট মুছে ফেলা হয়েছে।")
+            }.addOnFailureListener {
+                toast("অ্যাকাউন্ট মুছতে আবার লগইন করে চেষ্টা করুন।")
+            }
+        }.addOnFailureListener { toast("ক্লাউড ডেটা মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।") }
     }
 
     private fun pinHash(pin: String, salt: ByteArray): String {
