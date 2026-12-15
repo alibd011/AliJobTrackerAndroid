@@ -3259,16 +3259,31 @@ private fun showHome() {
             val fresh = fetchLatestJobCirculars()
             runOnUiThread {
                 if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
-                prefs.edit().putString("job_circulars_cache", fresh.toString())
-                    .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
-                render(fresh)
-                val activeCount = (0 until fresh.length()).count { index ->
-                    fresh.optJSONObject(index)?.let { item ->
+                val saved = try {
+                    JSONArray(prefs.getString("job_circulars_cache", "[]"))
+                } catch (_: Exception) { JSONArray() }
+                // Never erase a previously working feed when a temporary network scrape returns empty.
+                val displayItems = if (fresh.length() > 0) {
+                    prefs.edit().putString("job_circulars_cache", fresh.toString())
+                        .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
+                    fresh
+                } else {
+                    saved
+                }
+                render(displayItems)
+                val activeCount = (0 until displayItems.length()).count { index ->
+                    displayItems.optJSONObject(index)?.let { item ->
                         (item.optString("source").equals("Teletalk", true) || isCircularRecent(item.optString("publishedDate"))) &&
                             isApplicationDeadlineActive(item.optString("applyDeadline"))
                     } == true
                 }
-                status.text = "Updated just now • $activeCount active circulars"
+                status.text = if (fresh.length() > 0) {
+                    "Updated just now • $activeCount active circulars"
+                } else if (saved.length() > 0) {
+                    "Refresh unavailable • showing saved circulars ($activeCount)"
+                } else {
+                    "Could not load circulars. Check internet and tap Refresh Circulars."
+                }
             }
         }.start()
     }
@@ -3392,10 +3407,16 @@ private fun showHome() {
         if (!force && System.currentTimeMillis() - last < 6 * 60 * 60 * 1000L) return
         Thread {
             val fresh = fetchLatestJobCirculars()
-            prefs.edit()
-                .putString("job_circulars_cache", fresh.toString())
-                .putLong("last_circular_sync_time", System.currentTimeMillis())
-                .apply()
+            if (fresh.length() > 0) {
+                prefs.edit()
+                    .putString("job_circulars_cache", fresh.toString())
+                    .putLong("last_circular_sync_time", System.currentTimeMillis())
+                    .apply()
+            } else {
+                // Keep the last known-good circular list; an empty scrape is not proof
+                // that every active vacancy has closed.
+                android.util.Log.w("AliJobTracker", "Circular refresh returned 0 items; keeping saved cache")
+            }
             runOnUiThread {
                 if (currentPage == "Job Circulars") showPage("Job Circulars")
             }
