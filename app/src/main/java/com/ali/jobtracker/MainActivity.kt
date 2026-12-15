@@ -1657,14 +1657,14 @@ private fun showHome() {
             item.addView(icon, LinearLayout.LayoutParams(dp(30), dp(30)))
             val caption = TextView(this).apply {
                 text = title
-                textSize = 10f
-                maxLines = 1
+                textSize = if (title == "Job Circulars") 8f else 10f
+                maxLines = 2
                 includeFontPadding = false
                 gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(if (active) teal else muted)
                 setPadding(0, dp(3), 0, 0)
-                isSingleLine = true
+                isSingleLine = false
                 isClickable = false
             }
             item.addView(caption, LinearLayout.LayoutParams(-1, -2))
@@ -3167,69 +3167,169 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showJobCirculars() {
-        heading("Job Circulars")
-        paragraph("Government and private-sector job opportunities. Open a source to view its latest live listings.")
+        heading("Latest Job Circulars")
+        paragraph("Latest listings collected from Teletalk, BPSC and Bdjobs. Open each item to read the original notice.")
 
-        val intro = verticalCard().apply {
-            setPadding(16, 16, 16, 16)
-            background = rounded(Color.rgb(232, 242, 255), 16)
+        val refreshButton = button("↻  Refresh Circulars") {
+            loadJobCirculars(true)
         }
-        intro.addView(label("🇧🇩  Find your next opportunity", 17f, navy, true))
-        intro.addView(label(
-            "These links open the source websites, so you can see the newest circulars published there. Check the original notice for eligibility, deadline and application instructions.",
-            13f, ink, false
-        ))
-        content.addView(intro)
+        content.addView(refreshButton)
 
-        heading("Government Jobs")
-        addCircularSource(
-            "Teletalk All Jobs",
-            "Government recruitment circulars and online applications.",
-            "https://alljobs.teletalk.com.bd"
-        )
-        addCircularSource(
-            "Teletalk Live Jobs",
-            "Live government, semi-government and autonomous organization vacancies.",
-            "https://vas.teletalk.com.bd/clientLivejobs.php"
-        )
-        addCircularSource(
-            "Bangladesh Public Service Commission",
-            "BPSC recruitment notices and examination-related circulars.",
-            "https://bpsc.gov.bd/pages/notification-circulars"
-        )
+        val status = label("Loading latest circulars...", 12f, muted, false)
+        content.addView(status)
 
-        heading("Private Jobs")
-        addCircularSource(
-            "Bdjobs",
-            "Private company jobs across Bangladesh. Confirm details on the employer's own website before applying.",
-            "https://www.bdjobs.com"
-        )
-        addCircularSource(
-            "Official Company Career Pages",
-            "For a specific employer, use its official website and verify the vacancy before sharing personal information.",
-            "https://www.google.com/search?q=Bangladesh+company+official+career+jobs"
-        )
+        val listContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(listContainer)
 
-        paragraph("Tip: Job Circulars is separate from Notifications. This page does not create phone notifications. Your existing application notice, exam and result notifications remain unchanged.")
+        fun render(items: JSONArray) {
+            listContainer.removeAllViews()
+            if (items.length() == 0) {
+                listContainer.addView(label(
+                    "No circulars could be loaded right now. Please refresh or check the source websites.",
+                    13f, muted, false
+                ))
+                return
+            }
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val card = verticalCard().apply {
+                    setPadding(14, 14, 14, 14)
+                    background = rounded(Color.WHITE, 14).apply {
+                        setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(218, 230, 246))
+                    }
+                }
+                card.addView(label(item.optString("title"), 15f, ink, true))
+                val meta = listOf(item.optString("source"), item.optString("date"))
+                    .filter { it.isNotBlank() }.joinToString("  •  ")
+                if (meta.isNotBlank()) card.addView(label(meta, 11f, muted, false))
+                val details = item.optString("details")
+                if (details.isNotBlank()) card.addView(label(details, 12f, ink, false))
+                card.addView(button("View Original Circular  ↗") {
+                    val link = item.optString("url")
+                    if (link.startsWith("https://")) {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                    } else {
+                        toast("Original circular link is unavailable.")
+                    }
+                })
+                listContainer.addView(card)
+            }
+        }
+
+        val cached = try {
+            JSONArray(prefs.getString("job_circulars_cache", "[]"))
+        } catch (_: Exception) { JSONArray() }
+        if (cached.length() > 0) {
+            render(cached)
+            status.text = "Showing saved circulars while checking for updates..."
+        }
+
+        Thread {
+            val fresh = fetchLatestJobCirculars()
+            runOnUiThread {
+                if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
+                if (fresh.length() > 0) {
+                    prefs.edit().putString("job_circulars_cache", fresh.toString()).apply()
+                    render(fresh)
+                    status.text = "Updated just now  •  ${fresh.length()} circulars"
+                } else {
+                    status.text = if (cached.length() > 0) {
+                        "Could not refresh. Showing previously saved circulars."
+                    } else {
+                        "Could not load circulars. Check your internet and tap Refresh."
+                    }
+                    if (cached.length() == 0) render(fresh)
+                }
+            }
+        }.start()
     }
 
-    private fun addCircularSource(title: String, description: String, url: String) {
-        val card = verticalCard().apply {
-            setPadding(14, 14, 14, 14)
-            background = rounded(Color.WHITE, 14).apply {
-                setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(218, 230, 246))
-            }
+    private fun loadJobCirculars(force: Boolean) {
+        if (currentPage == "Job Circulars") showPage("Job Circulars")
+    }
+
+    private fun fetchLatestJobCirculars(): JSONArray {
+        val result = JSONArray()
+        val seen = mutableSetOf<String>()
+
+        fun add(source: String, title: String, date: String, details: String, url: String) {
+            val cleanTitle = title.trim()
+            val cleanUrl = url.trim()
+            if (cleanTitle.isBlank() || cleanUrl.isBlank() ||
+                !cleanUrl.startsWith("https://") || cleanUrl in seen) return
+            seen.add(cleanUrl)
+            result.put(JSONObject().apply {
+                put("source", source)
+                put("title", cleanTitle)
+                put("date", date.trim())
+                put("details", details.trim().take(260))
+                put("url", cleanUrl)
+            })
         }
-        card.addView(label(title, 16f, ink, true))
-        card.addView(label(description, 12f, muted, false))
-        card.addView(button("Open $title  ↗") {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (_: Exception) {
-                toast("Could not open this job source.")
+
+        // Teletalk official live recruitment list.
+        try {
+            val doc = org.jsoup.Jsoup.connect("https://vas.teletalk.com.bd/clientLivejobs.php")
+                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                .timeout(20000).get()
+            for (row in doc.select("table tr")) {
+                val cells = row.select("th,td")
+                if (cells.size < 5) continue
+                val rowText = row.text()
+                if (!rowText.contains("Live", true)) continue
+                val title = cells.getOrNull(1)?.text().orEmpty()
+                val startDate = cells.getOrNull(3)?.text().orEmpty()
+                val endDate = cells.getOrNull(4)?.text().orEmpty()
+                val link = row.selectFirst("a[href]")?.absUrl("href").orEmpty()
+                add("Teletalk", title, if (endDate.isNotBlank()) "Deadline: $endDate" else startDate,
+                    "Application window: $startDate - $endDate", link)
             }
-        })
-        content.addView(card)
+        } catch (_: Exception) { }
+
+        // BPSC official notices; keep recruitment-related entries, not routine office notices.
+        try {
+            val doc = org.jsoup.Jsoup.connect("https://bpsc.gov.bd/pages/notification-circulars")
+                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                .timeout(20000).get()
+            for (row in doc.select("table tr")) {
+                val cells = row.select("th,td")
+                if (cells.size < 3) continue
+                val rowText = row.text()
+                val isRecruitment = listOf("নিয়োগ", "নিয়োগ", "বিজ্ঞপ্তি", "ক্যাডার", "নন-ক্যাডার",
+                    "recruitment", "job circular", "non-cadre", "bpsc").any { rowText.contains(it, true) }
+                if (!isRecruitment) continue
+                val title = cells.getOrNull(1)?.text().orEmpty()
+                val date = cells.getOrNull(5)?.text().orEmpty()
+                val link = row.select("a[href]").lastOrNull()?.absUrl("href").orEmpty()
+                add("BPSC", title, date, rowText, link)
+            }
+        } catch (_: Exception) { }
+
+        // Bdjobs live job listings. Each detail link opens the original Bdjobs listing.
+        try {
+            val doc = org.jsoup.Jsoup.connect("https://bdjobs.com/h/jobs/?lang=en")
+                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                .timeout(20000).get()
+            for (anchor in doc.select("a[href*=/h/details/]")) {
+                val title = anchor.text().trim()
+                if (title.length < 4) continue
+                var parent: org.jsoup.nodes.Element? = anchor.parent()
+                var details = ""
+                repeat(4) {
+                    if (parent != null && parent!!.text().length > details.length &&
+                        parent!!.text().length < 1200) details = parent!!.text()
+                    parent = parent?.parent()
+                }
+                val deadline = Regex("(?i)deadline\\s*:?\\s*([^|•]{3,35})")
+                    .find(details)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                add("Bdjobs", title, deadline, details, anchor.absUrl("href"))
+                if (result.length() >= 60) break
+            }
+        } catch (_: Exception) { }
+
+        return result
     }
 
     // --------------------------------------------------
