@@ -309,6 +309,20 @@ private val red = Color.rgb(230, 55, 65)
             return
         }
 
+        // Profile media and details belong to the signed-in account. If the
+        // account changes on this device, clear the previous account's local
+        // profile cache before reading the new account's cloud copy.
+        val previousUid = prefs.getString("profile_sync_uid", null)
+        if (previousUid != null && previousUid != user.uid) {
+            prefs.edit()
+                .putString("profiles", "[]")
+                .remove("profile_picture_uri_local")
+                .remove("signature_uri_local")
+                .remove("profile_picture_cloud_b64")
+                .remove("signature_cloud_b64")
+                .apply()
+        }
+
         db.collection("users")
             .document(user.uid)
             .collection("private")
@@ -316,7 +330,10 @@ private val red = Color.rgb(230, 55, 65)
             .get()
             .addOnSuccessListener { document ->
                 if (!document.exists()) {
-                    saveCloudData()
+                    // A new account starts with an empty cloud profile. Do not
+                    // silently upload this device's profile: it may belong to a
+                    // different person/account. The user can save it explicitly.
+                    prefs.edit().putString("profile_sync_uid", user.uid).apply()
                     syncProfileImagesFromCloud {
                         if (onComplete != null) onComplete() else showPage("Home")
                     }
@@ -325,21 +342,22 @@ private val red = Color.rgb(230, 55, 65)
 
                 val editor = prefs.edit()
                 val cloudProfiles = document.get("profiles") as? List<*>
-                if (!cloudProfiles.isNullOrEmpty()) {
-                    val first = cloudProfiles[0] as? Map<*, *>
-                    if (first != null) {
-                        val obj = JSONObject()
-                        first.forEach { (key, value) ->
-                            if (key != null) obj.put(key.toString(), value ?: JSONObject.NULL)
-                        }
-                        val array = JSONArray().put(obj)
-                        editor.putString("profiles", array.toString())
+                val first = cloudProfiles?.firstOrNull() as? Map<*, *>
+                if (first != null) {
+                    val obj = JSONObject()
+                    first.forEach { (key, value) ->
+                        if (key != null) obj.put(key.toString(), value ?: JSONObject.NULL)
                     }
+                    editor.putString("profiles", JSONArray().put(obj).toString())
+                } else {
+                    // Never leave a previous account's profile visible when the
+                    // current account has no saved profile document.
+                    editor.putString("profiles", "[]")
                 }
 
                 // Do not restore applications or notices from cloud.
                 // These remain local-only by design.
-                editor.apply()
+                editor.putString("profile_sync_uid", user.uid).apply()
                 // Re-save only the allowed profile fields and purge legacy cloud-only
                 // application/notification fields from older app versions.
                 saveCloudData()
