@@ -3422,6 +3422,7 @@ private fun showHome() {
 
         // AllJobs by Teletalk: collect the complete Government Jobs live listing,
         // following pagination instead of scraping only the portal homepage.
+        val allJobsDeadlineLabel = Regex("""(?i)(?:application\s+end\s+date|শেষ\s+তারিখ|আবেদনের\s+শেষ\s+তারিখ)\s*:?\s*(\d{1,2}[./ -](?:\d{1,2}|[A-Za-z]{3,9})[./ ,-]\d{2,4}|\d{4}-\d{2}-\d{2})""")
         try {
             val base = "https://alljobs.teletalk.com.bd/jobs?orgid=1&keyword=&posted=YES"
             val maxPages = 50
@@ -3462,7 +3463,7 @@ private fun showHome() {
                             !Regex("""(?i)^(details?|view|apply(?: now)?|read more)$""").matches(it) }
                             ?: cardText.take(180)
 
-                        var deadline = deadlineLabel.find(cardText)?.groupValues?.getOrNull(1).orEmpty()
+                        var deadline = allJobsDeadlineLabel.find(cardText)?.groupValues?.getOrNull(1).orEmpty()
                         if (deadline.isBlank()) {
                             val daysLeft = Regex("""(?i)(\d{1,3})\s+days?\s+left""")
                                 .find(cardText)?.groupValues?.getOrNull(1)?.toIntOrNull()
@@ -3484,7 +3485,7 @@ private fun showHome() {
                             deadline = Regex("""(?i)Application End Date\s*:?\\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)""")
                                 .find(details)?.groupValues?.getOrNull(1).orEmpty()
                             if (deadline.isBlank()) {
-                                deadline = deadlineLabel.find(details)?.groupValues?.getOrNull(1).orEmpty()
+                                deadline = allJobsDeadlineLabel.find(details)?.groupValues?.getOrNull(1).orEmpty()
                             }
                         }
 
