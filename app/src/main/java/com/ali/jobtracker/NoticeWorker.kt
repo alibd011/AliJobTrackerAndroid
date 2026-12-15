@@ -284,7 +284,7 @@ class NoticeWorker(
             }
 
             val newNotifications =
-                mutableListOf<Map<String, Any>>()
+                mutableListOf<MutableMap<String, Any>>()
             var applicationsChanged = false
 
             for (job in applications) {
@@ -347,7 +347,7 @@ class NoticeWorker(
                         if (!alreadyKnown) {
                             knownKeys.add(key)
                             val notification =
-                                mapOf<String, Any>(
+                                mutableMapOf<String, Any>(
                                     "title" to notice.title,
                                     "message" to notice.message,
                                     "url" to notice.url,
