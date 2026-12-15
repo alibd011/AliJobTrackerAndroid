@@ -415,7 +415,10 @@ class MainActivity : Activity() {
                 .remove("profile_picture_cloud_b64")
                 .remove("signature_cloud_b64")
             if (previousUid != null) {
+                // Never carry one account's private records into another account.
                 editor.putString("profiles", "[]")
+                    .putString("applications", "[]")
+                    .putString("notifications", "[]")
                     .remove("profile_picture_uri_local")
                     .remove("signature_uri_local")
             }
@@ -1937,6 +1940,7 @@ private fun showHome() {
                         auth.signOut()
                         prefs.edit().putString("profiles", "[]").putString("applications", "[]")
                             .putString("notifications", "[]").remove("profile_sync_uid")
+                            .remove("profile_picture_uri_local").remove("signature_uri_local")
                             .remove("profile_picture_cloud_b64").remove("signature_cloud_b64").apply()
                         showPage("Home")
                         toast("সফলভাবে লগআউট হয়েছে")
