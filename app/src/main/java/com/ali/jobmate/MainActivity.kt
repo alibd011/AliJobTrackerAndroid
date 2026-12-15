@@ -64,10 +64,11 @@ class MainActivity : Activity() {
     private lateinit var db: FirebaseFirestore
 
     private val googleSignInRequestCode = 9001
+    private val googleDeleteReauthRequestCode = 9002
 
     private companion object {
         const val FEATURE_AI_CAREER_ASSISTANT = false
-        const val FEATURE_GOOGLE_SIGN_IN = false
+        const val FEATURE_GOOGLE_SIGN_IN = true
     }
 
     // Encrypt all local app preferences with a key protected by Android Keystore.
@@ -118,15 +119,20 @@ class MainActivity : Activity() {
     private var pendingResizeWidth = 0
     private var pendingResizeHeight = 0
     private var pendingResizeLabel = "Image"
+    private var appLockAuthenticated = false
+    private var appLockPromptVisible = false
+    private var selectedCircular = JSONObject()
+    private var previousPageForDetails = "Job Circulars"
 
-    private val navy = Color.rgb(0, 76, 190)
-private val navyLight = Color.rgb(0, 105, 230)
-private val teal = Color.rgb(0, 92, 230)
-private val background = Color.rgb(247, 249, 255)
-private val ink = Color.rgb(18, 35, 75)
-private val muted = Color.rgb(105, 120, 150)
-private val white = Color.WHITE
-private val red = Color.rgb(230, 55, 65)
+    private val isDarkMode: Boolean get() = prefs.getBoolean("dark_mode", false)
+    private val navy: Int get() = if (isDarkMode) Color.rgb(164, 145, 255) else Color.rgb(79, 57, 179)
+    private val navyLight: Int get() = if (isDarkMode) Color.rgb(185, 169, 255) else Color.rgb(112, 87, 224)
+    private val teal: Int get() = if (isDarkMode) Color.rgb(143, 119, 255) else Color.rgb(105, 79, 216)
+    private val background: Int get() = if (isDarkMode) Color.rgb(16, 17, 29) else Color.rgb(247, 245, 255)
+    private val ink: Int get() = if (isDarkMode) Color.rgb(241, 239, 255) else Color.rgb(34, 30, 59)
+    private val muted: Int get() = if (isDarkMode) Color.rgb(174, 171, 197) else Color.rgb(111, 106, 139)
+    private val white: Int get() = if (isDarkMode) Color.rgb(29, 30, 47) else Color.WHITE
+    private val red: Int get() = if (isDarkMode) Color.rgb(255, 130, 145) else Color.rgb(230, 55, 65)
 
     private val today: String
         get() = SimpleDateFormat(
@@ -169,13 +175,23 @@ private val red = Color.rgb(230, 55, 65)
         }
     }
 
+    private fun cloudSafeApplications(array: JSONArray): JSONArray {
+        val safe = JSONArray()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            safe.put(cloudSafeProfile(item))
+        }
+        return safe
+    }
+
     private fun saveApplications(array: JSONArray) {
         prefs.edit().putString("applications", array.toString()).apply()
         val user = auth.currentUser
         if (user != null && !user.isAnonymous) {
+            val safeJson = cloudSafeApplications(array).toString()
             db.collection("users").document(user.uid).collection("private").document("applications")
-                .set(mapOf("applicationsJson" to array.toString(), "updatedAt" to System.currentTimeMillis()))
-                .addOnFailureListener { toast("Cloud sync failed. Application data is still saved on this phone.") }
+                .set(mapOf("applicationsJson" to safeJson, "updatedAt" to System.currentTimeMillis()))
+                .addOnFailureListener { toast("ক্লাউড sync হয়নি। তথ্য এই ফোনে এনক্রিপ্টেডভাবে আছে।") }
         }
         NoticeWorker.checkNow(this)
         refreshCircularCacheIfDue(force = true)
@@ -190,10 +206,14 @@ private val red = Color.rgb(230, 55, 65)
                 try {
                     val array = JSONArray(document.getString("applicationsJson").orEmpty())
                     prefs.edit().putString("applications", array.toString()).apply()
+                    // Rewrite older cloud copies after removing any credential/identity fields.
+                    ref.set(mapOf("applicationsJson" to cloudSafeApplications(array).toString(),
+                        "updatedAt" to System.currentTimeMillis()))
                 } catch (_: Exception) { toast("Cloud application data could not be read.") }
             } else {
                 val local = applications()
-                ref.set(mapOf("applicationsJson" to local.toString(), "updatedAt" to System.currentTimeMillis()))
+                ref.set(mapOf("applicationsJson" to cloudSafeApplications(local).toString(),
+                    "updatedAt" to System.currentTimeMillis()))
             }
             onComplete?.invoke()
         }.addOnFailureListener {
@@ -222,29 +242,51 @@ private val red = Color.rgb(230, 55, 65)
     // FIREBASE
     // --------------------------------------------------
 
+    // Keep identity numbers and credential-like fields on this device only.
+    private fun cloudSafeProfile(source: JSONObject): JSONObject {
+        val blocked = setOf("nid", "nationalid", "national_id", "passport", "passportnumber",
+            "passport_number", "birthregistration", "birth_registration", "pin", "otp",
+            "verificationcode", "verification_code")
+        val result = JSONObject()
+        val keys = source.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val normalized = key.lowercase().replace(Regex("[^a-z0-9]"), "")
+            if (normalized in blocked || normalized.contains("nid") || normalized.contains("passport") ||
+                normalized.contains("password") || normalized.contains("passcode") ||
+                normalized.contains("secret") || normalized == "otp" ||
+                normalized.contains("teletalk") && (normalized.contains("pass") || normalized.contains("credential"))) continue
+            when (val value = source.opt(key)) {
+                is JSONObject -> result.put(key, cloudSafeProfile(value))
+                is JSONArray -> {
+                    val safeArray = JSONArray()
+                    for (i in 0 until value.length()) {
+                        val item = value.opt(i)
+                        safeArray.put(if (item is JSONObject) cloudSafeProfile(item) else item)
+                    }
+                    result.put(key, safeArray)
+                }
+                else -> result.put(key, value)
+            }
+        }
+        result.remove("profilePictureUri")
+        result.remove("signatureUri")
+        return result
+    }
+
     private fun saveCloudData() {
         val user = auth.currentUser ?: return
         if (user.isAnonymous) return
-
-        val cloudProfile = profile().apply {
-            remove("profilePictureUri")
-            remove("signatureUri")
-        }
-        // Only profile and education details belong in cloud storage.
-        // Applications, saved jobs, notices and notification state stay on this device.
         val data = hashMapOf(
-            "profiles" to listOf(cloudProfile.toMap()),
-            // Remove legacy cloud copies from earlier app versions.
+            "profiles" to listOf(cloudSafeProfile(profile()).toMap()),
+            // Remove any sensitive legacy fields from older versions of the app.
             "applications" to FieldValue.delete(),
             "notifications" to FieldValue.delete(),
             "updatedAt" to System.currentTimeMillis()
         )
-
-        db.collection("users")
-            .document(user.uid)
-            .collection("private")
-            .document("data")
+        db.collection("users").document(user.uid).collection("private").document("data")
             .set(data, SetOptions.merge())
+            .addOnFailureListener { toast("প্রোফাইল ক্লাউডে সেভ হয়নি। ফোনে এনক্রিপ্টেড কপি আছে।") }
     }
 
     // Compressed images are stored in separate Firestore documents (Spark plan).
@@ -380,7 +422,10 @@ private val red = Color.rgb(230, 55, 65)
                 .remove("profile_picture_cloud_b64")
                 .remove("signature_cloud_b64")
             if (previousUid != null) {
+                // Never carry one account's private records into another account.
                 editor.putString("profiles", "[]")
+                    .putString("applications", "[]")
+                    .putString("notifications", "[]")
                     .remove("profile_picture_uri_local")
                     .remove("signature_uri_local")
             }
@@ -449,11 +494,15 @@ override fun onCreate(savedInstanceState: Bundle?) {
 
     auth = FirebaseAuth.getInstance()
     db = FirebaseFirestore.getInstance()
+    // Firebase Auth persists sessions by default. Honour the user's opt-out on the next launch.
+    if (!prefs.getBoolean("remember_me", true)) {
+        auth.signOut()
+    }
 
     createNotificationChannel()
 
-    // Always open Home first
-    showPage("Home")
+    // Show the branded splash before entering the app.
+    showSplash()
 
     // Start automatic background monitoring every 15 minutes.
     NoticeWorker.schedule(this, 15)
@@ -470,6 +519,44 @@ override fun onCreate(savedInstanceState: Bundle?) {
     checkForAppUpdate(showNoUpdateMessage = false)
 }
 
+
+    private fun showSplash() {
+        val splash = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(28, 28, 28, 28)
+            setBackgroundColor(this@MainActivity.background)
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        splash.addView(logo, LinearLayout.LayoutParams(116, 116))
+        splash.addView(centerLabel("ALI JOBMATE", 27f, navy, true))
+        splash.addView(centerLabel("চাকরি খুঁজুন • আবেদন করুন • আপডেট পান", 14f, muted, false))
+        val progress = ProgressBar(this).apply { isIndeterminate = true }
+        val params = LinearLayout.LayoutParams(42, 42)
+        params.topMargin = (22 * resources.displayMetrics.density).toInt()
+        splash.addView(progress, params)
+        setContentView(splash)
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!isFinishing) showPage("Home")
+        }, 850)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::auth.isInitialized && prefs.getBoolean("app_lock_enabled", false) && !appLockAuthenticated) {
+            showAppUnlockDialog()
+        }
+    }
+
+    override fun onPause() {
+        if (::auth.isInitialized && prefs.getBoolean("app_lock_enabled", false)) {
+            appLockAuthenticated = false
+        }
+        super.onPause()
+    }
 
     // --------------------------------------------------
     // NOTIFICATION PERMISSION
@@ -671,6 +758,7 @@ private fun showLogin() {
 
 private fun showEmailLogin() {
     currentPage = "Login"
+    val authPrimary = Color.rgb(37, 99, 180)
 
     root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -688,7 +776,7 @@ private fun showEmailLogin() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(16, 16, 16, 18)
-        background = rounded(navy, 28)
+        background = rounded(authPrimary, 28)
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
@@ -708,19 +796,26 @@ private fun showEmailLogin() {
     card.addView(centerLabel("Welcome Back!", 25f, ink, true))
     card.addView(centerLabel("Login to continue to your account", 13f, muted, false))
 
-    val email = authField("", "Email Address")
+    val email = authField("✉️", "ইমেইল ঠিকানা")
     email.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
         android.text.InputType.TYPE_CLASS_TEXT
 
-    val password = authField("", "Password")
+    val password = authField("🔒", "পাসওয়ার্ড")
     password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
     card.addView(email)
     card.addView(password)
+    val rememberMe = CheckBox(this).apply {
+        text = "আমাকে মনে রাখুন"
+        textSize = 13f
+        setTextColor(muted)
+        isChecked = prefs.getBoolean("remember_me", true)
+    }
+    card.addView(rememberMe)
 
     val showPassword = CheckBox(this).apply {
-        text = "Show Password"
+        text = "পাসওয়ার্ড দেখান"
         textSize = 13f
         setTextColor(muted)
         setOnCheckedChangeListener { _, checked ->
@@ -733,13 +828,14 @@ private fun showEmailLogin() {
     }
     card.addView(showPassword)
 
-    card.addView(button("Login") {
+    val loginAction = button("Login") {
         val e = email.text.toString().trim()
         val p = password.text.toString()
         if (e.isBlank() || p.isBlank()) {
-            toast("Enter email and password")
+            toast("ইমেইল ও পাসওয়ার্ড লিখুন।")
             return@button
         }
+        prefs.edit().putBoolean("remember_me", rememberMe.isChecked).apply()
         auth.signInWithEmailAndPassword(e, p)
             .addOnSuccessListener {
                 val user = auth.currentUser
@@ -756,8 +852,16 @@ private fun showEmailLogin() {
                         showEmailVerificationDialog()
                     }
             }
-            .addOnFailureListener { toast(it.message ?: "Login failed") }
-    })
+            .addOnFailureListener { exception ->
+                toast(when ((exception as? com.google.firebase.auth.FirebaseAuthException)?.errorCode) {
+                    "ERROR_INVALID_EMAIL" -> "ইমেইল ঠিকানাটি সঠিক নয়।"
+                    "ERROR_USER_NOT_FOUND", "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "ইমেইল বা পাসওয়ার্ড ভুল।"
+                    "ERROR_TOO_MANY_REQUESTS" -> "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"
+                    else -> "লগইন হয়নি। ইন্টারনেট ও তথ্য যাচাই করুন।"
+                })
+            }
+    }.apply { setTextColor(Color.WHITE); background = rounded(authPrimary, 18) }
+    card.addView(loginAction)
 
     if (FEATURE_GOOGLE_SIGN_IN) {
         card.addView(label("OR CONTINUE WITH", 12f, muted, true).apply {
@@ -771,19 +875,19 @@ private fun showEmailLogin() {
         card.addView(google)
     }
 
-    card.addView(label("Forgot Password?", 14f, navy, true).apply {
+    card.addView(label("Forgot Password?", 14f, authPrimary, true).apply {
         gravity = Gravity.CENTER
         setPadding(0, 12, 0, 12)
         setOnClickListener {
             val e = email.text.toString().trim()
-            if (e.isBlank()) toast("Enter your email first")
+            if (e.isBlank()) toast("পাসওয়ার্ড রিসেট লিংক পেতে ইমেইল ঠিকানা লিখুন।")
             else auth.sendPasswordResetEmail(e)
-                .addOnSuccessListener { toast("Password reset email sent") }
-                .addOnFailureListener { toast(it.message ?: "Reset failed") }
+                .addOnSuccessListener { toast("পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।") }
+                .addOnFailureListener { toast("রিসেট লিংক পাঠানো যায়নি। ইমেইল ঠিকানা যাচাই করুন।") }
         }
     })
 
-    card.addView(label("Don't have an account?  Create Account", 14f, navy, true).apply {
+    card.addView(label("Don't have an account?  Create Account", 14f, authPrimary, true).apply {
         gravity = Gravity.CENTER
         setPadding(0, 8, 0, 8)
         setOnClickListener { showCreateAccount() }
@@ -808,29 +912,29 @@ private fun showEmailVerificationDialog() {
     }
 
     AlertDialog.Builder(this)
-        .setTitle("Email Verification Required")
-        .setMessage("Verify your email from the link sent to your inbox. After verification, tap “I've verified”.")
-        .setPositiveButton("I've verified") { _, _ ->
+        .setTitle("ইমেইল যাচাই প্রয়োজন")
+        .setMessage("আপনার ইনবক্সে পাঠানো লিংক দিয়ে ইমেইল যাচাই করুন। এরপর “যাচাই করেছি” চাপুন।")
+         .setPositiveButton("যাচাই করেছি") { _, _ ->
             user.reload()
                 .addOnSuccessListener {
                     if (auth.currentUser?.isEmailVerified == true) {
                         syncCloudData()
                         showPage("Home")
                     } else {
-                        toast("Email is not verified yet. Check your inbox.")
+                        toast("এখনো ইমেইল যাচাই হয়নি। ইনবক্স দেখুন।")
                     }
                 }
                 .addOnFailureListener {
-                    toast(it.message ?: "Could not check verification.")
+                    toast("ইমেইল যাচাইয়ের অবস্থা দেখা যায়নি। আবার চেষ্টা করুন।")
                 }
         }
         .setNeutralButton("Resend email") { _, _ ->
             user.sendEmailVerification()
                 .addOnSuccessListener {
-                    toast("Verification email sent again.")
+                    toast("যাচাইকরণ ইমেইল আবার পাঠানো হয়েছে।")
                 }
                 .addOnFailureListener {
-                    toast(it.message ?: "Could not resend verification email.")
+                    toast("যাচাইকরণ ইমেইল আবার পাঠানো যায়নি।")
                 }
         }
         .setNegativeButton("Later", null)
@@ -839,6 +943,7 @@ private fun showEmailVerificationDialog() {
 
 private fun showCreateAccount() {
     currentPage = "Create Account"
+    val authPrimary = Color.rgb(37, 99, 180)
 
     root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -856,7 +961,7 @@ private fun showCreateAccount() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(16, 16, 16, 18)
-        background = rounded(navy, 28)
+        background = rounded(authPrimary, 28)
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
@@ -877,42 +982,59 @@ private fun showCreateAccount() {
     card.addView(centerLabel("Create Account", 25f, ink, true))
     card.addView(centerLabel("Start your job tracking journey", 13f, muted, false))
 
-    val email = authField("", "Email Address")
+    val fullName = authField("👤", "আপনার পূর্ণ নাম")
+    val email = authField("", "ইমেইল ঠিকানা")
     email.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-    val password = authField("", "Password (minimum 6 characters)")
+    val password = authField("🔒", "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)")
     password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-    val confirm = authField("", "Confirm Password")
+    val confirm = authField("🔒", "পাসওয়ার্ড নিশ্চিত করুন")
     confirm.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
+    card.addView(fullName)
     card.addView(email)
     card.addView(password)
     card.addView(confirm)
 
-    card.addView(button("Create Account") {
+    val createAction = button("অ্যাকাউন্ট তৈরি করুন") {
+        val name = fullName.text.toString().trim()
         val e = email.text.toString().trim()
         val p = password.text.toString()
         val c = confirm.text.toString()
-        if (e.isBlank() || p.length < 6 || p != c) {
-            toast("Check email and passwords")
-            return@button
+        if (name.isBlank()) { toast("আপনার নাম লিখুন।"); return@button }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()) {
+            toast("সঠিক ইমেইল ঠিকানা লিখুন।"); return@button
         }
+        if (p.length < 6) { toast("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।"); return@button }
+        if (p != c) { toast("দুটি পাসওয়ার্ড এক হয়নি।"); return@button }
         auth.createUserWithEmailAndPassword(e, p)
             .addOnSuccessListener {
-                auth.currentUser?.sendEmailVerification()
-                    ?.addOnSuccessListener {
-                        saveCloudData()
-                        toast("Account created. Please verify your email.")
-                        showEmailLogin()
-                    }
-                    ?.addOnFailureListener { toast("Verification email failed.") }
+                val createdUser = auth.currentUser
+                val update = com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(name).build()
+                createdUser?.updateProfile(update)?.addOnCompleteListener {
+                    saveProfile(JSONObject().put("name", name).put("email", e))
+                    createdUser.sendEmailVerification()
+                        .addOnSuccessListener {
+                            toast("অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলের লিংক দিয়ে যাচাই করুন।")
+                            showEmailLogin()
+                        }
+                        .addOnFailureListener { toast("যাচাইকরণ ইমেইল পাঠানো যায়নি। আবার চেষ্টা করুন।") }
+                }
             }
-            .addOnFailureListener { toast(it.message ?: "Account creation failed") }
-    })
+            .addOnFailureListener { exception ->
+                toast(when ((exception as? com.google.firebase.auth.FirebaseAuthException)?.errorCode) {
+                    "ERROR_EMAIL_ALREADY_IN_USE" -> "এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে।"
+                    "ERROR_INVALID_EMAIL" -> "ইমেইল ঠিকানাটি সঠিক নয়।"
+                    "ERROR_WEAK_PASSWORD" -> "আরও শক্তিশালী পাসওয়ার্ড দিন।"
+                    else -> "অ্যাকাউন্ট তৈরি হয়নি। ইন্টারনেট ও তথ্য যাচাই করুন।"
+                })
+            }
+    }.apply { setTextColor(Color.WHITE); background = rounded(authPrimary, 18) }
+    card.addView(createAction)
 
-    card.addView(label("Already have an account?  Login", 14f, navy, true).apply {
+    card.addView(label("Already have an account?  Login", 14f, authPrimary, true).apply {
         gravity = Gravity.CENTER
         setPadding(0, 14, 0, 8)
         setOnClickListener { showEmailLogin() }
@@ -984,7 +1106,7 @@ private fun authField(icon: String, hintText: String): EditText {
     private fun showPage(page: String) {
         dashboardNoticeRunnable?.let { dashboardNoticeHandler.removeCallbacks(it) }
         dashboardNoticeRunnable = null
-        if (page != "Home" && page != "About" && page != "Job Circulars") {
+        if (page != "Home" && page != "About" && page != "Job Circulars" && page != "Circular Details" && page != "Settings") {
             val user = auth.currentUser
             if (user == null || !user.isEmailVerified) {
                 showLogin()
@@ -1032,6 +1154,7 @@ val menuButton = TextView(this).apply {
                 Triple("calendar", "Calendar", ""),
                 Triple("builder", "Job Builder", ""),
                 Triple("profile", "My Profile", ""),
+                Triple("settings", "Settings", ""),
                 Triple("globe", "Teletalk Auto Fill", ""),
                 Triple("info", "About", ""),
                 Triple("logout", "Logout", "")
@@ -1042,13 +1165,14 @@ val menuButton = TextView(this).apply {
                 Triple("briefcase", "Job Circulars", ""),
                 Triple("profile", "Login", ""),
                 Triple("profile", "Create Account", ""),
+                Triple("settings", "Settings", ""),
                 Triple("info", "About", "")
             )
         }
 
         val drawer = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(248, 251, 255))
+            setBackgroundColor(this@MainActivity.background)
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
@@ -1106,6 +1230,7 @@ val menuButton = TextView(this).apply {
                 "builder" -> android.R.drawable.ic_menu_edit
                 "profile" -> android.R.drawable.ic_menu_myplaces
                 "globe" -> android.R.drawable.ic_menu_compass
+                "settings" -> android.R.drawable.ic_menu_preferences
                 "sparkles" -> android.R.drawable.ic_menu_search
                 "info" -> android.R.drawable.ic_menu_info_details
                 else -> android.R.drawable.ic_lock_power_off
@@ -1139,6 +1264,7 @@ val menuButton = TextView(this).apply {
                     "Calendar" -> showPage("Calendar")
                     "Job Builder" -> showPage("Job Builder")
                     "My Profile" -> showPage("Profile")
+                    "Settings" -> showPage("Settings")
                     "Teletalk Auto Fill" -> showTeletalk()
                     "About" -> showPage("About")
                     "Logout" -> {
@@ -1297,11 +1423,13 @@ root.addView(header)
 
         when (page) {
             "Home" -> showHome()
+            "Settings" -> showSettings()
             "Profile" -> showProfile()
             "Congratulations" -> showCongratulations()
             "Jobs" -> showJobs()
             "Saved" -> showSaved()
             "Job Circulars" -> showJobCirculars()
+            "Circular Details" -> showCircularDetails()
             "Notices" -> showNotices()
             "Exam Schedule" -> showExamSchedule()
             "Calendar" -> showCalendar()
@@ -1495,8 +1623,17 @@ private fun showHome() {
         gravity = Gravity.CENTER_VERTICAL
     }
     val welcomeText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    welcomeText.addView(label(greeting, 21f, white, true))
+    val greetingView = label("Welcome back 👋", 21f, white, true)
+    welcomeText.addView(greetingView)
     welcomeText.addView(label("Welcome to Ali Jobsmate", 12f, Color.rgb(190, 205, 231), false))
+    Handler(Looper.getMainLooper()).postDelayed({
+        if (currentPage == "Home" && greetingView.isAttachedToWindow) {
+            greetingView.animate().alpha(0f).setDuration(250).withEndAction {
+                greetingView.text = greeting
+                greetingView.animate().alpha(1f).setDuration(350).start()
+            }.start()
+        }
+    }, 2500)
     val name = p.optString("name").trim()
     if (name.isNotBlank()) welcomeText.addView(label(name, 14f, white, true))
     welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1536,7 +1673,8 @@ private fun showHome() {
     for (i in 0 until appArray.length()) {
         val app = appArray.optJSONObject(i) ?: continue
         val examDate = app.optString("examDate")
-        if (examDate.isNotBlank() && examDate != "Not announced") upcomingExamCount++
+        val parsedExamDate = parseCircularDate(examDate)
+        if (parsedExamDate != null && parsedExamDate.time >= System.currentTimeMillis()) upcomingExamCount++
     }
     val savedCount = try { JSONArray(prefs.getString("saved_jobs", "[]")).length() } catch (_: Exception) { 0 }
 
@@ -1577,7 +1715,7 @@ private fun showHome() {
 
     heading("Quick Access")
     val shortcuts = listOf(
-        Triple("💼", "Jobs", "Job Circulars"),
+        Triple("💼", "Job Circulars", "Job Circulars"),
         Triple("🔖", "Saved", "Jobs"),
         Triple("📄", "Applications", "Jobs"),
         Triple("🔔", "Notices", "Notices"),
@@ -1612,7 +1750,18 @@ private fun showHome() {
         content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
     }
 
-    heading("Latest Job Circulars")
+    val latestHeader = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    latestHeader.addView(label("Latest Job Circulars", 19f, navy, true),
+        LinearLayout.LayoutParams(0, -2, 1f))
+    latestHeader.addView(label("See All  ›", 12f, teal, true).apply {
+        setPadding(dp(8), dp(8), dp(2), dp(8))
+        isClickable = true
+        setOnClickListener { showPage("Job Circulars") }
+    })
+    content.addView(latestHeader)
     val latestContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     var shown = 0
     for (i in circulars.length() - 1 downTo 0) {
@@ -1641,10 +1790,7 @@ private fun showHome() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
         val applyButton = button("Details &\nApply ↗") {
-            val url = item.optString("url").trim()
-            if (url.startsWith("https://") || url.startsWith("http://")) {
-                openApplicationUrl(url)
-            } else toast("Original circular link is unavailable.")
+            openCircularDetails(item, "Home")
         }.apply {
             textSize = 11f
             minWidth = 0
@@ -1655,6 +1801,12 @@ private fun showHome() {
         }
         line.addView(applyButton, LinearLayout.LayoutParams(dp(112), dp(46)))
         card.addView(line)
+        val organization = listOf("organization", "company", "department", "employer", "source")
+            .map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() }
+        if (!organization.isNullOrBlank()) {
+            card.addView(label("প্রতিষ্ঠান: $organization", 11f, muted, false))
+        }
+        card.addView(label("অবস্থা: চলমান", 11f, teal, true))
         card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
         latestContainer.addView(card)
         shown++
@@ -1672,14 +1824,35 @@ private fun showHome() {
         setPadding(dp(13), dp(12), dp(13), dp(12))
         background = rounded(Color.rgb(255, 248, 232), 14)
         isClickable = true
-        setOnClickListener { showPage("Exam Schedule") }
+        setOnClickListener { showPage("Calendar") }
     }
-    reminderCard.addView(label(
-        if (upcomingExamCount > 0) "$upcomingExamCount upcoming exam(s) in your applications"
-        else "No upcoming exam date saved yet.",
-        13f, ink, true
-    ))
-    reminderCard.addView(label("Tap to view your exam schedule", 11f, muted, false))
+    val reminderItems = mutableListOf<String>()
+    val reminderFields = listOf(
+        Triple("reminderDeadlineEnabled", "applicationDeadline", "আবেদনের শেষ তারিখ"),
+        Triple("reminderFeeEnabled", "paymentDeadline", "ফি জমার শেষ তারিখ"),
+        Triple("reminderAdmitEnabled", "admitCardDate", "প্রবেশপত্র"),
+        Triple("reminderExamEnabled", "examDate", "পরীক্ষা")
+    )
+    for (i in 0 until appArray.length()) {
+        val job = appArray.optJSONObject(i) ?: continue
+        val title = job.optString("post").ifBlank { job.optString("title") }.ifBlank { "চাকরির আবেদন" }
+        reminderFields.forEach { (enabledKey, dateKey, labelText) ->
+            val date = job.optString(dateKey).trim()
+            val parsedDate = parseCircularDate(date)
+            if (job.optBoolean(enabledKey, false) && parsedDate != null &&
+                parsedDate.time >= System.currentTimeMillis()) {
+                reminderItems.add("$labelText • $title • $date")
+            }
+        }
+    }
+    if (reminderItems.isEmpty()) {
+        reminderCard.addView(label("এখনো কোনো রিমাইন্ডার সেট করা হয়নি।", 13f, ink, true))
+    } else {
+        reminderItems.take(4).forEach { item ->
+            reminderCard.addView(label("• $item", 12f, ink, false))
+        }
+    }
+    reminderCard.addView(label("সব রিমাইন্ডার দেখতে ট্যাপ করুন", 11f, muted, false))
     content.addView(reminderCard)
 }
 
@@ -1774,6 +1947,298 @@ private fun showHome() {
     // ABOUT
     // --------------------------------------------------
 
+    private fun showSettings() {
+        heading("সেটিংস")
+        paragraph("অ্যাপের প্রদর্শন ও নোটিফিকেশন পছন্দ নিয়ন্ত্রণ করুন।")
+        val appearance = verticalCard().apply {
+            setPadding(16, 16, 16, 16)
+            background = rounded(white, 18)
+        }
+        appearance.addView(label("ডার্ক মোড", 16f, ink, true))
+        appearance.addView(label("কম আলোতে আরামদায়ক গাঢ় রঙের থিম ব্যবহার করুন।", 12f, muted, false))
+        val toggleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        toggleRow.addView(label("ডার্ক মোড চালু", 14f, ink, false), LinearLayout.LayoutParams(0, -2, 1f))
+        val darkSwitch = Switch(this).apply {
+            isChecked = isDarkMode
+            setOnCheckedChangeListener { _, enabled ->
+                prefs.edit().putBoolean("dark_mode", enabled).apply()
+                showPage("Settings")
+                toast(if (enabled) "ডার্ক মোড চালু হয়েছে" else "লাইট মোড চালু হয়েছে")
+            }
+        }
+        toggleRow.addView(darkSwitch)
+        appearance.addView(toggleRow)
+        content.addView(appearance)
+
+        val security = verticalCard().apply {
+            setPadding(16, 14, 16, 14)
+            background = rounded(white, 18)
+        }
+        security.addView(label("অ্যাকাউন্ট ও নিরাপত্তা", 15f, ink, true))
+        security.addView(label("অ্যাপের সংরক্ষিত স্থানীয় তথ্য Android Keystore-সুরক্ষিত এনক্রিপ্টেড স্টোরেজে রাখা হয়।", 12f, muted, false))
+        val lockRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        lockRow.addView(label("অ্যাপ লক (PIN)", 14f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val lockSwitch = Switch(this).apply {
+            isChecked = prefs.getBoolean("app_lock_enabled", false)
+        }
+        lockSwitch.setOnCheckedChangeListener { _, enabled ->
+            if (enabled) showPinSetupDialog(lockSwitch) else showPinDisableDialog(lockSwitch)
+        }
+        lockRow.addView(lockSwitch)
+        security.addView(lockRow)
+        security.addView(label("ডিফল্টে বন্ধ। চালু করলে অ্যাপ খুলতে PIN লাগবে। PIN এনক্রিপ্টেড স্টোরেজে hash আকারে থাকে।", 11f, muted, false))
+        content.addView(security)
+        val user = auth.currentUser
+        if (user != null && !user.isAnonymous) {
+            content.addView(button("লগআউট") {
+                AlertDialog.Builder(this).setTitle("লগআউট")
+                    .setMessage("আপনি কি এই অ্যাকাউন্ট থেকে লগআউট করতে চান?")
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("লগআউট") { _, _ ->
+                        auth.signOut()
+                        prefs.edit().putString("profiles", "[]").putString("applications", "[]")
+                            .putString("notifications", "[]").remove("profile_sync_uid")
+                            .remove("profile_picture_uri_local").remove("signature_uri_local")
+                            .remove("profile_picture_cloud_b64").remove("signature_cloud_b64").apply()
+                        showPage("Home")
+                        toast("সফলভাবে লগআউট হয়েছে")
+                    }.show()
+            })
+            content.addView(button("আমার অ্যাকাউন্ট মুছে ফেলুন") {
+                AlertDialog.Builder(this).setTitle("অ্যাকাউন্ট স্থায়ীভাবে মুছবেন?")
+                    .setMessage("আপনার Firestore ডেটা ও Firebase অ্যাকাউন্ট মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না।")
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("মুছে ফেলুন") { _, _ -> deleteMyAccount() }.show()
+            }.apply { setTextColor(Color.WHITE); background = rounded(red, 12) })
+        } else {
+            content.addView(button("লগইন / অ্যাকাউন্ট তৈরি") { showLogin() })
+        }
+    }
+
+    private fun deleteMyAccount() {
+        val user = auth.currentUser ?: run { toast("আগে লগইন করুন।"); return }
+        val providers = user.providerData.map { it.providerId }.toSet()
+        if ("password" in providers) {
+            val email = user.email
+            if (email.isNullOrBlank()) {
+                toast("এই অ্যাকাউন্টের ইমেইল পাওয়া যায়নি।")
+                return
+            }
+            val password = authField("🔒", "বর্তমান পাসওয়ার্ড").apply {
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(22, 8, 22, 4)
+                addView(password)
+            }
+            val dialog = AlertDialog.Builder(this).setTitle("পরিচয় নিশ্চিত করুন")
+                .setMessage("অ্যাকাউন্ট মুছতে আপনার বর্তমান পাসওয়ার্ড দিন।")
+                .setView(panel).setNegativeButton("বাতিল", null)
+                .setPositiveButton("যাচাই করুন", null).create()
+            dialog.setOnShowListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    if (password.text.isNullOrBlank()) {
+                        toast("পাসওয়ার্ড লিখুন।")
+                    } else {
+                        val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, password.text.toString())
+                        user.reauthenticate(credential)
+                            .addOnSuccessListener {
+                                dialog.dismiss()
+                                deleteAccountCloudDataAndUser(user)
+                            }
+                            .addOnFailureListener { toast("পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।") }
+                    }
+                }
+            }
+            dialog.show()
+        } else if ("google.com" in providers) {
+            startGoogleReauthForDelete()
+        } else {
+            toast("এই লগইন পদ্ধতির জন্য পুনরায় যাচাই সমর্থিত নয়।")
+        }
+    }
+
+    private fun startGoogleReauthForDelete() {
+        val webClientIdResource = resources.getIdentifier("default_web_client_id", "string", packageName)
+        if (webClientIdResource == 0) {
+            toast("Google পুনরায় যাচাইয়ের সেটআপ পাওয়া যায়নি।")
+            return
+        }
+        try {
+            val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail()
+                .requestIdToken(getString(webClientIdResource))
+                .build()
+            startActivityForResult(
+                GoogleSignIn.getClient(this, options).signInIntent,
+                googleDeleteReauthRequestCode
+            )
+        } catch (e: Exception) {
+            toast(e.message ?: "Google পুনরায় যাচাই শুরু করা যায়নি।")
+        }
+    }
+
+    private fun finishGoogleReauthForDelete(data: Intent?) {
+        try {
+            val account = GoogleSignIn.getSignedInAccountFromIntent(data)
+                .getResult(ApiException::class.java)
+            val idToken = account.idToken
+            if (idToken.isNullOrBlank()) {
+                toast("Google ID token পাওয়া যায়নি।")
+                return
+            }
+            val user = auth.currentUser ?: run { toast("আবার লগইন করুন।"); return }
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            user.reauthenticate(credential)
+                .addOnSuccessListener { deleteAccountCloudDataAndUser(user) }
+                .addOnFailureListener { toast("Google পরিচয় যাচাই হয়নি। আবার চেষ্টা করুন।") }
+        } catch (e: ApiException) {
+            if (e.statusCode == 12501) toast("Google যাচাই বাতিল হয়েছে।")
+            else toast("Google যাচাই ব্যর্থ (" + e.statusCode + ").")
+        } catch (e: Exception) {
+            toast(e.message ?: "Google যাচাই ব্যর্থ হয়েছে।")
+        }
+    }
+
+    private fun deleteAccountCloudDataAndUser(user: com.google.firebase.auth.FirebaseUser) {
+        val uid = user.uid
+        val userDoc = db.collection("users").document(uid)
+        val privateDocs = userDoc.collection("private")
+        val batch = db.batch()
+        listOf("data", "applications", "media_photo", "media_signature").forEach { id ->
+            batch.delete(privateDocs.document(id))
+        }
+        batch.delete(userDoc)
+        batch.commit().addOnSuccessListener {
+            user.delete().addOnSuccessListener {
+                auth.signOut()
+                prefs.edit().clear().apply()
+                showPage("Home")
+                toast("আপনার অ্যাকাউন্ট মুছে ফেলা হয়েছে।")
+            }.addOnFailureListener {
+                toast("অ্যাকাউন্ট মুছতে আবার লগইন করে চেষ্টা করুন।")
+            }
+        }.addOnFailureListener { toast("ক্লাউড ডেটা মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।") }
+    }
+
+    private fun pinHash(pin: String, salt: ByteArray): String {
+        val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, 120000, 256)
+        val algorithm = if (Build.VERSION.SDK_INT >= 26) "PBKDF2WithHmacSHA256" else "PBKDF2WithHmacSHA1"
+        val bytes = javax.crypto.SecretKeyFactory.getInstance(algorithm).generateSecret(spec).encoded
+        spec.clearPassword()
+        return Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+
+    private fun isValidPin(pin: String): Boolean {
+        val saltText = prefs.getString("app_lock_salt", null) ?: return false
+        val savedHash = prefs.getString("app_lock_hash", null) ?: return false
+        return try {
+            val salt = Base64.decode(saltText, Base64.DEFAULT)
+            val actual = pinHash(pin, salt)
+            java.security.MessageDigest.isEqual(
+                actual.toByteArray(Charsets.UTF_8), savedHash.toByteArray(Charsets.UTF_8)
+            )
+        } catch (_: Exception) { false }
+    }
+
+    private fun showPinSetupDialog(lockSwitch: Switch) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 8, 22, 4)
+        }
+        val first = authField("•", "৪-৮ সংখ্যার PIN").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val second = authField("•", "PIN আবার লিখুন").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        panel.addView(first)
+        panel.addView(second)
+        val dialog = AlertDialog.Builder(this).setTitle("অ্যাপ লক চালু করুন")
+            .setMessage("একটি PIN সেট করুন। PIN ভুলে গেলে অ্যাপের ডেটা মুছে পুনরায় সেটআপ করতে হবে।")
+            .setView(panel).setNegativeButton("বাতিল") { _, _ -> showPage("Settings") }
+            .setPositiveButton("চালু করুন", null).create()
+        dialog.setOnCancelListener { showPage("Settings") }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pin = first.text.toString()
+                if (!pin.matches(Regex("\\d{4,8}"))) {
+                    toast("PIN ৪ থেকে ৮ সংখ্যার হতে হবে।")
+                } else if (pin != second.text.toString()) {
+                    toast("দুটি PIN এক হয়নি।")
+                } else {
+                    val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+                    prefs.edit().putString("app_lock_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                        .putString("app_lock_hash", pinHash(pin, salt))
+                        .putBoolean("app_lock_enabled", true).apply()
+                    appLockAuthenticated = true
+                    lockSwitch.isChecked = true
+                    dialog.dismiss()
+                    toast("অ্যাপ লক চালু হয়েছে।")
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showPinDisableDialog(lockSwitch: Switch) {
+        val pinInput = authField("•", "বর্তমান PIN লিখুন").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("অ্যাপ লক বন্ধ করুন")
+             .setView(pinInput).setNegativeButton("বাতিল") { _, _ -> showPage("Settings") }
+            .setPositiveButton("বন্ধ করুন", null).create()
+        dialog.setOnCancelListener { showPage("Settings") }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (!isValidPin(pinInput.text.toString())) {
+                    toast("PIN সঠিক নয়।")
+                } else {
+                    prefs.edit().remove("app_lock_salt").remove("app_lock_hash")
+                        .putBoolean("app_lock_enabled", false).apply()
+                    appLockAuthenticated = true
+                    lockSwitch.isChecked = false
+                    dialog.dismiss()
+                    toast("অ্যাপ লক বন্ধ হয়েছে।")
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAppUnlockDialog() {
+        if (appLockPromptVisible || isFinishing) return
+        appLockPromptVisible = true
+        val pinInput = authField("•", "PIN লিখুন").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Ali Jobmate লক")
+            .setMessage("অ্যাপ ব্যবহার করতে আপনার PIN লিখুন।")
+            .setView(pinInput).setCancelable(false)
+            .setPositiveButton("আনলক", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (isValidPin(pinInput.text.toString())) {
+                    appLockAuthenticated = true
+                    appLockPromptVisible = false
+                    dialog.dismiss()
+                } else {
+                    toast("PIN সঠিক নয়। আবার চেষ্টা করুন।")
+                    pinInput.text.clear()
+                }
+            }
+        }
+        dialog.setOnDismissListener { appLockPromptVisible = false }
+        dialog.show()
+    }
+
     private fun showAbout() {
         heading("About Ali Jobmate")
         paragraph("Ali Jobmate helps you organize job applications, track notices and prepare for your career.")
@@ -1800,16 +2265,16 @@ private fun showHome() {
             elevation = dp(8).toFloat()
         }
         val pages = listOf(
-            Triple("Home", android.R.drawable.ic_menu_view, "Home"),
-            Triple("Job Circulars", android.R.drawable.ic_menu_search, "Jobs"),
-            Triple("Saved", android.R.drawable.ic_menu_agenda, "Saved"),
-            Triple("Notices", android.R.drawable.ic_popup_reminder, "Notice"),
-            Triple("Profile", android.R.drawable.ic_menu_myplaces, "Profile")
+            Triple("Home", android.R.drawable.ic_menu_view, "হোম"),
+            Triple("Job Circulars", android.R.drawable.ic_menu_search, "চাকরি"),
+            Triple("Saved", android.R.drawable.ic_menu_agenda, "সেভড"),
+            Triple("Notices", android.R.drawable.ic_popup_reminder, "নোটিশ"),
+            Triple("Profile", android.R.drawable.ic_menu_myplaces, "প্রোফাইল")
         )
         pages.forEach { (page, iconRes, title) ->
             val active = when (title) {
-                "Jobs" -> currentPage == "Job Circulars"
-                "Saved" -> currentPage == "Saved"
+                "চাকরি" -> currentPage == "Job Circulars"
+                "সেভড" -> currentPage == "Saved"
                 else -> currentPage == page
             }
             val item = LinearLayout(this).apply {
@@ -3528,8 +3993,8 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showJobCirculars() {
-        heading("চাকরির সার্কুলার")
-        paragraph("চলমান ও প্রকাশিত চাকরির বিজ্ঞপ্তি খুঁজুন, যোগ্যতা যাচাই করুন এবং অফিসিয়াল লিংক থেকে আবেদন করুন।")
+        heading("Find Your Job 💼")
+        paragraph("চাকরি খুঁজুন, ক্যাটাগরি অনুযায়ী Filter করুন, যোগ্যতা যাচাই করুন এবং অফিসিয়াল লিংক থেকে আবেদন করুন.")
 
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -3541,6 +4006,7 @@ private fun showHome() {
         }
         content.addView(search)
 
+        heading("Job Categories")
         val categoryScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
         }
@@ -3558,6 +4024,7 @@ private fun showHome() {
             isChecked = prefs.getBoolean("only_eligible_jobs", false)
         }
         content.addView(onlyEligible)
+        heading("Live Job Circulars")
         val status = label("সার্কুলার লোড হচ্ছে...", 12f, muted, false)
         content.addView(status)
 
@@ -3667,32 +4134,8 @@ private fun showHome() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                actions.addView(button("বিস্তারিত") {
-                    val details = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(dp(18), dp(8), dp(18), dp(4))
-                    }
-                    details.addView(label(title, 16f, ink, true))
-                    details.addView(label("প্রতিষ্ঠান / উৎস: " + source, 12f, muted, false))
-                    details.addView(label("ধরন: " + category, 12f, muted, false))
-                    details.addView(label("প্রকাশের তারিখ: " + item.optString("publishedDate").ifBlank { "উল্লেখ নেই" }, 12f, muted, false))
-                    details.addView(label("আবেদনের শেষ তারিখ: " + deadline, 12f, muted, false))
-                    details.addView(label("বিজ্ঞপ্তির তথ্য: " + item.optString("details").ifBlank { "অফিসিয়াল বিজ্ঞপ্তিতে বিস্তারিত দেখুন।" }, 13f, ink, false).apply {
-                        setPadding(0, dp(8), 0, dp(8))
-                    })
-                    AlertDialog.Builder(this)
-                        .setTitle("সার্কুলারের বিস্তারিত")
-                        .setView(ScrollView(this).apply { addView(details) })
-                        .setNegativeButton("বন্ধ করুন", null)
-                        .setNeutralButton("বয়স যাচাই") { _, _ ->
-                            showAgeCheck(item.optString("ageCalculationDate").ifBlank { deadline })
-                        }
-                        .setPositiveButton(if (active) "Apply ↗" else "অফিসিয়াল লিংক ↗") { _, _ ->
-                            if (url.startsWith("https://") || url.startsWith("http://")) {
-                                openApplicationUrl(url)
-                            } else toast("অফিসিয়াল লিংক পাওয়া যায়নি।")
-                        }
-                        .show()
+                actions.addView(button("Details & Apply ↗") {
+                    openCircularDetails(item, "Job Circulars")
                 }.apply {
                     textSize = 12f
                     minHeight = dp(42)
@@ -4173,6 +4616,12 @@ private fun showHome() {
 
     private fun publishCircularsToFirebase(circulars: JSONArray) {
         if (circulars.length() == 0) return
+        val user = auth.currentUser ?: return
+        user.getIdToken(false).addOnSuccessListener tokenResult@{ tokenResult ->
+            if (tokenResult.claims["admin"] != true) {
+                android.util.Log.i("AliJobTracker", "Public circular publishing is restricted to Firebase admin accounts.")
+                return@tokenResult
+            }
         val collection = db.collection("public_job_circulars")
         val batch = db.batch()
         val now = System.currentTimeMillis()
@@ -4195,6 +4644,7 @@ private fun showHome() {
                     }
                 }
         }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Firebase circular upload failed", it) }
+        }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Could not verify circular publisher role", it) }
     }
 
     private fun refreshCircularCacheIfDue(force: Boolean = false) {
@@ -4221,6 +4671,48 @@ private fun showHome() {
     // --------------------------------------------------
     // NOTICE CENTER
     // --------------------------------------------------
+
+    private fun openCircularDetails(item: JSONObject, fromPage: String) {
+        selectedCircular = JSONObject(item.toString())
+        previousPageForDetails = fromPage
+        showPage("Circular Details")
+    }
+
+    private fun showCircularDetails() {
+        val item = selectedCircular
+        val title = listOf("title", "jobTitle", "postTitle", "designation", "post", "position", "name")
+            .map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() }
+            ?: "চাকরির বিজ্ঞপ্তি"
+        val organization = listOf("organization", "company", "department", "employer", "source")
+            .map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+        val deadline = item.optString("applyDeadline").ifBlank { "উল্লেখ নেই" }
+        val url = item.optString("url").trim()
+        val active = isApplicationDeadlineActive(deadline)
+        heading("Circular Details")
+        val card = verticalCard().apply {
+            setPadding(16, 16, 16, 14)
+            background = rounded(white, 18)
+        }
+        card.addView(label(title, 19f, ink, true))
+        if (organization.isNotBlank()) card.addView(label("প্রতিষ্ঠান: $organization", 13f, muted, false))
+        card.addView(label(if (active) "অবস্থা: চলমান" else "অবস্থা: মেয়াদ শেষ", 12f,
+            if (active) Color.rgb(25, 125, 83) else Color.rgb(175, 75, 75), true))
+        card.addView(label("ধরন: " + JobCircularFilters.categoryOf(item), 12f, muted, false))
+        card.addView(label("প্রকাশের তারিখ: " + item.optString("publishedDate").ifBlank { "উল্লেখ নেই" }, 12f, muted, false))
+        card.addView(label("আবেদনের শেষ তারিখ: $deadline", 12f, muted, false))
+        card.addView(label("বিজ্ঞপ্তির বিস্তারিত", 14f, navy, true).apply { setPadding(0, 12, 0, 4) })
+        card.addView(label(item.optString("details").ifBlank { "অফিসিয়াল বিজ্ঞপ্তিতে বিস্তারিত দেখুন।" }, 13f, ink, false))
+        content.addView(card)
+        content.addView(button("বয়স ও যোগ্যতা যাচাই") {
+            showAgeCheck(item.optString("ageCalculationDate").ifBlank { deadline })
+        })
+        content.addView(button(if (active) "Apply Now ↗" else "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗") {
+            if (url.startsWith("https://") || url.startsWith("http://")) {
+                openApplicationUrl(url)
+            } else toast("অফিসিয়াল লিংক পাওয়া যায়নি।")
+        }.apply { isEnabled = url.startsWith("https://") || url.startsWith("http://") })
+        content.addView(button("ফিরে যান") { showPage(previousPageForDetails) })
+    }
 
     private fun showNotices() {
         heading("Notice Center")
@@ -5378,8 +5870,11 @@ private fun showHome() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == googleSignInRequestCode) {
             // Always inspect the returned task, even when Android reports RESULT_CANCELED.
-            // This exposes the real Google Sign-In status instead of silently returning to Login.
             finishGoogleSignIn(data)
+            return
+        }
+        if (requestCode == googleDeleteReauthRequestCode) {
+            finishGoogleReauthForDelete(data)
             return
         }
         if (resultCode != RESULT_OK) return
@@ -5572,7 +6067,7 @@ private fun showHome() {
         return TextView(this).apply {
             this.text = text
             textSize = size
-            setTextColor(color)
+            setTextColor(themeTextColor(color))
             if (bold) {
                 typeface = Typeface.DEFAULT_BOLD
             }
@@ -5706,12 +6201,37 @@ private fun showHome() {
         }
     }
 
+    private fun themeTextColor(color: Int): Int {
+        if (!isDarkMode) return color
+        val r = Color.red(color)
+        val g = Color.green(color)
+        val b = Color.blue(color)
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+        val stronglyColored = max - min > 85
+        val blueText = b >= r && b >= g && b > 80
+        return if (luminance < 0.42 && (!stronglyColored || blueText)) ink else color
+    }
+
+    private fun themeSurfaceColor(color: Int): Int {
+        if (!isDarkMode) return color
+        val r = Color.red(color)
+        val g = Color.green(color)
+        val b = Color.blue(color)
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+        val softBlueOrNeutral = luminance > 0.78 && (max - min < 35 || b >= r && b >= g)
+        return if (softBlueOrNeutral) Color.rgb(35, 36, 55) else color
+    }
+
     private fun rounded(
         color: Int,
         radius: Int
     ): GradientDrawable {
         return GradientDrawable().apply {
-            setColor(color)
+            setColor(themeSurfaceColor(color))
             cornerRadius = radius.toFloat()
         }
     }
@@ -5759,6 +6279,8 @@ private fun showHome() {
             webView?.destroy()
             webView = null
             showPage("Home")
+        } else if (currentPage == "Circular Details") {
+            showPage(previousPageForDetails)
         } else if (currentPage != "Home") {
             showPage("Home")
         } else {
