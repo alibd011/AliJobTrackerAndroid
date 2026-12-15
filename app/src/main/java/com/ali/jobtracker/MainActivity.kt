@@ -1471,14 +1471,16 @@ private fun showHome() {
         "📝\nMy Profile" to { requireLogin { showPage("Profile") } },
         "🌐\nTeletalk Auto Fill" to { requireLogin { showTeletalk() } },
         "🤖\nAI Career Assistant" to { requireLogin { showCareerAssistant() } },
-        "🧰\nJob Builder" to { requireLogin { showPage("Job Builder") } }
+        "🧰\nJob Builder" to { requireLogin { showPage("Job Builder") } },
+        "📢\nJob Circulars" to { showPage("Job Circulars") }
     )
 
     val shortcutColors = listOf(
         Color.rgb(255, 236, 239),
         Color.rgb(229, 246, 250),
         Color.rgb(255, 241, 232),
-        Color.rgb(238, 244, 232)
+        Color.rgb(238, 244, 232),
+        Color.rgb(232, 242, 255)
     )
 
     shortcuts.chunked(2).forEachIndexed { rowIndex, pair ->
