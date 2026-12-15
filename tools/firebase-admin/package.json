@@ -1,0 +1,12 @@
+{
+  "name": "ali-jobmate-firebase-admin-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trusted local Firebase Admin SDK helper for Ali Jobmate",
+  "scripts": {
+    "set-admin": "node set-admin-claim.cjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

@@ -51,3 +51,15 @@ Firebase Console. Do not use permissive test rules.
 ## Shared circular catalogue write access
 
 The `public_job_circulars` collection is readable by signed-in users, but create/update/delete are restricted to Firebase Authentication users with the custom claim `admin: true`. The Android client checks this claim before attempting to publish. Ordinary users can continue to read the shared catalogue and keep their locally collected circular cache; their devices cannot overwrite or delete shared catalogue entries. Set the custom claim only from a trusted Admin SDK environment (never from the Android app). If no trusted publisher is configured, shared catalogue writes remain disabled until an administrator publishes records.
+
+### Give your own account the publisher claim (one-time, trusted computer only)
+
+1. In Firebase Console → Authentication → Users, open your account and copy its **User UID**.
+2. In Project settings → Service accounts, generate a Firebase Admin SDK private key. Save it **outside the Git repository** (for example, in a private folder on your PC). Never upload it to GitHub, send it in chat, or put it in the Android app.
+3. On your PC, open a terminal in `tools/firebase-admin` and run `npm install`.
+4. Set `GOOGLE_APPLICATION_CREDENTIALS` to the full path of that private JSON file and `FIREBASE_UID` to your copied UID, then run `npm run set-admin`.
+   - Windows PowerShell: `$env:GOOGLE_APPLICATION_CREDENTIALS="C:\\private\\firebase-admin.json"; $env:FIREBASE_UID="YOUR_UID"; npm run set-admin`
+   - macOS/Linux: `export GOOGLE_APPLICATION_CREDENTIALS="/private/firebase-admin.json"; export FIREBASE_UID="YOUR_UID"; npm run set-admin`
+5. Sign out and sign back in to Ali Jobmate so Firebase refreshes the ID token. The app can then publish shared circulars using the admin-only rule.
+
+The script preserves any existing custom claims and changes only `admin` to `true`. Protect the service-account file like a password. To remove publisher access, use a trusted Admin SDK environment to set `admin: false` (or remove that claim); never do this from Android client code.
