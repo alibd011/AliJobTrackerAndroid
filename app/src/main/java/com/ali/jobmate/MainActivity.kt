@@ -814,7 +814,7 @@ private fun showEmailLogin() {
     card.addView(rememberMe)
 
     val showPassword = CheckBox(this).apply {
-        text = "Show Password"
+        text = "পাসওয়ার্ড দেখান"
         textSize = 13f
         setTextColor(muted)
         setOnCheckedChangeListener { _, checked ->
@@ -831,7 +831,7 @@ private fun showEmailLogin() {
         val e = email.text.toString().trim()
         val p = password.text.toString()
         if (e.isBlank() || p.isBlank()) {
-            toast("Enter email and password")
+            toast("ইমেইল ও পাসওয়ার্ড লিখুন।")
             return@button
         }
         prefs.edit().putBoolean("remember_me", rememberMe.isChecked).apply()
@@ -851,7 +851,14 @@ private fun showEmailLogin() {
                         showEmailVerificationDialog()
                     }
             }
-            .addOnFailureListener { toast(it.message ?: "Login failed") }
+            .addOnFailureListener { exception ->
+                toast(when ((exception as? com.google.firebase.auth.FirebaseAuthException)?.errorCode) {
+                    "ERROR_INVALID_EMAIL" -> "ইমেইল ঠিকানাটি সঠিক নয়।"
+                    "ERROR_USER_NOT_FOUND", "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "ইমেইল বা পাসওয়ার্ড ভুল।"
+                    "ERROR_TOO_MANY_REQUESTS" -> "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"
+                    else -> "লগইন হয়নি। ইন্টারনেট ও তথ্য যাচাই করুন।"
+                })
+            }
     }.apply { setTextColor(Color.WHITE); background = rounded(authPrimary, 18) }
     card.addView(loginAction)
 
@@ -904,29 +911,29 @@ private fun showEmailVerificationDialog() {
     }
 
     AlertDialog.Builder(this)
-        .setTitle("Email Verification Required")
-        .setMessage("Verify your email from the link sent to your inbox. After verification, tap “I've verified”.")
-        .setPositiveButton("I've verified") { _, _ ->
+        .setTitle("ইমেইল যাচাই প্রয়োজন")
+        .setMessage("আপনার ইনবক্সে পাঠানো লিংক দিয়ে ইমেইল যাচাই করুন। এরপর “যাচাই করেছি” চাপুন।")
+         .setPositiveButton("যাচাই করেছি") { _, _ ->
             user.reload()
                 .addOnSuccessListener {
                     if (auth.currentUser?.isEmailVerified == true) {
                         syncCloudData()
                         showPage("Home")
                     } else {
-                        toast("Email is not verified yet. Check your inbox.")
+                        toast("এখনো ইমেইল যাচাই হয়নি। ইনবক্স দেখুন।")
                     }
                 }
                 .addOnFailureListener {
-                    toast(it.message ?: "Could not check verification.")
+                    toast("ইমেইল যাচাইয়ের অবস্থা দেখা যায়নি। আবার চেষ্টা করুন।")
                 }
         }
         .setNeutralButton("Resend email") { _, _ ->
             user.sendEmailVerification()
                 .addOnSuccessListener {
-                    toast("Verification email sent again.")
+                    toast("যাচাইকরণ ইমেইল আবার পাঠানো হয়েছে।")
                 }
                 .addOnFailureListener {
-                    toast(it.message ?: "Could not resend verification email.")
+                    toast("যাচাইকরণ ইমেইল আবার পাঠানো যায়নি।")
                 }
         }
         .setNegativeButton("Later", null)
