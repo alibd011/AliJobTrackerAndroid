@@ -3210,7 +3210,7 @@ private fun showHome() {
                     }
                 }
                 row.addView(titleView)
-                row.addView(button("Details &\\nApply ↗") {
+                row.addView(button("Details &\nApply ↗") {
                     val source = item.optString("source")
                     val dateText = item.optString("applyDeadline")
                     val detailsText = item.optString("details")
@@ -3378,11 +3378,11 @@ private fun showHome() {
 
         fun add(source: String, title: String, publishedDate: String, applyDeadline: String,
                 details: String, url: String) {
-            val banglaTitle = Regex("""[\\u0980-\\u09FF][^.!?।\\n]{3,180}""")
+            val banglaTitle = Regex("""[\u0980-\u09FF][^.!?।\n]{3,180}""")
                 .findAll(details)
                 .map { it.value.trim().replace(Regex("\\s+"), " ") }
                 .firstOrNull { candidate ->
-                    candidate.any { it in '\\u0980'..'\\u09FF' } &&
+                    candidate.any { it.code in 0x0980..0x09FF } &&
                         Regex("""(নিয়োগ|নিয়োগ|চাকরি|সার্কুলার|আবেদন|পদে|শিক্ষক|কর্মকর্তা|কর্মচারী)""").containsMatchIn(candidate)
                 }
             val cleanTitle = (banglaTitle ?: title).trim().replace(Regex("\\s+"), " ")
