@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
+// Conservative circular parsing: uncertain source data remains UNKNOWN.
 internal object JobEligibility {
     enum class Result { ELIGIBLE, INELIGIBLE, UNKNOWN }
 
