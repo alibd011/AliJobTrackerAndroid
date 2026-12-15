@@ -1028,6 +1028,7 @@ val menuButton = TextView(this).apply {
                 Triple("jobs", "My Jobs", ""),
                 Triple("briefcase", "Job Circulars", ""),
                 Triple("bell", "Notifications", ""),
+                Triple("calendar", "Calendar", ""),
                 Triple("builder", "Job Builder", ""),
                 Triple("profile", "My Profile", ""),
                 Triple("globe", "Teletalk Auto Fill", ""),
@@ -1100,6 +1101,7 @@ val menuButton = TextView(this).apply {
                 "jobs" -> android.R.drawable.ic_menu_agenda
                 "briefcase" -> android.R.drawable.ic_menu_search
                 "bell" -> android.R.drawable.ic_menu_recent_history
+                "calendar" -> android.R.drawable.ic_menu_my_calendar
                 "builder" -> android.R.drawable.ic_menu_edit
                 "profile" -> android.R.drawable.ic_menu_myplaces
                 "globe" -> android.R.drawable.ic_menu_compass
@@ -1133,6 +1135,7 @@ val menuButton = TextView(this).apply {
                     "My Jobs" -> showPage("Jobs")
                     "Job Circulars" -> showPage("Job Circulars")
                     "Notifications" -> showPage("Notices")
+                    "Calendar" -> showPage("Calendar")
                     "Job Builder" -> showPage("Job Builder")
                     "My Profile" -> showPage("Profile")
                     "Teletalk Auto Fill" -> showTeletalk()
@@ -1300,6 +1303,7 @@ root.addView(header)
             "Job Circulars" -> showJobCirculars()
             "Notices" -> showNotices()
             "Exam Schedule" -> showExamSchedule()
+            "Calendar" -> showCalendar()
             "Results" -> showResults()
             "Job Builder" -> showJobBuilder()
             "About" -> showAbout()
@@ -1539,7 +1543,7 @@ private fun showHome() {
         Triple("📄", "Applications", "Jobs"),
         Triple("🔔", "Notices", "Notices"),
         Triple("🧮", "Age Check", "Profile"),
-        Triple("🗓️", "Reminder", "Exam Schedule"),
+        Triple("🗓️", "Calendar", "Calendar"),
         Triple("📚", "Exam Prep", "Exam Schedule"),
         Triple("👤", "Profile", "Profile")
     )
@@ -3051,6 +3055,14 @@ private fun showHome() {
             d.isNotBlank() && d != "Not announced"
         }
         summaryRow.addView(metric(examCount.toString(), "Exam Pending", "◷"), LinearLayout.LayoutParams(0, -2, 1f))
+        val paidTotal = (0 until apps.length()).sumOf { index ->
+            val job = apps.optJSONObject(index) ?: JSONObject()
+            if (job.optString("feeStatus") == "Paid") {
+                JobCircularFilters.normalizeCircularDate(job.optString("feeAmount")).replace(",", "").toDoubleOrNull() ?: 0.0
+            } else 0.0
+        }
+        summaryRow.addView(metric("৳" + String.format(Locale.US, "%.0f", paidTotal), "ফি পরিশোধ", "৳"),
+            LinearLayout.LayoutParams(0, -2, 1f))
         summary.addView(summaryRow)
         content.addView(summary)
 
@@ -3134,6 +3146,7 @@ private fun showHome() {
                 card.addView(button("Manage Fee & Payment") {
                     val amount = editField("যেমন: ১১২").apply { setText(job.optString("feeAmount")) }
                     val transaction = editField("Transaction ID").apply { setText(job.optString("transactionId")) }
+                    val paymentDate = editField("পেমেন্টের তারিখ (dd-MM-yyyy)").apply { setText(job.optString("paymentDate")) }
                     val statuses = arrayOf("Not set", "Unpaid", "Paid", "Pending")
                     val spinner = Spinner(this)
                     spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, statuses)
@@ -3143,18 +3156,27 @@ private fun showHome() {
                     panel.addView(label("Application Fee", 13f, ink, true)); panel.addView(amount)
                     panel.addView(label("Payment Status", 13f, ink, true)); panel.addView(spinner)
                     panel.addView(label("Transaction ID (optional)", 13f, ink, true)); panel.addView(transaction)
+                    panel.addView(label("Payment Date", 13f, ink, true)); panel.addView(paymentDate)
                     AlertDialog.Builder(this).setTitle("Fee Tracker").setView(panel)
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Save") { _, _ ->
                             job.put("feeAmount", amount.text.toString().trim())
                             job.put("feeStatus", spinner.selectedItem?.toString() ?: "Not set")
                             job.put("transactionId", transaction.text.toString().trim())
+                            job.put("paymentDate", paymentDate.text.toString().trim().ifBlank {
+                                if ((spinner.selectedItem?.toString() ?: "") == "Paid") today else ""
+                            })
                             apps.put(i, job)
                             saveApplications(apps)
                             showPage("Saved")
                             toast("Payment information saved")
                         }.show()
                 }.apply { textSize = 12f; setTextColor(Color.rgb(36, 98, 174)); background = rounded(Color.rgb(235, 244, 255), 10) })
+                card.addView(button("রিমাইন্ডার সেট করুন") { showReminderDialog(job, i) }.apply {
+                    textSize = 12f
+                    setTextColor(Color.rgb(72, 68, 155))
+                    background = rounded(Color.rgb(239, 238, 255), 10)
+                })
                 appList.addView(card)
             }
         }
@@ -3319,7 +3341,9 @@ private fun showHome() {
         val roll = savedField("roll", "Applicant roll number")
         val userId = savedField("userId", "User ID")
         val examDate = savedField("examDate", "Exam date")
-        val paymentDeadline = savedField("paymentDeadline", "Payment deadline (if applicable)")
+        val applicationDeadline = savedField("applicationDeadline", "Application deadline (dd-MM-yyyy)")
+        val paymentDeadline = savedField("paymentDeadline", "Fee payment deadline (dd-MM-yyyy)")
+        val admitCardDate = savedField("admitCardDate", "Admit card download date (dd-MM-yyyy)")
         val applicationStatus = savedField("status", "Applied / Exam / Completed", "Applied")
         val resultStatus = savedField("resultStatus", "Awaiting / Passed / Failed / Published", "Awaiting")
 
@@ -3376,8 +3400,10 @@ private fun showHome() {
         addLabeledField("Notice / Result Website (Optional)", noticeUrl)
         addLabeledField("Applicant Roll Number", roll)
         addLabeledField("User ID", userId)
-        addLabeledField("Exam Date (if announced)", examDate)
-        addLabeledField("Payment Deadline (if applicable)", paymentDeadline)
+        addLabeledField("Application Deadline", applicationDeadline)
+        addLabeledField("Fee Payment Deadline", paymentDeadline)
+        addLabeledField("Admit Card Date", admitCardDate)
+        addLabeledField("Exam Date", examDate)
         addLabeledField("Application Status", applicationStatus)
         addLabeledField("Result Status", resultStatus)
 
@@ -3415,8 +3441,10 @@ private fun showHome() {
             job.put("noticeUrl", noticeWebsite)
             job.put("roll", roll.text.toString().trim())
             job.put("userId", userId.text.toString().trim())
-            job.put("examDate", examDate.text.toString().trim())
+            job.put("applicationDeadline", applicationDeadline.text.toString().trim())
             job.put("paymentDeadline", paymentDeadline.text.toString().trim())
+            job.put("admitCardDate", admitCardDate.text.toString().trim())
+            job.put("examDate", examDate.text.toString().trim())
             job.put("status", applicationStatus.text.toString().trim().ifBlank { "Applied" })
             job.put("resultStatus", resultStatus.text.toString().trim().ifBlank { "Awaiting" })
             job.put("applicationDate", existingJob?.optString("applicationDate", today) ?: today)
@@ -3429,6 +3457,7 @@ private fun showHome() {
                 updatedArray.put(job)
             }
             saveApplications(updatedArray)
+            scheduleRemindersForJob(job)
             // Immediately scan the saved institution for exam and result updates.
             NoticeWorker.checkNow(this)
 
@@ -3472,6 +3501,13 @@ private fun showHome() {
         val categoryViews = linkedMapOf<String, TextView>()
         val quickViews = linkedMapOf<String, TextView>()
         val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val onlyEligible = CheckBox(this).apply {
+            text = "শুধু যেসব চাকরিতে আমি আবেদন করতে পারি"
+            textSize = 13f
+            setTextColor(ink)
+            isChecked = prefs.getBoolean("only_eligible_jobs", false)
+        }
+        content.addView(onlyEligible)
         val status = label("সার্কুলার লোড হচ্ছে...", 12f, muted, false)
         content.addView(status)
 
@@ -3491,6 +3527,11 @@ private fun showHome() {
                     val categoryMatch = selectedCategory == "সব" || JobCircularFilters.categoryOf(item) == selectedCategory
                     val searchable = (item.optString("title") + " " + item.optString("details") + " " + item.optString("source")).lowercase(Locale.ROOT)
                     val queryMatch = query.isBlank() || searchable.contains(query)
+                    val eligibleMatch = !onlyEligible.isChecked ||
+                        JobEligibility.check(item, profile(),
+                            prefs.getInt("general_age_limit", 30),
+                            prefs.getInt("quota_age_limit", 32),
+                            prefs.getBoolean("age_quota_eligible", false)) == JobEligibility.Result.ELIGIBLE
                     val quickMatch = when (selectedQuickFilter) {
                         "নতুন" -> isCircularRecent(item.optString("publishedDate"))
                         "শেষ সময় কাছাকাছি" -> {
@@ -3499,7 +3540,7 @@ private fun showHome() {
                         }
                         else -> true
                     }
-                    active && categoryMatch && queryMatch && quickMatch
+                    active && categoryMatch && queryMatch && quickMatch && eligibleMatch
                 }
                 .sortedWith(compareByDescending<JSONObject> { isApplicationDeadlineActive(it.optString("applyDeadline")) }
                     .thenByDescending { parseCircularDate(it.optString("publishedDate"))?.time ?: 0L })
@@ -3549,6 +3590,24 @@ private fun showHome() {
                     background = rounded(if (active) Color.rgb(225, 246, 235) else Color.rgb(255, 237, 237), 15)
                 })
                 card.addView(titleRow)
+                val eligibility = JobEligibility.check(item, profile(),
+                    prefs.getInt("general_age_limit", 30),
+                    prefs.getInt("quota_age_limit", 32),
+                    prefs.getBoolean("age_quota_eligible", false))
+                val eligibilityLabel = when (eligibility) {
+                    JobEligibility.Result.ELIGIBLE -> "যোগ্য"
+                    JobEligibility.Result.INELIGIBLE -> "অযোগ্য"
+                    JobEligibility.Result.UNKNOWN -> "তথ্য নেই"
+                }
+                val eligibilityColor = when (eligibility) {
+                    JobEligibility.Result.ELIGIBLE -> Color.rgb(28, 125, 82)
+                    JobEligibility.Result.INELIGIBLE -> Color.rgb(180, 62, 68)
+                    JobEligibility.Result.UNKNOWN -> muted
+                }
+                card.addView(label("যোগ্যতা: " + eligibilityLabel, 11f, eligibilityColor, true).apply {
+                    setPadding(dp(7), dp(4), dp(7), dp(4))
+                    background = rounded(Color.rgb(242, 246, 252), 9)
+                })
                 card.addView(label(source + " • " + category, 11f, muted, false))
                 card.addView(label("আবেদনের শেষ তারিখ: " + deadline, 11f, muted, false).apply {
                     setPadding(0, dp(4), 0, dp(7))
@@ -3631,6 +3690,10 @@ private fun showHome() {
             categoryRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
         }
         categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
+        onlyEligible.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("only_eligible_jobs", checked).apply()
+            renderFromCache()
+        }
         categoryScroll.addView(categoryRow)
         content.addView(categoryScroll)
 
