@@ -1520,22 +1520,30 @@ private fun showHome() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        line.addView(label(item.optString("title", "Job Circular"), 14f, ink, false).apply {
+        // Different circular sources use different title keys. Read the first
+        // non-empty title so the Home card never collapses to a button-only row.
+        val circularTitle = listOf("title", "jobTitle", "postTitle", "designation", "post", "position", "name")
+            .map { item.optString(it).trim() }
+            .firstOrNull { it.isNotBlank() }
+            ?: "চাকরির শিরোনাম পাওয়া যায়নি"
+        line.addView(label(circularTitle, 14f, ink, false).apply {
             maxLines = 3
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
-        line.addView(button("Details &\nApply ↗") {
+        val applyButton = button("Details &\nApply ↗") {
             val url = item.optString("url").trim()
             if (url.startsWith("https://") || url.startsWith("http://")) {
                 openApplicationUrl(url)
             } else toast("Original circular link is unavailable.")
         }.apply {
             textSize = 11f
-            minWidth = dp(92)
+            minWidth = 0
+            minimumWidth = 0
             minHeight = dp(46)
             setTextColor(Color.rgb(39, 91, 139))
             background = rounded(Color.rgb(225, 239, 255), 11)
-        })
+        }
+        line.addView(applyButton, LinearLayout.LayoutParams(dp(112), dp(46)))
         card.addView(line)
         card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
         latestContainer.addView(card)
