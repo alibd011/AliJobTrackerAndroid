@@ -991,16 +991,18 @@ class NoticeWorker(
         )
 
         val examWords = listOf(
-            "exam schedule",
-            "examination date",
-            "admit card",
-            "written examination",
-            "viva examination",
-            "পরীক্ষার সময়সূচি",
-            "প্রবেশপত্র",
-            "লিখিত পরীক্ষা",
-            "মৌখিক পরীক্ষা",
-            "পরীক্ষার তারিখ"
+            "exam schedule", "examination date", "admit card", "written examination",
+            "viva examination", "mcq", "preliminary", "preli", "screening test",
+            "practical", "practical test", "demonstration class", "demo class",
+            "typing test", "computer test", "skill test", "trade test", "physical test",
+            "driving test", "interview", "document verification", "certificate verification",
+            "medical test", "police verification", "পরীক্ষার সময়সূচি", "পরীক্ষার সময়সূচি",
+            "প্রবেশপত্র", "লিখিত পরীক্ষা", "মৌখিক পরীক্ষা", "পরীক্ষার তারিখ", "প্রিলি",
+            "প্রিলিমিনারি", "প্রাথমিক বাছাই", "এমসিকিউ", "নৈর্ব্যক্তিক", "ব্যবহারিক",
+            "প্রদর্শন ক্লাস", "ডেমো ক্লাস", "টাইপিং পরীক্ষা", "কম্পিউটার পরীক্ষা",
+            "দক্ষতা পরীক্ষা", "কারিগরি পরীক্ষা", "শারীরিক পরীক্ষা", "ড্রাইভিং পরীক্ষা",
+            "সাক্ষাৎকার", "কাগজপত্র যাচাই", "সনদ যাচাই", "স্বাস্থ্য পরীক্ষা",
+            "পুলিশ ভেরিফিকেশন", "ভাইভা"
         )
 
         return when {
