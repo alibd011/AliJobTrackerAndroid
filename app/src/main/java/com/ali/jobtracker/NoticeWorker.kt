@@ -202,10 +202,9 @@ class NoticeWorker(
         }
         fun add(source: String, title: String, published: String, deadline: String, url: String) {
             val publishDate = parseDate(published) ?: return
-            val endDate = parseDate(deadline) ?: return
             val calendar = java.util.Calendar.getInstance()
             val earliest = (calendar.clone() as java.util.Calendar).apply {
-                add(java.util.Calendar.DAY_OF_YEAR, -60)
+                add(java.util.Calendar.DAY_OF_YEAR, -30)
                 set(java.util.Calendar.HOUR_OF_DAY, 0)
                 set(java.util.Calendar.MINUTE, 0)
                 set(java.util.Calendar.SECOND, 0)
@@ -217,7 +216,7 @@ class NoticeWorker(
                 set(java.util.Calendar.SECOND, 0)
                 set(java.util.Calendar.MILLISECOND, 0)
             }.time
-            if (publishDate.before(earliest) || publishDate.after(today) || endDate.before(today)) return
+            if (publishDate.before(earliest) || publishDate.after(today)) return
             val cleanUrl = url.trim()
             val cleanTitle = title.trim().replace(Regex("\\s+"), " ")
             if (cleanTitle.length < 4 || !(cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")) || !seen.add(cleanUrl)) return
