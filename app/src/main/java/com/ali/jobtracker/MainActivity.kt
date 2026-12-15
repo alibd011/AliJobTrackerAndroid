@@ -3273,7 +3273,7 @@ private fun showHome() {
                 val deadline = item.optString("applyDeadline", "উল্লেখ নেই")
                 val url = item.optString("url").trim()
                 val active = isApplicationDeadlineActive(deadline)
-                val category = categoryOf(item)
+                val category = JobCircularFilters.categoryOf(item)
                 val card = verticalCard().apply {
                     setPadding(dp(13), dp(12), dp(13), dp(12))
                     background = rounded(Color.WHITE, 15).apply {
