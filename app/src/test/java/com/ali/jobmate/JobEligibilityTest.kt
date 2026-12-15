@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+// Regression coverage for conservative circular eligibility parsing.
 class JobEligibilityTest {
     @Test fun parsesEnglishMaximumAge() {
         assertEquals(30, JobEligibility.extractMaximumAge("Maximum age limit is 30 years"))
