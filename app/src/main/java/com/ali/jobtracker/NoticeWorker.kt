@@ -134,7 +134,7 @@ class NoticeWorker(
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(
                     "${WORK_NAME}_immediate",
-                    ExistingWorkPolicy.KEEP,
+                    ExistingWorkPolicy.REPLACE,
                     request
                 )
         }
@@ -269,17 +269,10 @@ class NoticeWorker(
             refreshJobCircularCacheIfDue()
             val user = auth.currentUser
 
+            // If the account is not email-verified yet, keep monitoring the
+            // locally saved applications instead of silently skipping all checks.
             val localMode =
-                user == null || user.isAnonymous
-
-            if (
-                user != null &&
-                !user.isAnonymous &&
-                !user.isEmailVerified
-            ) {
-                Log.i(TAG, "Email verification required")
-                return Result.success()
-            }
+                user == null || user.isAnonymous || !user.isEmailVerified
 
             val applications: MutableList<MutableMap<String, Any>>
             val existingNotifications: MutableList<Map<String, Any>>
@@ -296,26 +289,24 @@ class NoticeWorker(
 
             if (localMode) {
                 applications = readLocalArray("applications").map { it.toMutableMap() }.toMutableList()
-                existingNotifications =
-                    readLocalArray("notifications").toMutableList()
+                existingNotifications = readLocalArray("notifications").toMutableList()
             } else {
-                val snapshot = Tasks.await(
-                    cloudDocument!!.get()
-                )
+                val snapshot = Tasks.await(cloudDocument!!.get())
+                val cloudApplications = if (snapshot.exists()) {
+                    snapshot.get("applications") as? List<Map<String, Any>> ?: emptyList()
+                } else emptyList()
+                val cloudNotifications = if (snapshot.exists()) {
+                    snapshot.get("notifications") as? List<Map<String, Any>> ?: emptyList()
+                } else emptyList()
 
-                if (!snapshot.exists()) {
-                    return Result.success()
-                }
-
-                applications =
-                    (snapshot.get("applications")
-                        as? List<Map<String, Any>>
-                        ?: emptyList()).map { it.toMutableMap() }.toMutableList()
-
-                existingNotifications =
-                    (snapshot.get("notifications")
-                        as? List<Map<String, Any>>
-                        ?: emptyList()).toMutableList()
+                // A newly saved application may still be only in local storage while
+                // cloud sync is pending. Do not silently skip its notice monitoring.
+                val localApplications = readLocalArray("applications")
+                val localNotifications = readLocalArray("notifications")
+                applications = (if (cloudApplications.isNotEmpty()) cloudApplications else localApplications)
+                    .map { it.toMutableMap() }.toMutableList()
+                existingNotifications = (if (cloudNotifications.isNotEmpty()) cloudNotifications else localNotifications)
+                    .toMutableList()
             }
 
             val knownKeys = mutableSetOf<String>()
