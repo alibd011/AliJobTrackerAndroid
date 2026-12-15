@@ -2322,7 +2322,7 @@ private fun showHome() {
             minHeight = (48 * resources.displayMetrics.density).toInt()
             visibility = View.GONE
         }
-        content.addView(saveProfileButton)
+        content.addView(saveProfileButton!!)
 
         content.addView(button("Delete Profile Details") {
             val user = auth.currentUser
