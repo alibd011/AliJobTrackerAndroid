@@ -15,6 +15,7 @@ class PostDesignationMatcherTest {
     @Test fun preschoolPostDoesNotMatchGenericNotice() {
         assertFalse(PostDesignationMatcher.matches("সহকারী শিক্ষক পদের লিখিত পরীক্ষার ফলাফল", "সহকারী শিক্ষক (প্রি-স্কুল)"))
         assertTrue(PostDesignationMatcher.matches("সহকারী শিক্ষক (প্রি-স্কুল) পদের লিখিত পরীক্ষার ফলাফল", "সহকারী শিক্ষক (প্রি-স্কুল)"))
+        assertTrue(PostDesignationMatcher.matches("Assistant Teacher Pre-School Written Result", "সহকারী শিক্ষক (প্রি-স্কুল)"))
     }
     @Test fun roleQualifiersPreventOverlappingMatches() {
         assertFalse(PostDesignationMatcher.matches("Senior Accountant written result", "Accountant"))
