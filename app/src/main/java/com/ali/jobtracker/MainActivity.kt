@@ -2922,7 +2922,6 @@ private fun showHome() {
         })
 
         // Compact search field with only the search icon; no duplicate Search heading.
- with a visible search icon, label and white rounded surface.
         val search = editField("").apply {
             hint = "Search by job"
             setSingleLine(true)
