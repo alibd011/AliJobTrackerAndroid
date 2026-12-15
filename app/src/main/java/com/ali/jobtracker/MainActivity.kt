@@ -134,7 +134,6 @@ private val red = Color.rgb(230, 55, 65)
             .putString("applications", array.toString())
             .apply()
 
-        saveCloudData()
         NoticeWorker.checkNow(this)
     // Refresh the circular feed automatically at app launch (maximum 6-hour cache age).
     refreshCircularCacheIfDue(force = true)
@@ -1344,8 +1343,7 @@ private fun showHome() {
         line.addView(button("Details &\nApply ↗") {
             val url = item.optString("url").trim()
             if (url.startsWith("https://") || url.startsWith("http://")) {
-                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                catch (_: Exception) { toast("এই লিংকটি খোলা যাচ্ছে না।") }
+                openApplicationUrl(url)
             } else toast("Original circular link is unavailable.")
         }.apply {
             textSize = 11f
@@ -2828,7 +2826,7 @@ private fun showHome() {
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 actions.addView(button("Details & Apply ↗") {
                     val link = item.optString("url")
-                    if (link.startsWith("http")) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                    if (link.startsWith("https://") || link.startsWith("http://")) openApplicationUrl(link)
                     else toast("Original circular link is unavailable.")
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 5 })
                 actions.addView(button("Remove") {
@@ -3306,8 +3304,7 @@ private fun showHome() {
                         .setNegativeButton("বন্ধ করুন", null)
                         .setPositiveButton(if (active) "Apply ↗" else "অফিসিয়াল লিংক ↗") { _, _ ->
                             if (url.startsWith("https://") || url.startsWith("http://")) {
-                                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                                catch (_: Exception) { toast("অফিসিয়াল লিংক খোলা যাচ্ছে না।") }
+                                openApplicationUrl(url)
                             } else toast("অফিসিয়াল লিংক পাওয়া যায়নি।")
                         }
                         .show()
@@ -4217,6 +4214,20 @@ private fun showHome() {
         })
     }
 
+    private fun openApplicationUrl(url: String) {
+        val parsed = try { Uri.parse(url) } catch (_: Exception) { null }
+        val host = parsed?.host?.lowercase(Locale.ROOT).orEmpty()
+        val isTeletalk = parsed?.scheme.equals("https", ignoreCase = true) &&
+            (host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd"))
+        if (isTeletalk) {
+            // Teletalk forms must open inside the app WebView for profile autofill to run.
+            openTeletalk(url)
+        } else {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            catch (_: Exception) { toast("অফিসিয়াল লিংক খোলা যাচ্ছে না।") }
+        }
+    }
+
     private fun openTeletalk(url: String) {
         // Keep one saved applicant profile; do not ask for separate Teletalk details.
         val browserHeader = LinearLayout(this).apply {
@@ -4289,54 +4300,185 @@ private fun showHome() {
 
     private fun fillTeletalkFields() {
         val p = profile()
-
         val values = JSONObject()
-
-        values.put("name", p.optString("name"))
-        values.put("banglaName", p.optString("banglaName"))
-        values.put("father", p.optString("father"))
-        values.put("mother", p.optString("mother"))
-        values.put("dob", p.optString("dob"))
-        values.put("mobile", p.optString("mobile"))
-        values.put("email", p.optString("email"))
-        values.put("nid", p.optString("nid"))
-        values.put("presentAddress", p.optString("presentAddress"))
-        values.put("permanentAddress", p.optString("permanentAddress"))
+        val profileKeys = listOf(
+            "name", "banglaName", "gender", "father", "mother", "dob",
+            "mobile", "confirmMobile", "emergencyContact", "email", "nid",
+            "birthRegistration", "passport", "placeOfBirth", "nationality",
+            "religion", "maritalStatus", "spouseName", "quota", "departmentalStatus",
+            "presentCareOf", "presentVillage", "presentDistrict", "presentUpazila",
+            "presentPostOffice", "presentPostCode", "presentAddress",
+            "permanentCareOf", "permanentVillage", "permanentDistrict",
+            "permanentUpazila", "permanentPostOffice", "permanentPostCode",
+            "permanentAddress", "professionalQualification", "organizationName",
+            "designation", "employmentPeriod", "experienceDescription",
+            "computerSkills", "drivingLicense", "training", "languages",
+            "professionalExperience"
+        )
+        profileKeys.forEach { key -> values.put(key, p.optString(key)) }
+        values.put("education", p.optJSONArray("education") ?: JSONArray())
 
         val script = """
             (function() {
                 const data = ${values.toString()};
-                const fields = document.querySelectorAll('input, textarea');
-
-                fields.forEach(function(field) {
-                    const labelText = (
-                        (field.name || '') + ' ' +
-                        (field.id || '') + ' ' +
-                        (field.placeholder || '')
-                    ).toLowerCase();
-
-                    let value = null;
-
-                    if (labelText.includes('father')) value = data.father;
-                    else if (labelText.includes('mother')) value = data.mother;
-                    else if (labelText.includes('mobile')) value = data.mobile;
-                    else if (labelText.includes('email')) value = data.email;
-                    else if (labelText.includes('birth') || labelText.includes('dob')) value = data.dob;
-                    else if (labelText.includes('nid')) value = data.nid;
-                    else if (labelText.includes('bangla')) value = data.banglaName;
-                    else if (labelText.includes('name')) value = data.name;
-                    else if (labelText.includes('address')) value = data.presentAddress;
-
-                    if (value && !field.value) {
-                        field.value = value;
-                        field.dispatchEvent(new Event('input', {bubbles:true}));
-                        field.dispatchEvent(new Event('change', {bubbles:true}));
-                    }
-                });
+                window.__aliJobmateFill = function() {
+                    const norm = value => String(value || '').toLowerCase()
+                        .replace(/[^\p{L}\p{N}]/gu, '');
+                    const readText = el => {
+                        const parts = [
+                            el.name, el.id, el.getAttribute('placeholder'),
+                            el.getAttribute('aria-label'), el.getAttribute('title'),
+                            el.getAttribute('autocomplete')
+                        ];
+                        if (el.labels) Array.from(el.labels).forEach(x => parts.push(x.innerText));
+                        const label = el.closest('label');
+                        if (label) parts.push(label.innerText);
+                        const prev = el.previousElementSibling;
+                        if (prev) parts.push(prev.innerText);
+                        const parent = el.parentElement;
+                        if (parent && parent.children.length <= 3) parts.push((parent.innerText || '').slice(0, 100));
+                        return norm(parts.filter(Boolean).join(' '));
+                    };
+                    const profileMap = [
+                        [['fathersname','fathername','father','পিতারনাম','পিতার'], 'father'],
+                        [['mothersname','mothername','mother','মাতারনাম','মাতার'], 'mother'],
+                        [['birthregistration','birthreg','জন্মনিবন্ধন'], 'birthRegistration'],
+                        [['passport'], 'passport'],
+                        [['emergencycontact'], 'emergencyContact'],
+                        [['confirmmobile','confirmmobilenumber','retypemobile'], 'confirmMobile'],
+                        [['mobile','mobileno','phone','contactnumber','মোবাইল','ফোন'], 'mobile'],
+                        [['email','ইমেইল'], 'email'],
+                        [['dateofbirth','birthdate','dob','জন্মতারিখ'], 'dob'],
+                        [['nationalid','nid','জাতীয়পরিচয়','জাতীয়পরিচয়'], 'nid'],
+                        [['banglaname','namebangla','নামবাংলা'], 'banglaName'],
+                        [['gender','লিঙ্গ'], 'gender'],
+                        [['nationality','জাতীয়তা','জাতীয়তা'], 'nationality'],
+                        [['religion','ধর্ম'], 'religion'],
+                        [['maritalstatus','বৈবাহিক'], 'maritalStatus'],
+                        [['spousename'], 'spouseName'],
+                        [['placeofbirth'], 'placeOfBirth'],
+                        [['quota','কোটা'], 'quota'],
+                        [['departmentalcandidate','departmentalstatus'], 'departmentalStatus'],
+                        [['permanentcareof'], 'permanentCareOf'],
+                        [['permanentvillage','permanentroad','permanenthouse'], 'permanentVillage'],
+                        [['permanentdistrict'], 'permanentDistrict'],
+                        [['permanentupazila','permanentthana'], 'permanentUpazila'],
+                        [['permanentpostoffice'], 'permanentPostOffice'],
+                        [['permanentpostcode','permanentpostal'], 'permanentPostCode'],
+                        [['permanentaddress','স্থায়ীঠিকানা','স্থায়ীঠিকানা'], 'permanentAddress'],
+                        [['presentcareof'], 'presentCareOf'],
+                        [['presentvillage','presentroad','presenthouse'], 'presentVillage'],
+                        [['presentdistrict'], 'presentDistrict'],
+                        [['presentupazila','presentthana'], 'presentUpazila'],
+                        [['presentpostoffice'], 'presentPostOffice'],
+                        [['presentpostcode','presentpostal'], 'presentPostCode'],
+                        [['presentaddress','বর্তমানঠিকানা'], 'presentAddress'],
+                        [['professionalqualification'], 'professionalQualification'],
+                        [['organizationname','employer'], 'organizationName'],
+                        [['designation','jobtitle'], 'designation'],
+                        [['employmentperiod'], 'employmentPeriod'],
+                        [['experiencedescription'], 'experienceDescription'],
+                        [['computerskills'], 'computerSkills'],
+                        [['drivinglicense'], 'drivingLicense'],
+                        [['training','certification'], 'training'],
+                        [['languages'], 'languages'],
+                        [['professionalexperience'], 'professionalExperience'],
+                        [['applicantname','candidatename','fullname','englishname','প্রার্থীরনাম','আবেদনকারীরনাম'], 'name']
+                    ];
+                    const education = Array.isArray(data.education) ? data.education : [];
+                    const chooseEducation = meta => {
+                        if (!education.length) return null;
+                        const wanted = meta.includes('hsc') ? ['hsc'] :
+                            (meta.includes('ssc') ? ['ssc'] :
+                            (meta.includes('honours') ? ['honours','bachelor'] :
+                            (meta.includes('masters') ? ['masters','master'] : [])));
+                        if (wanted.length) {
+                            const found = education.find(x => wanted.some(k => norm(x.degree).includes(k)));
+                            if (found) return found;
+                        }
+                        return education[education.length - 1];
+                    };
+                    const setValue = (el, value) => {
+                        if (value === undefined || value === null || String(value).trim() === '') return false;
+                        if (el.disabled || el.readOnly) return false;
+                        const tag = el.tagName.toLowerCase();
+                        if (tag === 'select') {
+                            const wanted = norm(value);
+                            const option = Array.from(el.options).find(o =>
+                                norm(o.value) === wanted || norm(o.textContent) === wanted ||
+                                (wanted.length > 2 && (norm(o.textContent).includes(wanted) || wanted.includes(norm(o.textContent))))
+                            );
+                            if (!option) return false;
+                            el.value = option.value;
+                        } else {
+                            let finalValue = String(value);
+                            if (el.type === 'date' && /^\d{2}-\d{2}-\d{4}$/.test(finalValue)) {
+                                const [d,m,y] = finalValue.split('-'); finalValue = y + '-' + m + '-' + d;
+                            }
+                            const proto = tag === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+                            const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+                            if (setter) setter.call(el, finalValue); else el.value = finalValue;
+                        }
+                        el.dispatchEvent(new Event('input', {bubbles:true}));
+                        el.dispatchEvent(new Event('change', {bubbles:true}));
+                        el.dispatchEvent(new Event('blur', {bubbles:true}));
+                        return true;
+                    };
+                    let filled = 0;
+                    const fields = document.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=file]):not([type=submit]):not([type=button]), textarea, select');
+                    fields.forEach(el => {
+                        if (el.type === 'checkbox' || el.type === 'radio') return;
+                        if (el.tagName.toLowerCase() !== 'select' && String(el.value || '').trim()) return;
+                        const meta = readText(el);
+                        let key = null;
+                        for (const [tokens, candidate] of profileMap) {
+                            if (tokens.some(token => meta.includes(norm(token)))) { key = candidate; break; }
+                        }
+                        let value = key ? data[key] : '';
+                        if (!value && meta.includes('address')) {
+                            value = meta.includes('permanent') ? data.permanentAddress : data.presentAddress;
+                        }
+                        if (!value && (meta.includes('examination') || meta.includes('degree') || meta.includes('পরীক্ষা'))) {
+                            value = chooseEducation(meta)?.degree || '';
+                        } else if (!value && (meta.includes('institute') || meta.includes('institution') || meta.includes('শিক্ষাপ্রতিষ্ঠান'))) {
+                            value = chooseEducation(meta)?.institute || '';
+                        } else if (!value && meta.includes('board')) {
+                            value = chooseEducation(meta)?.board || '';
+                        } else if (!value && (meta.includes('group') || meta.includes('বিভাগ'))) {
+                            value = chooseEducation(meta)?.group || '';
+                        } else if (!value && meta.includes('subject')) {
+                            value = chooseEducation(meta)?.subject || '';
+                        } else if (!value && (meta.includes('passingyear') || meta.includes('yearofpassing'))) {
+                            value = chooseEducation(meta)?.year || '';
+                        } else if (!value && (meta.includes('result') || meta.includes('gpa') || meta.includes('cgpa'))) {
+                            value = chooseEducation(meta)?.result || '';
+                        }
+                        if (value && setValue(el, value)) filled++;
+                    });
+                    return filled;
+                };
+                return window.__aliJobmateFill();
             })();
-        """.trimIndent()
+        """.trimIndent().replace("__ALI_PROFILE_JSON__", "$"+"{values.toString()}")
 
-        webView?.evaluateJavascript(script, null)
+        webView?.evaluateJavascript(script) { result ->
+            val count = result?.trim('"')?.toIntOrNull() ?: 0
+            if (count > 0) toast("Auto Fill: $count টি field পূরণ হয়েছে। সব তথ্য যাচাই করুন।")
+        }
+        webView?.evaluateJavascript(
+            """
+                (function() {
+                    if (window.__aliJobmateFillTimer) clearInterval(window.__aliJobmateFillTimer);
+                    let attempts = 0;
+                    window.__aliJobmateFillTimer = setInterval(function() {
+                        attempts++;
+                        if (window.__aliJobmateFill) window.__aliJobmateFill();
+                        if (attempts >= 15) clearInterval(window.__aliJobmateFillTimer);
+                    }, 900);
+                })();
+            """.trimIndent(),
+            null
+        )
     }
 
     // --------------------------------------------------
