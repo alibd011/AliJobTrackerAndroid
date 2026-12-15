@@ -299,14 +299,39 @@ class NoticeWorker(
                     snapshot.get("notifications") as? List<Map<String, Any>> ?: emptyList()
                 } else emptyList()
 
-                // A newly saved application may still be only in local storage while
-                // cloud sync is pending. Do not silently skip its notice monitoring.
+                // Merge cloud and local copies instead of choosing one. A just-saved
+                // application can be in SharedPreferences while its Firestore write is
+                // still pending; choosing a non-empty cloud list would silently skip it.
                 val localApplications = readLocalArray("applications")
                 val localNotifications = readLocalArray("notifications")
-                applications = (if (cloudApplications.isNotEmpty()) cloudApplications else localApplications)
+
+                fun applicationKey(item: Map<String, Any>): String {
+                    return item["applicationId"]?.toString()?.takeIf { it.isNotBlank() }
+                        ?: listOf(
+                            item["createdAt"]?.toString().orEmpty(),
+                            item["organization"]?.toString().orEmpty(),
+                            item["post"]?.toString().orEmpty(),
+                            item["url"]?.toString().orEmpty()
+                        ).joinToString("|")
+                }
+                val mergedApplications = linkedMapOf<String, Map<String, Any>>()
+                cloudApplications.forEach { mergedApplications[applicationKey(it)] = it }
+                // Local wins for matching IDs because it may contain the latest edit.
+                localApplications.forEach { mergedApplications[applicationKey(it)] = it }
+                applications = mergedApplications.values
                     .map { it.toMutableMap() }.toMutableList()
-                existingNotifications = (if (cloudNotifications.isNotEmpty()) cloudNotifications else localNotifications)
-                    .toMutableList()
+
+                fun notificationKey(item: Map<String, Any>): String {
+                    return listOf(
+                        item["applicationId"]?.toString().orEmpty(),
+                        item["url"]?.toString().orEmpty(),
+                        item["type"]?.toString().orEmpty()
+                    ).joinToString("|")
+                }
+                val mergedNotifications = linkedMapOf<String, Map<String, Any>>()
+                cloudNotifications.forEach { mergedNotifications[notificationKey(it)] = it }
+                localNotifications.forEach { mergedNotifications[notificationKey(it)] = it }
+                existingNotifications = mergedNotifications.values.toMutableList()
             }
 
             val knownKeys = mutableSetOf<String>()
@@ -374,7 +399,7 @@ class NoticeWorker(
                         post = post,
                         roll = roll,
                         applicationDate = appliedDate,
-                        requireOrganization = false
+                        requireOrganization = true
                     )
 
                     for (notice in notices) {
@@ -425,10 +450,13 @@ class NoticeWorker(
                 combined.addAll(newNotifications)
                 combined.addAll(existingNotifications)
 
-                if (localMode) {
-                    saveLocalArray("notifications", combined)
-                    if (applicationsChanged) saveLocalArray("applications", applications)
-                } else {
+                // Always mirror worker results locally as well as to Firestore.
+                // The app's Notice Center and dashboard read SharedPreferences; without
+                // this mirror cloud users can receive a push alert but see no new notice.
+                saveLocalArray("notifications", combined)
+                if (applicationsChanged) saveLocalArray("applications", applications)
+
+                if (!localMode) {
                     val updates = mutableMapOf<String, Any>("notifications" to combined)
                     if (applicationsChanged) updates["applications"] = applications
                     Tasks.await(cloudDocument!!.set(updates, SetOptions.merge()))
@@ -444,8 +472,11 @@ class NoticeWorker(
             }
 
             if (applicationsChanged && newNotifications.isEmpty()) {
-                if (localMode) saveLocalArray("applications", applications)
-                else Tasks.await(cloudDocument!!.set(mapOf("applications" to applications), SetOptions.merge()))
+                // Keep the local copy in sync even for signed-in users.
+                saveLocalArray("applications", applications)
+                if (!localMode) {
+                    Tasks.await(cloudDocument!!.set(mapOf("applications" to applications), SetOptions.merge()))
+                }
             }
 
             Result.success()
@@ -610,20 +641,26 @@ class NoticeWorker(
             val normalizedOrganization = normalize(organization)
 
             fun organizationMatches(text: String): Boolean {
-                return !requireOrganization || (normalizedOrganization.isNotBlank() &&
-                    normalize(text).contains(normalizedOrganization))
+                if (!requireOrganization) return true
+                if (normalizedOrganization.isBlank()) return false
+                // The institution name may be in the page header rather than repeated
+                // in every notice row. Accept an exact institution match from either
+                // the current official page or this individual row.
+                return normalize(text).contains(normalizedOrganization) ||
+                    normalize(pageText).contains(normalizedOrganization)
             }
 
             fun addMatchedNotice(titleText: String, contextText: String, targetUrl: String, date: Date?) {
                 val publishedDate = date ?: pagePublishedDate ?: return
                 if (publishedDate.before(applicationDate)) return
                 if (!organizationMatches(contextText)) return
-                // Prefer the notice heading itself. Use surrounding text only when
-                // the website exposes no usable heading (for example image-only rows).
+                // The post name and the recruitment stage are often split between
+                // the row heading and its context (e.g. heading says "Written result"
+                // while the row text identifies the post). Match the combined row,
+                // not just the clickable label. Keep the post phrase requirement strict.
                 val heading = titleText.trim()
-                val headingMatched = heading.isNotBlank() && matchesPostAndResult(heading, post)
-                val fallbackMatched = heading.isBlank() && matchesPostAndResult(contextText, post)
-                if (!headingMatched && !fallbackMatched) return
+                val searchableNoticeText = "$heading $contextText"
+                if (!matchesPostAndResult(searchableNoticeText, post)) return
                 val cleanTitle = titleText.replace(Regex("\\s+"), " ").trim().take(160)
                     .ifBlank { "$post - ফলাফল প্রকাশ" }
                 val noticeType = classifyNotice(titleText, contextText)
@@ -637,7 +674,7 @@ class NoticeWorker(
             }
 
             // Check the detail page title itself.
-            if (matchesPostAndResult(document.title(), post)) {
+            if (matchesPostAndResult("${document.title()} $pageText", post)) {
                 addMatchedNotice(document.title(), pageText, pageUrl, pagePublishedDate)
             }
 
@@ -649,14 +686,19 @@ class NoticeWorker(
                 var rowText = link.text() + " " + link.attr("title") + " " +
                     link.attr("aria-label") + " " + href
                 var rowTitle = ""
-                var ancestor = link.parent()
-                repeat(3) {
-                    if (ancestor != null) {
-                        val ancestorText = ancestor.text()
-                        rowText += " " + ancestorText
-                        if (ancestorText.length > rowTitle.length) rowTitle = ancestorText
-                        ancestor = ancestor.parent()
-                    }
+                // Prefer a single notice row/card. Walking up to a whole table can
+                // mix several vacancies and incorrectly attach another post's notice.
+                val rowContainer = link.parents().firstOrNull {
+                    it.tagName() == "tr" || it.tagName() == "li" ||
+                        it.tagName() == "article" ||
+                        it.classNames().any { name ->
+                            name.contains("notice", true) || name.contains("news", true) ||
+                                name.contains("item", true) || name.contains("post", true)
+                        }
+                } ?: link.parent()
+                if (rowContainer != null) {
+                    rowText += " " + rowContainer.text()
+                    rowTitle = rowContainer.text()
                 }
                 rowText += " " + link.select("img[alt]").joinToString(" ") { it.attr("alt") }
                 val headingCandidates = listOf(
@@ -670,7 +712,7 @@ class NoticeWorker(
                 // clickable file link only as "View" or "Download".
                 val linkHeading = headingCandidates.firstOrNull {
                     matchesPostAndResult(it, post)
-                } ?: headingCandidates.firstOrNull().orEmpty()
+                } ?: rowTitle.trim().ifBlank { headingCandidates.firstOrNull().orEmpty() }
                 if (matchesPostAndResult(linkHeading, post) && organizationMatches(rowText)) {
                     addMatchedNotice(
                         linkHeading,
@@ -759,9 +801,21 @@ class NoticeWorker(
                     continue
                 }
 
+                // "View", "Details" and icon-only links are common on official
+                // notice boards. Include their nearest row/card text when deciding
+                // which detail pages to follow.
+                val linkContext = link.parents().firstOrNull {
+                    it.tagName() == "tr" || it.tagName() == "li" ||
+                        it.tagName() == "article" ||
+                        it.classNames().any { name ->
+                            name.contains("notice", true) || name.contains("news", true) ||
+                                name.contains("item", true) || name.contains("post", true)
+                        }
+                }?.text().orEmpty()
                 val relevant = keywords.any { keyword ->
                     linkText.contains(keyword) ||
-                    linkUrl.contains(keyword)
+                    linkUrl.contains(keyword) ||
+                    linkContext.contains(keyword, ignoreCase = true)
                 }
 
                 if (relevant && queue.size < 20) {
