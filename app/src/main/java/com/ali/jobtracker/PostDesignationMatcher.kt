@@ -25,7 +25,7 @@ internal object PostDesignationMatcher {
 
     private fun normalize(value: String): String =
         value.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
 
@@ -40,7 +40,6 @@ internal object PostDesignationMatcher {
         val terms = mutableListOf(normalizedPost)
         if (isGenericAssistantTeacher) {
             terms.add("assistant teacher")
-            terms.add("assistant teachers")
             // Guard immediately following role qualifiers explicitly. This
             // prevents generic Assistant Teacher from inheriting a specialized
             // primary/secondary/preschool designation.
