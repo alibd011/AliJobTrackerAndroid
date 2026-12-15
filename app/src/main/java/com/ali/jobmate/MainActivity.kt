@@ -3932,8 +3932,8 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showJobCirculars() {
-        heading("চাকরির সার্কুলার")
-        paragraph("চলমান ও প্রকাশিত চাকরির বিজ্ঞপ্তি খুঁজুন, যোগ্যতা যাচাই করুন এবং অফিসিয়াল লিংক থেকে আবেদন করুন।")
+        heading("Find Your Job 💼")
+        paragraph("চাকরি খুঁজুন, ক্যাটাগরি অনুযায়ী Filter করুন, যোগ্যতা যাচাই করুন এবং অফিসিয়াল লিংক থেকে আবেদন করুন.")
 
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -3945,6 +3945,7 @@ private fun showHome() {
         }
         content.addView(search)
 
+        heading("Job Categories")
         val categoryScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
         }
@@ -3962,6 +3963,7 @@ private fun showHome() {
             isChecked = prefs.getBoolean("only_eligible_jobs", false)
         }
         content.addView(onlyEligible)
+        heading("Live Job Circulars")
         val status = label("সার্কুলার লোড হচ্ছে...", 12f, muted, false)
         content.addView(status)
 
@@ -4071,7 +4073,7 @@ private fun showHome() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                actions.addView(button("বিস্তারিত") {
+                actions.addView(button("Details & Apply ↗") {
                     val details = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(18), dp(8), dp(18), dp(4))
