@@ -2455,7 +2455,9 @@ private fun showHome() {
         ).mapNotNull { (caption, key) ->
             record.optString(key).takeIf { it.isNotBlank() }?.let { "$caption: $it" }
         }
-        box.addView(label(if (details.isEmpty()) "No details added yet" else details.joinToString("\n"), 13f, muted, false))
+        val detailText = label(if (details.isEmpty()) "No details added yet" else details.joinToString("\n"), 14f, muted, false)
+        detailText.setLineSpacing((5 * resources.displayMetrics.density), 1.0f)
+        box.addView(detailText)
         container.addView(box, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = (10 * resources.displayMetrics.density).toInt()
         })
@@ -2483,22 +2485,52 @@ private fun showHome() {
         val degree = spinner(degreeOptions, record.optString("degree"))
         val institute = editField("Institute / School / College / University").apply { setText(record.optString("institute")) }
         panel.addView(institute)
-        addTitle("Board / University")
-        val board = editField("Board / University").apply { setText(record.optString("board")) }
-        panel.addView(board)
+        addTitle("Board")
+        val boardOptions = listOf(
+            "Select Board", "Barishal", "Chattogram", "Cumilla", "Dhaka",
+            "Dinajpur", "Jashore", "Mymensingh", "Rajshahi", "Sylhet",
+            "Madrasah", "Technical"
+        )
+        val boardContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val board = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, boardOptions)
+            val savedBoardIndex = boardOptions.indexOf(record.optString("board"))
+            setSelection(if (savedBoardIndex >= 0) savedBoardIndex else 0)
+        }
+        val boardOther = editField("Board / University").apply { setText(record.optString("board")) }
+        boardContainer.addView(board, LinearLayout.LayoutParams(-1, (50 * resources.displayMetrics.density).toInt()))
+        boardContainer.addView(boardOther)
+        panel.addView(boardContainer)
+        fun isSchoolExam(value: String) = value.startsWith("JSC") || value.startsWith("SSC") || value.startsWith("HSC")
+        fun updateBoardInput(value: String) {
+            val schoolExam = isSchoolExam(value)
+            board.visibility = if (schoolExam) View.VISIBLE else View.GONE
+            boardOther.visibility = if (schoolExam) View.GONE else View.VISIBLE
+            if (!schoolExam && boardOther.text.isNullOrBlank()) boardOther.setText(record.optString("board"))
+        }
+        updateBoardInput(degree.selectedItem?.toString().orEmpty())
+        degree.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateBoardInput(degreeOptions[position])
+            }
+        }
         addTitle("Group / Subject")
         val subject = editField("Group / Subject").apply { setText(record.optString("subject")) }
         panel.addView(subject)
         addTitle("Passing Year")
         val years = listOf("Select passing year") + (2000..2050).map { it.toString() }
         val year = spinner(years, record.optString("year"))
+        addTitle("Result")
         val result = editField("GPA / CGPA / Result").apply { setText(record.optString("result")) }
         panel.addView(result)
+        addTitle("Roll")
         val roll = editField("Roll Number").apply {
             setText(record.optString("roll"))
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
         }
         panel.addView(roll)
+        addTitle("Registration")
         val registration = editField("Registration Number").apply {
             setText(record.optString("registration"))
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -2525,7 +2557,12 @@ private fun showHome() {
                 }
                 record.put("degree", selectedDegree)
                 record.put("institute", institute.text.toString().trim())
-                record.put("board", board.text.toString().trim())
+                val selectedBoard = if (isSchoolExam(selectedDegree)) {
+                    board.selectedItem?.toString().orEmpty().takeIf { it != boardOptions.first() }.orEmpty()
+                } else {
+                    boardOther.text.toString().trim()
+                }
+                record.put("board", selectedBoard)
                 record.put("subject", subject.text.toString().trim())
                 record.put("year", selectedYear)
                 record.put("result", result.text.toString().trim())
