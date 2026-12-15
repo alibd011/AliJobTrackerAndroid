@@ -4554,6 +4554,7 @@ private fun showHome() {
                         return true;
                     };
                     let filled = 0;
+                    const missing = [];
                     const fields = document.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=file]):not([type=submit]):not([type=button]), textarea, select');
                     fields.forEach(el => {
                         if (el.type === 'checkbox' || el.type === 'radio') return;
@@ -4565,39 +4566,62 @@ private fun showHome() {
                             if (tokens.some(token => meta.includes(norm(token)))) { key = candidate; break; }
                         }
                         let value = key ? data[key] : '';
+                        let recognized = !!key;
                         if (!value && meta.includes('address')) {
+                            recognized = true;
                             value = meta.includes('permanent') ? data.permanentAddress : data.presentAddress;
                         }
                         if (!value && (meta.includes('examination') || meta.includes('degree') || meta.includes('পরীক্ষা'))) {
+                            recognized = true;
                             value = chooseEducation(meta)?.degree || '';
                         } else if (!value && (meta.includes('institute') || meta.includes('institution') || meta.includes('শিক্ষাপ্রতিষ্ঠান'))) {
+                            recognized = true;
                             value = chooseEducation(meta)?.institute || '';
                         } else if (!value && meta.includes('board')) {
+                            recognized = true;
                             value = chooseEducation(meta)?.board || '';
                         } else if (!value && (meta.includes('group') || meta.includes('বিভাগ'))) {
-                            value = chooseEducation(meta)?.group || '';
+                            recognized = true;
+                            value = chooseEducation(meta)?.subject || '';
                         } else if (!value && meta.includes('subject')) {
+                            recognized = true;
                             value = chooseEducation(meta)?.subject || '';
                         } else if (!value && (meta.includes('passingyear') || meta.includes('yearofpassing'))) {
+                            recognized = true;
                             value = chooseEducation(meta)?.year || '';
                         } else if (!value && (meta.includes('result') || meta.includes('gpa') || meta.includes('cgpa'))) {
+                            recognized = true;
                             value = chooseEducation(meta)?.result || '';
                         }
                         if (value && setValue(el, value)) filled++;
+                        else if (recognized && !String(el.value || '').trim()) missing.push(key || meta.slice(0, 50));
                     });
-                    return filled;
+                    return filled + '|' + Array.from(new Set(missing)).join(',');
                 };
                 return window.__aliJobmateFill();
             })();
         """.trimIndent().replace("__ALI_PROFILE_JSON__", "$"+"{values.toString()}")
 
         webView?.evaluateJavascript(script) { result ->
-            val count = result?.trim('"')?.toIntOrNull() ?: 0
-            if (count > 0) {
-                toast("Auto Fill: $count টি field পূরণ হয়েছে। সব তথ্য যাচাই করুন; ছবি/স্বাক্ষর, CAPTCHA ও OTP নিজে দিন।")
-            } else {
-                toast("কোনো field মেলেনি। এই Teletalk form-এ তথ্য হাতে পূরণ করে যাচাই করুন।")
+            val parts = result?.trim('"')?.split("|") ?: emptyList()
+            val count = parts.getOrNull(0)?.toIntOrNull() ?: 0
+            val missing = parts.getOrNull(1)?.split(",")?.filter { it.isNotBlank() }?.distinct().orEmpty()
+            val summary = buildString {
+                append("স্বয়ংক্রিয়ভাবে পূরণ হয়েছে: ")
+                append(count)
+                append("টি field.")
+                if (missing.isNotEmpty()) {
+                    append("\n\nপ্রোফাইলে অনুপস্থিত বা মেলেনি এমন তথ্য:")
+                    append("\n")
+                    append(missing.joinToString("\n") { "• " + it })
+                }
+                append("\n\nছবি/স্বাক্ষর, CAPTCHA ও OTP নিজে পূরণ করুন। Submit করার আগে সব তথ্য যাচাই করুন।")
             }
+            AlertDialog.Builder(this)
+                .setTitle("Teletalk Autofill Summary")
+                .setMessage(summary)
+                .setPositiveButton("ঠিক আছে", null)
+                .show()
         }
         webView?.evaluateJavascript(
             """
