@@ -144,7 +144,7 @@ private val red = Color.rgb(230, 55, 65)
         saveCloudData()
         NoticeWorker.checkNow(this)
     // Refresh the circular feed automatically at app launch (maximum 6-hour cache age).
-    refreshCircularCacheIfDue()
+    refreshCircularCacheIfDue(force = true)
     }
 
     private fun notices(): JSONArray {
@@ -3319,6 +3319,7 @@ private fun showHome() {
 
     private fun loadJobCirculars(force: Boolean) {
         if (currentPage == "Job Circulars") showPage("Job Circulars")
+        refreshCircularCacheIfDue(force = force)
     }
 
     private fun fetchLatestJobCirculars(): JSONArray {
