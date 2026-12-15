@@ -1197,7 +1197,10 @@ root.addView(header)
         val swipeRefresh = SwipeRefreshLayout(this).apply {
             setColorSchemeColors(navy, navyLight)
             setOnRefreshListener {
-                if (auth.currentUser != null && auth.currentUser?.isEmailVerified == true) {
+                if (page == "Job Circulars") {
+                    loadJobCirculars(true)
+                    isRefreshing = false
+                } else if (auth.currentUser != null && auth.currentUser?.isEmailVerified == true) {
                     syncCloudData {
                         isRefreshing = false
                         showPage(page)
@@ -3376,20 +3379,13 @@ private fun showHome() {
         }
         content.addView(search)
 
-        val statusRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
         val categoryScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
         }
         val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val statusNames = listOf("চলমান", "সব সার্কুলার")
         val categoryNames = listOf("সব", "সরকারি", "আধা সরকারি", "স্বায়ত্তশাসিত", "ব্যাংক", "বেসরকারি")
-        var selectedStatus = "চলমান"
         var selectedCategory = "সব"
         var selectedQuickFilter = "সব"
-        val statusViews = linkedMapOf<String, TextView>()
         val categoryViews = linkedMapOf<String, TextView>()
         val quickViews = linkedMapOf<String, TextView>()
         val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -3409,7 +3405,6 @@ private fun showHome() {
                 .filter { item ->
                     val deadline = item.optString("applyDeadline")
                     val active = isApplicationDeadlineActive(deadline)
-                    val statusMatch = selectedStatus == "সব সার্কুলার" || active
                     val categoryMatch = selectedCategory == "সব" || JobCircularFilters.categoryOf(item) == selectedCategory
                     val searchable = (item.optString("title") + " " + item.optString("details") + " " + item.optString("source")).lowercase(Locale.ROOT)
                     val queryMatch = query.isBlank() || searchable.contains(query)
@@ -3421,7 +3416,7 @@ private fun showHome() {
                         }
                         else -> true
                     }
-                    statusMatch && categoryMatch && queryMatch && quickMatch
+                    categoryMatch && queryMatch && quickMatch
                 }
                 .sortedWith(compareByDescending<JSONObject> { isApplicationDeadlineActive(it.optString("applyDeadline")) }
                     .thenByDescending { parseCircularDate(it.optString("publishedDate"))?.time ?: 0L })
@@ -3536,32 +3531,13 @@ private fun showHome() {
         }
 
 
-        statusNames.forEach { name ->
-            val chip = TextView(this).apply {
-                text = name
-                gravity = Gravity.CENTER
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                setOnClickListener {
-                    selectedStatus = name
-                    statusViews.forEach { (key, view) -> styleChip(view, key == selectedStatus) }
-                    renderFromCache()
-                }
-            }
-            statusViews[name] = chip
-            statusRow.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        }
-        statusViews.forEach { (key, view) -> styleChip(view, key == selectedStatus) }
-        content.addView(statusRow)
-
         categoryNames.forEach { name ->
             val chip = TextView(this).apply {
                 text = name
                 gravity = Gravity.CENTER
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(13), dp(10), dp(13), dp(10))
+                setPadding(dp(11), dp(6), dp(11), dp(6))
                 setOnClickListener {
                     selectedCategory = name
                     categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
@@ -3575,6 +3551,11 @@ private fun showHome() {
         categoryScroll.addView(categoryRow)
         content.addView(categoryScroll)
 
+        val sortLabel = label("সার্কুলার সাজান:", 11f, muted, true).apply {
+            setPadding(dp(2), dp(5), 0, dp(2))
+        }
+        content.addView(sortLabel)
+
         val quickRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -3584,7 +3565,7 @@ private fun showHome() {
                 text = name
                 gravity = Gravity.CENTER
                 textSize = 11f
-                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setPadding(dp(10), dp(6), dp(10), dp(6))
                 setOnClickListener {
                     selectedQuickFilter = name
                     quickViews.forEach { (key, view) -> styleChip(view, key == selectedQuickFilter) }
@@ -3597,15 +3578,6 @@ private fun showHome() {
         quickViews.forEach { (key, view) -> styleChip(view, key == selectedQuickFilter) }
         content.addView(quickRow)
 
-        content.addView(button("↻  সার্কুলার Refresh করুন") {
-            status.text = "নতুন সার্কুলার খোঁজা হচ্ছে..."
-            loadJobCirculars(true)
-        }.apply {
-            textSize = 13f
-            minHeight = dp(44)
-            setTextColor(Color.rgb(28, 95, 165))
-            background = rounded(Color.rgb(228, 240, 255), 12)
-        })
         content.addView(listContainer)
 
         search.addTextChangedListener(object : android.text.TextWatcher {
