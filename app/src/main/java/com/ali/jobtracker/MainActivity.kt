@@ -3168,16 +3168,13 @@ private fun showHome() {
 
     private fun showJobCirculars() {
         heading("Latest Job Circulars")
-        paragraph("Latest listings collected from Teletalk, BPSC and Bdjobs. Open each item to read the original notice.")
 
-        val refreshButton = button("↻  Refresh Circulars") {
+        content.addView(button("↻  Refresh Circulars") {
             loadJobCirculars(true)
-        }
-        content.addView(refreshButton)
+        })
 
-        val status = label("Loading latest circulars...", 12f, muted, false)
+        val status = label("Checking active application deadlines...", 12f, muted, false)
         content.addView(status)
-
         val listContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -3185,36 +3182,60 @@ private fun showHome() {
 
         fun render(items: JSONArray) {
             listContainer.removeAllViews()
-            if (items.length() == 0) {
-                listContainer.addView(label(
-                    "No circulars could be loaded right now. Please refresh or check the source websites.",
-                    13f, muted, false
-                ))
-                return
-            }
+            var shown = 0
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
+                val deadline = item.optString("applyDeadline")
+                if (!isApplicationDeadlineActive(deadline)) continue
+                shown++
+
                 val card = verticalCard().apply {
-                    setPadding(14, 14, 14, 14)
-                    background = rounded(Color.WHITE, 14).apply {
+                    setPadding(10, 10, 10, 10)
+                    background = rounded(Color.WHITE, 12).apply {
                         setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(218, 230, 246))
                     }
                 }
-                card.addView(label(item.optString("title"), 15f, ink, true))
-                val meta = listOf(item.optString("source"), item.optString("date"))
-                    .filter { it.isNotBlank() }.joinToString("  •  ")
-                if (meta.isNotBlank()) card.addView(label(meta, 11f, muted, false))
-                val details = item.optString("details")
-                if (details.isNotBlank()) card.addView(label(details, 12f, ink, false))
-                card.addView(button("View Original Circular  ↗") {
-                    val link = item.optString("url")
-                    if (link.startsWith("https://")) {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                    } else {
-                        toast("Original circular link is unavailable.")
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                val titleView = label(item.optString("title"), 15f, ink, true).apply {
+                    maxLines = 4
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        marginEnd = (8 * resources.displayMetrics.density).toInt()
                     }
-                })
+                }
+                row.addView(titleView)
+                row.addView(button("বিস্তারিত") {
+                    val source = item.optString("source")
+                    val dateText = item.optString("applyDeadline")
+                    val detailsText = item.optString("details")
+                    AlertDialog.Builder(this)
+                        .setTitle(item.optString("title"))
+                        .setMessage(listOf(source, "আবেদনের শেষ তারিখ: $dateText", detailsText)
+                            .filter { it.isNotBlank() }.joinToString("\\n\\n"))
+                        .setPositiveButton("মূল সার্কুলার দেখুন") { _, _ ->
+                            val link = item.optString("url")
+                            if (link.startsWith("https://")) {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                            } else toast("Original circular link is unavailable.")
+                        }
+                        .setNegativeButton("বন্ধ করুন", null)
+                        .show()
+                }.apply {
+                    textSize = 12f
+                    minWidth = (82 * resources.displayMetrics.density).toInt()
+                    minHeight = (42 * resources.displayMetrics.density).toInt()
+                    setPadding(8, 0, 8, 0)
+                }, LinearLayout.LayoutParams(-2, -2))
+                card.addView(row)
                 listContainer.addView(card)
+            }
+            if (shown == 0) {
+                listContainer.addView(label(
+                    "এখন কোনো চলমান আবেদন পাওয়া যায়নি। নতুন সার্কুলারের জন্য Refresh করুন।",
+                    13f, muted, false
+                ))
             }
         }
 
@@ -3223,27 +3244,54 @@ private fun showHome() {
         } catch (_: Exception) { JSONArray() }
         if (cached.length() > 0) {
             render(cached)
-            status.text = "Showing saved circulars while checking for updates..."
+            status.text = "Saved active circulars • checking for updates..."
         }
 
         Thread {
             val fresh = fetchLatestJobCirculars()
             runOnUiThread {
                 if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
-                if (fresh.length() > 0) {
-                    prefs.edit().putString("job_circulars_cache", fresh.toString()).apply()
-                    render(fresh)
-                    status.text = "Updated just now  •  ${fresh.length()} circulars"
-                } else {
-                    status.text = if (cached.length() > 0) {
-                        "Could not refresh. Showing previously saved circulars."
-                    } else {
-                        "Could not load circulars. Check your internet and tap Refresh."
-                    }
-                    if (cached.length() == 0) render(fresh)
+                prefs.edit().putString("job_circulars_cache", fresh.toString()).apply()
+                render(fresh)
+                val activeCount = (0 until fresh.length()).count { index ->
+                    isApplicationDeadlineActive(fresh.optJSONObject(index)?.optString("applyDeadline").orEmpty())
                 }
+                status.text = "Updated just now • $activeCount active circulars"
             }
         }.start()
+    }
+
+    private fun isApplicationDeadlineActive(rawDate: String): Boolean {
+        if (rawDate.isBlank()) return false
+        val banglaDigits = "০১২৩৪৫৬৭৮৯"
+        val englishDigits = "0123456789"
+        val normalized = buildString {
+            rawDate.forEach { ch ->
+                val index = banglaDigits.indexOf(ch)
+                append(if (index >= 0) englishDigits[index] else ch)
+            }
+        }.trim()
+        val patterns = listOf(
+            "dd-MM-yyyy", "d-M-yyyy", "dd/MM/yyyy", "d/M/yyyy",
+            "yyyy-MM-dd", "yyyy/MM/dd", "dd.MM.yyyy", "d.M.yyyy",
+            "d MMM yyyy", "dd MMM yyyy", "MMM d, yyyy", "MMMM d, yyyy",
+            "d MMMM yyyy", "dd MMMM yyyy"
+        )
+        val datePart = Regex("""(?i)(\\d{1,4}[-/. ]\\d{1,2}[-/. ]\\d{2,4}|\\d{1,2}\\s+[A-Za-z]+\\s+\\d{4}|[A-Za-z]+\\s+\\d{1,2},?\\s+\\d{4})""")
+            .find(normalized)?.value ?: return false
+        val parsed = patterns.firstNotNullOfOrNull { pattern ->
+            try {
+                val format = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }
+                format.parse(datePart)
+            } catch (_: Exception) { null }
+        } ?: return false
+        val deadline = java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(parsed)
+        val todayKey = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+        return deadline >= todayKey
+    }
+
+    private fun loadJobCirculars(force: Boolean) {
+        if (currentPage == "Job Circulars") showPage("Job Circulars")
     }
 
     private fun loadJobCirculars(force: Boolean) {
@@ -3254,16 +3302,18 @@ private fun showHome() {
         val result = JSONArray()
         val seen = mutableSetOf<String>()
 
-        fun add(source: String, title: String, date: String, details: String, url: String) {
+        fun add(source: String, title: String, applyDeadline: String, details: String, url: String) {
             val cleanTitle = title.trim()
             val cleanUrl = url.trim()
+            val cleanDeadline = applyDeadline.trim()
             if (cleanTitle.isBlank() || cleanUrl.isBlank() ||
-                !cleanUrl.startsWith("https://") || cleanUrl in seen) return
+                !cleanUrl.startsWith("https://") || cleanUrl in seen ||
+                !isApplicationDeadlineActive(cleanDeadline)) return
             seen.add(cleanUrl)
             result.put(JSONObject().apply {
                 put("source", source)
                 put("title", cleanTitle)
-                put("date", date.trim())
+                put("applyDeadline", cleanDeadline)
                 put("details", details.trim().take(260))
                 put("url", cleanUrl)
             })
@@ -3283,7 +3333,7 @@ private fun showHome() {
                 val startDate = cells.getOrNull(3)?.text().orEmpty()
                 val endDate = cells.getOrNull(4)?.text().orEmpty()
                 val link = row.selectFirst("a[href]")?.absUrl("href").orEmpty()
-                add("Teletalk", title, if (endDate.isNotBlank()) "Deadline: $endDate" else startDate,
+                add("Teletalk", title, endDate,
                     "Application window: $startDate - $endDate", link)
             }
         } catch (_: Exception) { }
@@ -3301,9 +3351,11 @@ private fun showHome() {
                     "recruitment", "job circular", "non-cadre", "bpsc").any { rowText.contains(it, true) }
                 if (!isRecruitment) continue
                 val title = cells.getOrNull(1)?.text().orEmpty()
-                val date = cells.getOrNull(5)?.text().orEmpty()
+                val deadlineMatch = Regex("(?i)(?:আবেদনের শেষ তারিখ|আবেদনের সময়সীমা|আবেদনের সময়সীমা|application deadline|last date to apply|deadline)\\s*[:：-]?\\s*([^।|;]{3,45})")
+                    .find(rowText)
+                val applyDeadline = deadlineMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
                 val link = row.select("a[href]").lastOrNull()?.absUrl("href").orEmpty()
-                add("BPSC", title, date, rowText, link)
+                add("BPSC", title, applyDeadline, rowText, link)
             }
         } catch (_: Exception) { }
 
@@ -3322,7 +3374,7 @@ private fun showHome() {
                         parent!!.text().length < 1200) details = parent!!.text()
                     parent = parent?.parent()
                 }
-                val deadline = Regex("(?i)deadline\\s*:?\\s*([^|•]{3,35})")
+                val deadline = Regex("(?i)(?:application\\s+)?deadline\\s*:?\\s*([^|•]{3,35})")
                     .find(details)?.groupValues?.getOrNull(1)?.trim().orEmpty()
                 add("Bdjobs", title, deadline, details, anchor.absUrl("href"))
                 if (result.length() >= 60) break
