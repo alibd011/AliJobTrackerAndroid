@@ -3187,7 +3187,9 @@ private fun showHome() {
             var shown = 0
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
-                if (!isCircularRecent(item.optString("publishedDate"))) continue
+                val isTeletalk = item.optString("source").equals("Teletalk", ignoreCase = true)
+                if ((!isTeletalk && !isCircularRecent(item.optString("publishedDate"))) ||
+                    !isApplicationDeadlineActive(item.optString("applyDeadline"))) continue
                 val deadline = item.optString("applyDeadline")
                 shown++
 
@@ -3257,7 +3259,10 @@ private fun showHome() {
                     .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
                 render(fresh)
                 val activeCount = (0 until fresh.length()).count { index ->
-                    isCircularRecent(fresh.optJSONObject(index)?.optString("publishedDate").orEmpty())
+                    fresh.optJSONObject(index)?.let { item ->
+                        (item.optString("source").equals("Teletalk", true) || isCircularRecent(item.optString("publishedDate"))) &&
+                            isApplicationDeadlineActive(item.optString("applyDeadline"))
+                    } == true
                 }
                 status.text = "Updated just now • $activeCount active circulars"
             }
@@ -3333,7 +3338,8 @@ private fun showHome() {
             val cleanDeadline = applyDeadline.trim()
             if (cleanTitle.length < 4 || cleanUrl.isBlank() ||
                 !(cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")) || cleanUrl in seen ||
-                !isCircularRecent(cleanPublished)) return
+                !isApplicationDeadlineActive(cleanDeadline) ||
+                (!source.equals("Teletalk", ignoreCase = true) && !isCircularRecent(cleanPublished))) return
             seen.add(cleanUrl)
             collected.add(JSONObject().apply {
                 put("source", source)
