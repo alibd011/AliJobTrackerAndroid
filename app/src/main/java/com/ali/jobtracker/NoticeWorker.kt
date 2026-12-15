@@ -939,9 +939,11 @@ class NoticeWorker(
         val text = normalize("$title $body")
         val finalTerms = listOf(
             "final result", "final merit list", "final selection", "final selected candidates",
+            "final appointment", "final recommendation", "final selection list",
             "চূড়ান্ত ফলাফল", "চূড়ান্ত ফলাফল", "চূড়ান্ত মেধা তালিকা", "চূড়ান্ত মেধা তালিকা",
             "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্ত নিয়োগ", "চূড়ান্ত নিয়োগ",
-            "নিয়োগের জন্য চূড়ান্ত সুপারিশ", "নিয়োগের জন্য চূড়ান্ত সুপারিশ"
+            "নিয়োগের জন্য চূড়ান্ত সুপারিশ", "নিয়োগের জন্য চূড়ান্ত সুপারিশ",
+            "চূড়ান্তভাবে সুপারিশ", "চূড়ান্তভাবে সুপারিশ", "নিয়োগের চূড়ান্ত ফলাফল", "নিয়োগের চূড়ান্ত ফলাফল"
         )
         return finalTerms.any { text.contains(normalize(it)) }
     }
@@ -1167,6 +1169,10 @@ class NoticeWorker(
             Regex(
                 """\b\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}\b""",
                 RegexOption.IGNORE_CASE
+            ),
+            Regex(
+                """\b\d{1,2}[- ]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[- ]+\d{4}\b""",
+                RegexOption.IGNORE_CASE
             )
         )
 
@@ -1193,6 +1199,10 @@ class NoticeWorker(
             "dd MMMM yyyy",
             "d MMM yyyy",
             "dd MMM yyyy",
+            "d-MMM-yyyy",
+            "dd-MMM-yyyy",
+            "d-MMMM-yyyy",
+            "dd-MMMM-yyyy",
             "MMM dd yyyy"
         )
 
