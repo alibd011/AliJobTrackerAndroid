@@ -644,7 +644,7 @@ class NoticeWorker(
             }
 
             // Check the detail page title itself.
-            if (matchesPostAndResult(document.title(), post)) {
+            if (matchesPostAndResult("${document.title()} $pageText", post)) {
                 addMatchedNotice(document.title(), pageText, pageUrl, pagePublishedDate)
             }
 
@@ -682,7 +682,7 @@ class NoticeWorker(
                 // clickable file link only as "View" or "Download".
                 val linkHeading = headingCandidates.firstOrNull {
                     matchesPostAndResult(it, post)
-                } ?: headingCandidates.firstOrNull().orEmpty()
+                } ?: rowTitle.trim().ifBlank { headingCandidates.firstOrNull().orEmpty() }
                 if (matchesPostAndResult(linkHeading, post) && organizationMatches(rowText)) {
                     addMatchedNotice(
                         linkHeading,
