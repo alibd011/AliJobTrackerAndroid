@@ -3231,7 +3231,11 @@ private fun showHome() {
                     minWidth = (100 * resources.displayMetrics.density).toInt()
                     minHeight = (50 * resources.displayMetrics.density).toInt()
                     setPadding(10, 4, 10, 4)
+                    setTextColor(Color.rgb(39, 91, 139))
+                    background = rounded(Color.rgb(225, 239, 255), 12)
                 }, LinearLayout.LayoutParams(-2, -2))
+                // Keep the application deadline directly under the title/button row.
+                card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
                 card.addView(row)
                 listContainer.addView(card)
             }
@@ -3297,7 +3301,16 @@ private fun showHome() {
 
     private fun parseCircularDate(rawDate: String): Date? {
         if (rawDate.isBlank()) return null
-        val normalized = normalizeCircularDate(rawDate)
+        var normalized = normalizeCircularDate(rawDate)
+        val banglaMonths = linkedMapOf(
+            "জানুয়ারি" to "January", "জানুয়ারি" to "January",
+            "ফেব্রুয়ারি" to "February", "ফেব্রুয়ারি" to "February",
+            "মার্চ" to "March", "এপ্রিল" to "April", "মে" to "May",
+            "জুন" to "June", "জুলাই" to "July", "আগস্ট" to "August",
+            "সেপ্টেম্বর" to "September", "অক্টোবর" to "October",
+            "নভেম্বর" to "November", "ডিসেম্বর" to "December"
+        )
+        banglaMonths.forEach { (bn, en) -> normalized = normalized.replace(bn, en, ignoreCase = true) }
         val datePart = Regex("""(?i)(\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|\d{1,2}[- ]+[A-Za-z]+[- ]+\d{4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})""")
             .find(normalized)?.value ?: return null
         val patterns = listOf(
@@ -3378,13 +3391,16 @@ private fun showHome() {
 
         fun add(source: String, title: String, publishedDate: String, applyDeadline: String,
                 details: String, url: String) {
-            val banglaTitle = Regex("""[\u0980-\u09FF][^.!?।\n]{3,180}""")
-                .findAll(details)
-                .map { it.value.trim().replace(Regex("\\s+"), " ") }
-                .firstOrNull { candidate ->
-                    candidate.any { it.code in 0x0980..0x09FF } &&
-                        Regex("""(নিয়োগ|নিয়োগ|চাকরি|সার্কুলার|আবেদন|পদে|শিক্ষক|কর্মকর্তা|কর্মচারী)""").containsMatchIn(candidate)
-                }
+            val titleAlreadyBangla = title.any { it.code in 0x0980..0x09FF }
+            val banglaTitle = if (titleAlreadyBangla) title.trim() else {
+                Regex("""[\u0980-\u09FF][^.!?।\n]{3,180}""")
+                    .findAll(details)
+                    .map { it.value.trim().replace(Regex("\\s+"), " ") }
+                    .firstOrNull { candidate ->
+                        candidate.any { it.code in 0x0980..0x09FF } &&
+                            Regex("""(নিয়োগ|নিয়োগ|চাকরি|সার্কুলার|আবেদন|পদে|শিক্ষক|কর্মকর্তা|কর্মচারী)""").containsMatchIn(candidate)
+                    }
+            }
             val cleanTitle = (banglaTitle ?: title).trim().replace(Regex("\\s+"), " ")
             val cleanUrl = url.trim()
             val cleanPublished = publishedDate.trim()
