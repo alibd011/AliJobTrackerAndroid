@@ -2674,7 +2674,11 @@ private fun showHome() {
         val degree = styledSpinner(degreeOptions, record.optString("degree"), Color.rgb(237, 244, 255))
 
         addTitle("Institute")
-        val institute = editField("School / College / University name").apply { setText(record.optString("institute")) }
+        val institute = editField("School / College / University name").apply {
+            setText(record.optString("institute"))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            if (Build.VERSION.SDK_INT >= 24) imeHintLocales = android.os.LocaleList(Locale.ENGLISH)
+        }
         panel.addView(institute)
 
         val boardOptions = listOf(
@@ -2685,7 +2689,11 @@ private fun showHome() {
         val boardTitle = addTitle("Board")
         val board = styledSpinner(boardOptions, record.optString("board"), Color.rgb(235, 249, 241))
         val boardOtherTitle = addTitle("Board / University")
-        val boardOther = editField("Board / University").apply { setText(record.optString("board")) }
+        val boardOther = editField("Board / University").apply {
+            setText(record.optString("board"))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            if (Build.VERSION.SDK_INT >= 24) imeHintLocales = android.os.LocaleList(Locale.ENGLISH)
+        }
         panel.addView(boardOther)
 
         fun isSchoolExam(value: String) = value.startsWith("JSC") || value.startsWith("SSC") || value.startsWith("HSC")
@@ -2701,7 +2709,11 @@ private fun showHome() {
         val groupTitle = addTitle("Group")
         val group = styledSpinner(groupOptions, record.optString("subject"), Color.rgb(246, 240, 255))
         val subjectTitle = addTitle("Subject")
-        val subject = editField("Subject").apply { setText(record.optString("subject")) }
+        val subject = editField("Subject").apply {
+            setText(record.optString("subject"))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            if (Build.VERSION.SDK_INT >= 24) imeHintLocales = android.os.LocaleList(Locale.ENGLISH)
+        }
         panel.addView(subject)
 
         fun updateGroupInput(value: String) {
@@ -2729,7 +2741,11 @@ private fun showHome() {
         val year = styledSpinner(years, record.optString("year"), Color.rgb(255, 247, 231))
 
         addTitle("Result")
-        val result = editField("GPA / CGPA / Result").apply { setText(record.optString("result")) }
+        val result = editField("GPA / CGPA / Result").apply {
+            setText(record.optString("result"))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            if (Build.VERSION.SDK_INT >= 24) imeHintLocales = android.os.LocaleList(Locale.ENGLISH)
+        }
         panel.addView(result)
         addTitle("Roll")
         val roll = editField("Roll Number").apply {
