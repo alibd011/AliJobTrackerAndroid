@@ -888,14 +888,17 @@ class NoticeWorker(
         val roleModifiersBefore = setOf(
             "senior", "junior", "chief", "deputy", "additional", "assistant",
             "associate", "principal", "head", "lead", "sub", "trainee",
+            "primary", "secondary", "preschool", "preprimary", "pre",
             "প্রধান", "জ্যেষ্ঠ", "সিনিয়র", "সিনিয়র", "জুনিয়র", "জুনিয়র",
-            "উপ", "অতিরিক্ত", "সহকারী"
+            "প্রাথমিক", "মাধ্যমিক", "প্রি", "প্রাক", "উপ", "অতিরিক্ত", "সহকারী"
         )
         val roleModifiersAfter = setOf(
             "senior", "junior", "grade", "level", "primary", "secondary",
-            "preschool", "pre", "trainee", "temporary", "contract",
-            "প্রাথমিক", "মাধ্যমিক", "উচ্চ", "প্রি", "প্রাক", "বিশেষ",
-            "চুক্তিভিত্তিক", "অস্থায়ী", "অস্থায়ী"
+            "preschool", "pre", "preprimary", "cum", "computer", "typist",
+            "accounts", "cash", "store", "field", "project", "trainee",
+            "temporary", "contract", "প্রাথমিক", "মাধ্যমিক", "উচ্চ", "প্রি",
+            "প্রাক", "বিশেষ", "কাম", "কম্পিউটার", "মুদ্রাক্ষরিক", "হিসাব",
+            "ক্যাশ", "স্টোর", "প্রকল্প", "চুক্তিভিত্তিক", "অস্থায়ী", "অস্থায়ী"
         )
         fun exactRolePhrase(term: String): Boolean {
             var index = normalized.indexOf(term)
