@@ -134,7 +134,7 @@ class NoticeWorker(
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(
                     "${WORK_NAME}_immediate",
-                    ExistingWorkPolicy.KEEP,
+                    ExistingWorkPolicy.REPLACE,
                     request
                 )
         }
@@ -222,7 +222,8 @@ class NoticeWorker(
                 (!source.equals("Teletalk", ignoreCase = true) && publishDate.before(earliest))) return
             val cleanUrl = url.trim()
             val cleanTitle = title.trim().replace(Regex("\\s+"), " ")
-            if (cleanTitle.length < 4 || !(cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")) || !seen.add(cleanUrl)) return
+            val host = try { URL(cleanUrl).host.lowercase(Locale.ROOT) } catch (_: Exception) { "" }
+            if (cleanTitle.length < 4 || host != "vas.teletalk.com.bd" && !host.endsWith(".teletalk.com.bd") || !seen.add(cleanUrl)) return
             items.put(JSONObject().apply {
                 put("source", source)
                 put("title", cleanTitle.take(180))
@@ -238,7 +239,7 @@ class NoticeWorker(
                 .timeout(20000).get()
             for (row in doc.select("table tr")) {
                 val cells = row.select("th,td")
-                if (cells.size < 7) continue
+                if (cells.size < 6) continue
                 val status = cells.getOrNull(5)?.text()?.trim().orEmpty()
                 if (!status.equals("Live", ignoreCase = true)) continue
                 val organization = cells.getOrNull(1)?.text().orEmpty()
@@ -250,32 +251,13 @@ class NoticeWorker(
             }
         } catch (e: Exception) { Log.w(TAG, "Teletalk circular refresh failed", e) }
 
-        try {
-            val doc = Jsoup.connect("https://folafoll.com/job-circulars/")
-                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                .timeout(20000).get()
-            for (anchor in doc.select("a[href*=/job-circulars/]")) {
-                val link = anchor.absUrl("href")
-                if (link.isBlank() || link.endsWith("/job-circulars/")) continue
-                var parent: org.jsoup.nodes.Element? = anchor.parent()
-                var details = ""
-                repeat(5) {
-                    val text = parent?.text().orEmpty()
-                    if (text.length in 20..1800 && text.length > details.length) details = text
-                    parent = parent?.parent()
-                }
-                val published = Regex("(?i)(?:শুরু|প্রকাশিত|প্রকাশ|published|posted)\\s*[:：—-]?\\s*([০-৯0-9]{1,2}[/-][০-৯0-9]{1,2}[/-][০-৯0-9]{4})")
-                    .find(details)?.groupValues?.getOrNull(1).orEmpty()
-                val deadline = Regex("(?i)(?:শেষ|আবেদনের শেষ তারিখ|deadline)\\s*[:：—-]?\\s*([০-৯0-9]{1,2}[/-][০-৯0-9]{1,2}[/-][০-৯0-9]{4})")
-                    .find(details)?.groupValues?.getOrNull(1).orEmpty()
-                add("Folafoll", anchor.text(), published, deadline, link)
-                if (items.length() >= 150) break
-            }
-        } catch (e: Exception) { Log.w(TAG, "Folafoll circular refresh failed", e) }
+        // Keep the background cache limited to official Teletalk live vacancies.
 
-        prefs.edit().putString("job_circulars_cache", items.toString())
-            .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
-        Log.i(TAG, "Background circular feed refreshed: " + items.length() + " active recent circulars")
+        if (items.length() > 0) {
+            prefs.edit().putString("job_circulars_cache", items.toString())
+                .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
+        }
+        Log.i(TAG, "Official Teletalk circular refresh completed: " + items.length() + " active circulars")
     }
 
     // --------------------------------------------------
@@ -287,17 +269,10 @@ class NoticeWorker(
             refreshJobCircularCacheIfDue()
             val user = auth.currentUser
 
+            // If the account is not email-verified yet, keep monitoring the
+            // locally saved applications instead of silently skipping all checks.
             val localMode =
-                user == null || user.isAnonymous
-
-            if (
-                user != null &&
-                !user.isAnonymous &&
-                !user.isEmailVerified
-            ) {
-                Log.i(TAG, "Email verification required")
-                return Result.success()
-            }
+                user == null || user.isAnonymous || !user.isEmailVerified
 
             val applications: MutableList<MutableMap<String, Any>>
             val existingNotifications: MutableList<Map<String, Any>>
@@ -314,26 +289,24 @@ class NoticeWorker(
 
             if (localMode) {
                 applications = readLocalArray("applications").map { it.toMutableMap() }.toMutableList()
-                existingNotifications =
-                    readLocalArray("notifications").toMutableList()
+                existingNotifications = readLocalArray("notifications").toMutableList()
             } else {
-                val snapshot = Tasks.await(
-                    cloudDocument!!.get()
-                )
+                val snapshot = Tasks.await(cloudDocument!!.get())
+                val cloudApplications = if (snapshot.exists()) {
+                    snapshot.get("applications") as? List<Map<String, Any>> ?: emptyList()
+                } else emptyList()
+                val cloudNotifications = if (snapshot.exists()) {
+                    snapshot.get("notifications") as? List<Map<String, Any>> ?: emptyList()
+                } else emptyList()
 
-                if (!snapshot.exists()) {
-                    return Result.success()
-                }
-
-                applications =
-                    (snapshot.get("applications")
-                        as? List<Map<String, Any>>
-                        ?: emptyList()).map { it.toMutableMap() }.toMutableList()
-
-                existingNotifications =
-                    (snapshot.get("notifications")
-                        as? List<Map<String, Any>>
-                        ?: emptyList()).toMutableList()
+                // A newly saved application may still be only in local storage while
+                // cloud sync is pending. Do not silently skip its notice monitoring.
+                val localApplications = readLocalArray("applications")
+                val localNotifications = readLocalArray("notifications")
+                applications = (if (cloudApplications.isNotEmpty()) cloudApplications else localApplications)
+                    .map { it.toMutableMap() }.toMutableList()
+                existingNotifications = (if (cloudNotifications.isNotEmpty()) cloudNotifications else localNotifications)
+                    .toMutableList()
             }
 
             val knownKeys = mutableSetOf<String>()
@@ -588,13 +561,14 @@ class NoticeWorker(
         val keywords = listOf(
             "notice", "circular", "recruitment", "result", "exam", "admit",
             "written", "viva", "teacher", "view", "download", "pdf",
-            "archive", "pagination", "নোটিশ", "নিয়োগ", "শিক্ষক", "সহকারী",
-            "পরীক্ষা", "ফলাফল", "রেজাল্ট", "প্রকাশ", "প্রিলি",
-            "প্রিলিমিনারি", "প্রবেশপত্র", "মৌখিক", "ভাইভা", "লিখিত",
-            "দেখুন", "ডাউনলোড", "আর্কাইভ", "পুরাতন"
+            "archive", "pagination", "page=", "next", "previous", "পরবর্তী", "পূর্ববর্তী",
+            "নোটিশ", "নিয়োগ", "শিক্ষক", "সহকারী", "পরীক্ষা", "ফলাফল", "রেজাল্ট",
+            "প্রকাশ", "প্রিলি", "প্রিলিমিনারি", "প্রবেশপত্র", "মৌখিক", "ভাইভা",
+            "লিখিত", "দেখুন", "ডাউনলোড", "আর্কাইভ", "পুরাতন"
         )
 
-        val maxPages = 12
+        val allowedHosts = mutableSetOf(originalHost)
+        val maxPages = 30
         var scannedPages = 0
 
         while (
@@ -617,11 +591,18 @@ class NoticeWorker(
                 continue
             }
 
-            if (pageHost != originalHost) {
+            if (pageHost !in allowedHosts) {
                 continue
             }
 
             val document = fetchPage(pageUrl) ?: continue
+            val finalHost = try {
+                URL(document.location()).host.lowercase(Locale.ROOT)
+            } catch (_: Exception) {
+                pageHost
+            }
+            // Official government portals may redirect to a portal.gov.bd host.
+            allowedHosts.add(finalHost)
             scannedPages++
 
             val pageText = document.body().text().replace(Regex("\\s+"), " ").trim()
@@ -637,7 +618,12 @@ class NoticeWorker(
                 val publishedDate = date ?: pagePublishedDate ?: return
                 if (publishedDate.before(applicationDate)) return
                 if (!organizationMatches(contextText)) return
-                if (!matchesPostAndResult(titleText + " " + contextText, post)) return
+                // Prefer the notice heading itself. Use surrounding text only when
+                // the website exposes no usable heading (for example image-only rows).
+                val heading = titleText.trim()
+                val headingMatched = heading.isNotBlank() && matchesPostAndResult(heading, post)
+                val fallbackMatched = heading.isBlank() && matchesPostAndResult(contextText, post)
+                if (!headingMatched && !fallbackMatched) return
                 val cleanTitle = titleText.replace(Regex("\\s+"), " ").trim().take(160)
                     .ifBlank { "$post - ফলাফল প্রকাশ" }
                 val noticeType = classifyNotice(titleText, contextText)
@@ -673,9 +659,21 @@ class NoticeWorker(
                     }
                 }
                 rowText += " " + link.select("img[alt]").joinToString(" ") { it.attr("alt") }
-                if (matchesPostAndResult(rowText, post) && organizationMatches(rowText)) {
+                val headingCandidates = listOf(
+                    link.text().trim(),
+                    link.attr("title").trim(),
+                    link.attr("aria-label").trim(),
+                    link.select("img[alt]").first()?.attr("alt").orEmpty().trim(),
+                    rowTitle.trim()
+                ).filter { it.isNotBlank() }
+                // Some portals put the heading in the table row and label the
+                // clickable file link only as "View" or "Download".
+                val linkHeading = headingCandidates.firstOrNull {
+                    matchesPostAndResult(it, post)
+                } ?: headingCandidates.firstOrNull().orEmpty()
+                if (matchesPostAndResult(linkHeading, post) && organizationMatches(rowText)) {
                     addMatchedNotice(
-                        rowTitle.ifBlank { link.text().ifBlank { link.attr("title") } },
+                        linkHeading,
                         rowText,
                         href,
                         parseDateFromText(rowText) ?: pagePublishedDate
@@ -697,8 +695,9 @@ class NoticeWorker(
                         organizationMatches(rowText + " " + ocrText)
                     ) {
                         val titleFromOcr = ocrText.lines()
-                            .firstOrNull { it.isNotBlank() }
+                            .firstOrNull { it.isNotBlank() && matchesPostAndResult(it, post) }
                             ?.take(150)
+                            ?: rowTitle.takeIf { it.isNotBlank() && matchesPostAndResult(it, post) }
                             ?: "$post - OCR notice"
                         addMatchedNotice(
                             titleFromOcr,
@@ -756,7 +755,7 @@ class NoticeWorker(
                     continue
                 }
 
-                if (linkHost != originalHost) {
+                if (linkHost !in allowedHosts) {
                     continue
                 }
 
@@ -788,58 +787,93 @@ class NoticeWorker(
         val postMatches = postTerms.any { normalized.contains(it) }
         if (!postMatches) return false
 
+        // Do not let a generic "সহকারী শিক্ষক" application pick up a
+        // specialized preschool/pre-primary teacher notice.
+        val isGenericAssistantTeacher = normalizedPost == normalize("সহকারী শিক্ষক") ||
+            normalizedPost == normalize("Assistant Teacher")
+        if (isGenericAssistantTeacher) {
+            val specializedTeacherTerms = listOf(
+                "প্রি স্কুল", "প্রি প্রাইমারি", "প্রাক প্রাথমিক",
+                "preschool", "pre school", "pre primary", "pre-primary"
+            )
+            if (specializedTeacherTerms.any { normalized.contains(normalize(it)) }) return false
+        }
+
         // Match application-stage, exam-stage, viva/interview and result updates
         // in both English and Bangla. Keep the user's saved post-name match above.
         val updateTerms = listOf(
-            // Application / Apply updates
+            // Application / registration / correction / deadline
             "apply", "applied", "applicant", "applicants", "application",
-            "application form", "application process", "application start",
-            "application starts", "application started", "application deadline",
-            "application date", "application time", "application extended",
-            "application extension", "application correction", "application status",
-            "online application", "apply online", "last date to apply",
-            "আবেদন", "আবেদনের", "আবেদনপত্র", "আবেদন ফরম", "আবেদন ফর্ম",
-            "আবেদন শুরু", "আবেদন গ্রহণ", "আবেদনের সময়", "আবেদনের তারিখ",
-            "আবেদনের শেষ", "আবেদনের সময়সীমা", "আবেদনের মেয়াদ",
-            "আবেদনের সময় বৃদ্ধি", "আবেদন সংশোধন", "অনলাইনে আবেদন",
+            "application form", "application process", "application start", "application started",
+            "application deadline", "application date", "application extended", "application extension",
+            "application correction", "application status", "online application", "apply online",
+            "last date to apply", "আবেদন", "আবেদনের", "আবেদনপত্র", "আবেদন ফরম", "আবেদন ফর্ম",
+            "আবেদন শুরু", "আবেদন গ্রহণ", "আবেদনের সময়", "আবেদনের তারিখ", "আবেদনের শেষ",
+            "আবেদনের সময়সীমা", "আবেদনের মেয়াদ", "আবেদনের সময়সীমা", "আবেদনের মেয়াদ",
+            "আবেদনের সময় বৃদ্ধি", "আবেদন সংশোধন", "অনলাইনে আবেদন", "নিবন্ধন",
 
-            // Exam date / schedule / admit card
-            "exam", "examination", "exam schedule", "examination schedule",
-            "exam date", "examination date", "date of examination",
-            "exam time", "exam center", "exam centre", "seat plan",
-            "admit card", "download admit", "written exam", "written examination",
-            "written test", "preliminary exam", "preliminary examination",
-            "পরীক্ষা", "পরীক্ষার", "পরীক্ষার তারিখ", "পরীক্ষার সময়",
-            "পরীক্ষার সময়", "পরীক্ষার সময়সূচি", "পরীক্ষার সময়সূচি",
-            "পরীক্ষার কেন্দ্র", "পরীক্ষাকেন্দ্র", "আসন বিন্যাস",
-            "প্রবেশপত্র", "এডমিট কার্ড", "লিখিত পরীক্ষা", "লিখিত পরীক্ষার",
-            "লিখিত পরীক্ষার তারিখ", "লিখিত পরীক্ষার সময়সূচি",
-            "প্রিলিমিনারি পরীক্ষা", "প্রাথমিক বাছাই পরীক্ষা",
+            // Preliminary / screening / MCQ / initial shortlisting
+            "mcq", "multiple choice", "multiple choice question", "preli", "preliminary",
+            "preliminary test", "preliminary exam", "screening test", "screening examination",
+            "aptitude test", "qualifying test", "shortlist", "short listed", "shortlisted",
+            "preliminary result", "mcq result", "প্রিলি", "প্রিলিমিনারি", "প্রাথমিক",
+            "প্রাথমিক বাছাই", "প্রাথমিক বাছাই পরীক্ষা", "বাছাই পরীক্ষা", "নৈর্ব্যক্তিক",
+            "এমসিকিউ", "বাছাইকৃত", "প্রাথমিকভাবে নির্বাচিত", "প্রাথমিক ফলাফল",
+            "প্রাথমিক পরীক্ষার ফলাফল", "যোগ্য প্রার্থীর তালিকা", "সংক্ষিপ্ত তালিকা",
+
+            // Exam / admit card / schedule / seat plan
+            "exam", "examination", "exam schedule", "examination schedule", "exam date",
+            "examination date", "date of examination", "exam time", "exam center", "exam centre",
+            "seat plan", "admit card", "download admit", "পরীক্ষা", "পরীক্ষার", "পরীক্ষার তারিখ",
+            "পরীক্ষার সময়", "পরীক্ষার সময়", "পরীক্ষার সময়সূচি", "পরীক্ষার সময়সূচি",
+            "পরীক্ষার কেন্দ্র", "পরীক্ষাকেন্দ্র", "আসন বিন্যাস", "প্রবেশপত্র", "এডমিট কার্ড",
+
+            // Written examination
+            "written", "written test", "written exam", "written examination",
+            "written result", "লিখিত", "লিখিত পরীক্ষা", "লিখিত পরীক্ষার",
+            "লিখিত পরীক্ষার তারিখ", "লিখিত পরীক্ষার সময়সূচি", "লিখিত পরীক্ষার ফলাফল",
+            "লিখিত পরীক্ষায় উত্তীর্ণ", "লিখিত পরীক্ষায় উত্তীর্ণ",
+
+            // Practical / demonstration / typing / physical / skill / trade tests
+            "practical", "practical test", "practical exam", "practical examination",
+            "practical result", "demonstration", "demonstration class", "demo class",
+            "teaching demonstration", "class demonstration", "typing test", "computer test",
+            "skill test", "trade test", "driving test", "physical test", "physical examination",
+            "fitness test", "field test", "performance test",
+            "ব্যবহারিক", "ব্যবহারিক পরীক্ষা", "ব্যবহারিক পরীক্ষার", "ব্যবহারিক পরীক্ষার ফলাফল",
+            "প্রদর্শন ক্লাস", "প্রদর্শনী ক্লাস", "ডেমো ক্লাস", "শ্রেণি প্রদর্শন",
+            "টাইপিং পরীক্ষা", "কম্পিউটার পরীক্ষা", "দক্ষতা পরীক্ষা", "কারিগরি পরীক্ষা",
+            "ড্রাইভিং পরীক্ষা", "শারীরিক পরীক্ষা", "শারীরিক যোগ্যতা পরীক্ষা",
 
             // Viva / oral / interview
-            "viva", "viva voce", "viva exam", "viva examination",
-            "viva date", "viva schedule", "oral exam", "oral examination",
-            "interview", "interview date", "interview schedule",
-            "practical test", "practical examination", "physical test",
-            "document verification", "certificate verification", "police verification",
-            "medical test", "joining", "appointment letter", "waiting list",
-            "final selection", "final merit list",
-            "মৌখিক", "মৌখিক পরীক্ষা", "মৌখিক পরীক্ষার", "মৌখিক পরীক্ষার তারিখ",
-            "মৌখিক পরীক্ষার সময়সূচি", "ভাইভা", "ভাইভার", "ভাইভার তারিখ",
-            "ভাইভার সময়সূচি", "সাক্ষাৎকার", "সাক্ষাৎকারের তারিখ",
-            "সাক্ষাৎকারের সময়সূচি",
+            "viva", "viva voce", "viva exam", "viva examination", "viva date", "viva schedule",
+            "viva result", "oral exam", "oral examination", "interview", "interview date",
+            "interview schedule", "interview call", "মৌখিক", "মৌখিক পরীক্ষা", "মৌখিক পরীক্ষার",
+            "মৌখিক পরীক্ষার তারিখ", "মৌখিক পরীক্ষার সময়সূচি", "ভাইভা", "ভাইভার",
+            "ভাইভার তারিখ", "ভাইভার সময়সূচি", "ভাইভা তালিকা", "ভাইভা পরীক্ষার ফলাফল",
+            "সাক্ষাৎকার", "সাক্ষাৎকারের তারিখ", "সাক্ষাৎকারের সময়সূচি", "সাক্ষাৎকারের জন্য",
 
-            // Results / merit / selection
-            "result", "results", "merit list", "selected", "selection",
-            "final result", "final merit list", "final selection", "final selected candidates",
+            // Verification / medical / police / appointment / joining / waiting list
+            "document verification", "documents verification", "certificate verification",
+            "original certificate", "original documents", "police verification", "medical test",
+            "medical examination", "health examination", "appointment", "appointment letter",
+            "joining", "joining letter", "waiting list", "panel", "recommendation",
+            "নথিপত্র যাচাই", "কাগজপত্র যাচাই", "সনদ যাচাই", "মূল সনদ", "মূল কাগজপত্র",
+            "পুলিশ ভেরিফিকেশন", "পুলিশ যাচাই", "স্বাস্থ্য পরীক্ষা", "চিকিৎসা পরীক্ষা",
+            "নিয়োগপত্র", "নিয়োগপত্র", "নিয়োগের জন্য", "নিয়োগের জন্য", "যোগদান",
+            "যোগদানের তারিখ", "অপেক্ষমাণ তালিকা", "অপেক্ষমান তালিকা", "প্যানেল",
+            "সুপারিশপ্রাপ্ত", "সুপারিশকৃত প্রার্থী",
+
+            // Results / merit / selection / final
+            "result", "results", "merit list", "selected", "selection", "qualified",
+            "published result", "final result", "final merit list", "final selection",
+            "final selected candidates", "final recommendation", "চূড়ান্ত", "চূড়ান্ত",
             "চূড়ান্ত ফলাফল", "চূড়ান্ত ফলাফল", "চূড়ান্ত মেধা তালিকা", "চূড়ান্ত মেধা তালিকা",
-            "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত",
-            "qualified", "final result", "published result",
-            "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "মনোনীত",
-            "ফলাফল", "রেজাল্ট", "মেধা তালিকা", "চূড়ান্ত ফলাফল",
-            "চূড়ান্ত ফলাফল", "নির্বাচিত প্রার্থীদের তালিকা"
+            "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্ত সুপারিশ", "চূড়ান্ত সুপারিশ",
+            "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "মনোনীত", "ফলাফল", "রেজাল্ট",
+            "মেধা তালিকা", "ফলাফল প্রকাশ", "রেজাল্ট প্রকাশ", "নির্বাচিত প্রার্থীদের তালিকা"
         )
-        return updateTerms.any { normalized.contains(normalize(it)) }
+        return updateTerms.any { term -> normalized.contains(normalize(term)) }
     }
 
     // --------------------------------------------------
@@ -957,9 +991,11 @@ class NoticeWorker(
         val text = normalize("$title $body")
         val finalTerms = listOf(
             "final result", "final merit list", "final selection", "final selected candidates",
+            "final appointment", "final recommendation", "final selection list",
             "চূড়ান্ত ফলাফল", "চূড়ান্ত ফলাফল", "চূড়ান্ত মেধা তালিকা", "চূড়ান্ত মেধা তালিকা",
             "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্ত নিয়োগ", "চূড়ান্ত নিয়োগ",
-            "নিয়োগের জন্য চূড়ান্ত সুপারিশ", "নিয়োগের জন্য চূড়ান্ত সুপারিশ"
+            "নিয়োগের জন্য চূড়ান্ত সুপারিশ", "নিয়োগের জন্য চূড়ান্ত সুপারিশ",
+            "চূড়ান্তভাবে সুপারিশ", "চূড়ান্তভাবে সুপারিশ", "নিয়োগের চূড়ান্ত ফলাফল", "নিয়োগের চূড়ান্ত ফলাফল"
         )
         return finalTerms.any { text.contains(normalize(it)) }
     }
@@ -984,16 +1020,18 @@ class NoticeWorker(
         )
 
         val examWords = listOf(
-            "exam schedule",
-            "examination date",
-            "admit card",
-            "written examination",
-            "viva examination",
-            "পরীক্ষার সময়সূচি",
-            "প্রবেশপত্র",
-            "লিখিত পরীক্ষা",
-            "মৌখিক পরীক্ষা",
-            "পরীক্ষার তারিখ"
+            "exam schedule", "examination date", "admit card", "written examination",
+            "viva examination", "mcq", "preliminary", "preli", "screening test",
+            "practical", "practical test", "demonstration class", "demo class",
+            "typing test", "computer test", "skill test", "trade test", "physical test",
+            "driving test", "interview", "document verification", "certificate verification",
+            "medical test", "police verification", "পরীক্ষার সময়সূচি", "পরীক্ষার সময়সূচি",
+            "প্রবেশপত্র", "লিখিত পরীক্ষা", "মৌখিক পরীক্ষা", "পরীক্ষার তারিখ", "প্রিলি",
+            "প্রিলিমিনারি", "প্রাথমিক বাছাই", "এমসিকিউ", "নৈর্ব্যক্তিক", "ব্যবহারিক",
+            "প্রদর্শন ক্লাস", "ডেমো ক্লাস", "টাইপিং পরীক্ষা", "কম্পিউটার পরীক্ষা",
+            "দক্ষতা পরীক্ষা", "কারিগরি পরীক্ষা", "শারীরিক পরীক্ষা", "ড্রাইভিং পরীক্ষা",
+            "সাক্ষাৎকার", "কাগজপত্র যাচাই", "সনদ যাচাই", "স্বাস্থ্য পরীক্ষা",
+            "পুলিশ ভেরিফিকেশন", "ভাইভা"
         )
 
         return when {
@@ -1080,7 +1118,7 @@ class NoticeWorker(
                 val html = response.body?.string()
                     ?: return null
 
-                Jsoup.parse(html, url)
+                Jsoup.parse(html, response.request.url.toString())
             }
         } catch (e: Exception) {
             Log.w(TAG, "Unable to read page: $url", e)
@@ -1182,8 +1220,21 @@ class NoticeWorker(
                 """\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b""",
                 RegexOption.IGNORE_CASE
             ),
+            // Month-first dates used by CPSCR, e.g. "December 15, 2026".
+            Regex(
+                """\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b""",
+                RegexOption.IGNORE_CASE
+            ),
             Regex(
                 """\b\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}\b""",
+                RegexOption.IGNORE_CASE
+            ),
+            Regex(
+                """\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\b""",
+                RegexOption.IGNORE_CASE
+            ),
+            Regex(
+                """\b\d{1,2}[- ]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[- ]+\d{4}\b""",
                 RegexOption.IGNORE_CASE
             )
         )
@@ -1211,6 +1262,16 @@ class NoticeWorker(
             "dd MMMM yyyy",
             "d MMM yyyy",
             "dd MMM yyyy",
+            "MMMM d, yyyy",
+            "MMMM dd, yyyy",
+            "MMM d, yyyy",
+            "MMM dd, yyyy",
+            "MMMM d yyyy",
+            "MMM d yyyy",
+            "d-MMM-yyyy",
+            "dd-MMM-yyyy",
+            "d-MMMM-yyyy",
+            "dd-MMMM-yyyy",
             "MMM dd yyyy"
         )
 
