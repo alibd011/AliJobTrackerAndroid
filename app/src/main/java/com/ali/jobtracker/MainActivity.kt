@@ -2328,16 +2328,6 @@ private fun showHome() {
             minHeight = (48 * resources.displayMetrics.density).toInt()
         }
         profileBox.addView(saveProfileButton)
-        profileBox.addView(button("Cancel") {
-            profileDetailsDialog?.dismiss()
-            showPage("Profile")
-        }.apply {
-            setTextColor(Color.rgb(90, 105, 125))
-            background = rounded(Color.rgb(241, 244, 248), 12)
-            textSize = 14f
-            minHeight = (48 * resources.displayMetrics.density).toInt()
-        })
-
         content.addView(button("Delete Profile Details") {
             val user = auth.currentUser
             if (user == null || user.isAnonymous || user.email.isNullOrBlank()) {
