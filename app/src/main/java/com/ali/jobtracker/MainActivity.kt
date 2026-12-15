@@ -3433,9 +3433,9 @@ private fun showHome() {
                     .maxBodySize(4 * 1024 * 1024)
                     .get()
 
-                val jobLinks = doc.select("a[href*=/jobs/government/]")
+                val jobLinks = doc.select("a[href*='/jobs/government/']")
                     .map { it to it.absUrl("href").substringBefore("?") }
-                    .filter { (_, href) -> Regex("""/jobs/government/\\d+/?$""").containsMatchIn(href) }
+                    .filter { (_, href) -> Regex("""/jobs/government/\d+/?$""").containsMatchIn(href) }
                     .distinctBy { it.second }
 
                 if (jobLinks.isEmpty()) {
@@ -3464,7 +3464,7 @@ private fun showHome() {
 
                         var deadline = deadlineLabel.find(cardText)?.groupValues?.getOrNull(1).orEmpty()
                         if (deadline.isBlank()) {
-                            val daysLeft = Regex("""(?i)(\\d{1,3})\\s+days?\\s+left""")
+                            val daysLeft = Regex("""(?i)(\d{1,3})\s+days?\s+left""")
                                 .find(cardText)?.groupValues?.getOrNull(1)?.toIntOrNull()
                             if (daysLeft != null) {
                                 deadline = SimpleDateFormat("dd MMM yyyy", Locale.US).format(
@@ -3481,14 +3481,14 @@ private fun showHome() {
                                 .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
                                 .timeout(7000).maxBodySize(2 * 1024 * 1024).get()
                             details = detailDoc.text().replace(Regex("\\s+"), " ").take(2500)
-                            deadline = Regex("""(?i)Application End Date\\s*:?\\s*(\\d{4}-\\d{2}-\\d{2}(?:\\s+\\d{1,2}:\\d{2}\\s*[AP]M)?)""")
+                            deadline = Regex("""(?i)Application End Date\s*:?\\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)""")
                                 .find(details)?.groupValues?.getOrNull(1).orEmpty()
                             if (deadline.isBlank()) {
                                 deadline = deadlineLabel.find(details)?.groupValues?.getOrNull(1).orEmpty()
                             }
                         }
 
-                        val published = Regex("""\\d{4}-\\d{2}-\\d{2}""")
+                        val published = Regex("""\d{4}-\d{2}-\d{2}""")
                             .find(cardText)?.value.orEmpty()
                         add("AllJobs by Teletalk", title, published, deadline, details, detailUrl)
                     } catch (e: Exception) {
