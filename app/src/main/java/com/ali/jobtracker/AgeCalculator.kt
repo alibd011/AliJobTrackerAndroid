@@ -48,4 +48,39 @@ internal object AgeCalculator {
                 (age.years == maximum && (age.months > 0 || age.days > 0)))) return false
         return true
     }
+
+    fun meetsMinimumEducation(
+        records: org.json.JSONArray,
+        requiredDegree: String,
+        requiredSubject: String
+    ): Boolean? {
+        val required = degreeRank(requiredDegree)
+        if (requiredDegree.isBlank() || required == null) return null
+        val subjectNeedle = requiredSubject.trim().lowercase()
+        var foundAnyEducation = false
+        for (i in 0 until records.length()) {
+            val item = records.optJSONObject(i) ?: continue
+            val rank = degreeRank(item.optString("degree")) ?: continue
+            foundAnyEducation = true
+            if (rank < required) continue
+            if (subjectNeedle.isBlank()) return true
+            val savedSubject = item.optString("subject").trim().lowercase()
+            if (savedSubject.isNotBlank() &&
+                (savedSubject.contains(subjectNeedle) || subjectNeedle.contains(savedSubject))) return true
+        }
+        return if (foundAnyEducation) false else null
+    }
+
+    private fun degreeRank(value: String): Int? {
+        val text = value.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+        return when {
+            text.contains("masters") || text.contains("master") || text.contains("স্নাতকোত্তর") -> 5
+            text.contains("honours") || text.contains("honors") || text.contains("bachelor") ||
+                text.contains("graduation") || text.contains("স্নাতক") -> 4
+            text.contains("hsc") || text.contains("উচ্চমাধ্যমিক") -> 3
+            text.contains("ssc") || text.contains("মাধ্যমিক") -> 2
+            text.contains("jsc") -> 1
+            else -> null
+        }
+    }
 }
