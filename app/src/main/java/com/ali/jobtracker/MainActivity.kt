@@ -2964,7 +2964,7 @@ private fun showHome() {
         val saved = savedCirculars()
         val apps = applications()
         val summary = verticalCard().apply {
-            setPadding(14, 14, 14, 14)
+            setPadding(10, 10, 10, 10)
             background = rounded(Color.WHITE, 16)
         }
         val summaryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -2972,13 +2972,13 @@ private fun showHome() {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(6, 10, 6, 10)
+                setPadding(4, 7, 4, 7)
                 background = rounded(Color.rgb(250, 252, 255), 14).apply {
                     setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(224, 233, 248))
                 }
                 addView(centerLabel(icon, 20f, navyLight, true))
-                addView(centerLabel(value, 22f, ink, true))
-                addView(centerLabel(title, 10f, muted, false))
+                addView(centerLabel(value, 20f, ink, true))
+                addView(centerLabel(title, 9f, muted, false))
             }
         }
         summaryRow.addView(metric(saved.length().toString(), "Saved Jobs", "▮"), LinearLayout.LayoutParams(0, -2, 1f))
@@ -2998,13 +2998,15 @@ private fun showHome() {
             v.setTextColor(if (active) Color.WHITE else navy)
             v.background = rounded(if (active) Color.rgb(20, 105, 220) else Color.rgb(233, 241, 252), 18)
         }
-        val savedTab = button("▣  Saved Jobs  (" + saved.length() + ")") {}
-        val appliedTab = button("▤  My Applications  (" + apps.length() + ")") {}
+        val savedTab = button("Saved Jobs  (" + saved.length() + ")") {}
+        val appliedTab = button("My Applications  (" + apps.length() + ")") {}
         var selected = "saved"
         fun render() {
             savedList.visibility = if (selected == "saved") View.VISIBLE else View.GONE
             appList.visibility = if (selected == "applied") View.VISIBLE else View.GONE
             styleTab(savedTab, selected == "saved")
+            savedTab.textSize = 12f
+            appliedTab.textSize = 12f
             styleTab(appliedTab, selected == "applied")
         }
         savedTab.setOnClickListener { selected = "saved"; render() }
@@ -3020,7 +3022,7 @@ private fun showHome() {
         } else {
             for (i in saved.length() - 1 downTo 0) {
                 val item = saved.optJSONObject(i) ?: continue
-                val card = verticalCard().apply { setPadding(13, 13, 13, 13); background = rounded(Color.WHITE, 15) }
+                val card = verticalCard().apply { setPadding(11, 11, 11, 11); background = rounded(Color.WHITE, 15) }
                 card.addView(label(item.optString("title", "Job Circular"), 15f, ink, true))
                 card.addView(label("আবেদনের শেষ তারিখ: " + item.optString("applyDeadline", "উল্লেখ নেই"), 12f, muted, false))
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
