@@ -2128,6 +2128,32 @@ private fun showHome() {
         val mobile = field("mobile").apply { inputType = android.text.InputType.TYPE_CLASS_PHONE }
         val email = field("email").apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS }
         val nid = field("nid").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        val nationality = field("nationality")
+        val religion = field("religion")
+        val birthRegistration = field("birthRegistration")
+        val passport = field("passport")
+        val maritalStatus = field("maritalStatus")
+        val spouseName = field("spouseName")
+        val placeOfBirth = field("placeOfBirth")
+        val quota = field("quota")
+        val departmentalStatus = field("departmentalStatus")
+        val confirmMobile = field("confirmMobile").apply { inputType = android.text.InputType.TYPE_CLASS_PHONE }
+        val presentCareOf = field("presentCareOf")
+        val presentVillage = field("presentVillage")
+        val presentDistrict = field("presentDistrict")
+        val presentUpazila = field("presentUpazila")
+        val presentPostOffice = field("presentPostOffice")
+        val presentPostCode = field("presentPostCode")
+        val permanentCareOf = field("permanentCareOf")
+        val permanentVillage = field("permanentVillage")
+        val permanentDistrict = field("permanentDistrict")
+        val permanentUpazila = field("permanentUpazila")
+        val permanentPostOffice = field("permanentPostOffice")
+        val permanentPostCode = field("permanentPostCode")
+        val computerSkills = field("computerSkills")
+        val drivingLicense = field("drivingLicense")
+        val training = field("training")
+        val professionalExperience = field("professionalExperience").apply { minLines = 3; gravity = Gravity.TOP }
         val present = field("presentAddress").apply {
             minLines = 3
             gravity = Gravity.TOP
@@ -2166,9 +2192,38 @@ private fun showHome() {
         addLabeledField(profileBox, "Mobile Number", mobile)
         addLabeledField(profileBox, "Email", email)
         addLabeledField(profileBox, "NID Number", nid)
-        addLabeledField(profileBox, "Present Address", present)
+        addLabeledField(profileBox, "Birth Registration Number", birthRegistration)
+        addLabeledField(profileBox, "Passport Number", passport)
+        addLabeledField(profileBox, "Place of Birth", placeOfBirth)
+        addLabeledField(profileBox, "Nationality", nationality)
+        addLabeledField(profileBox, "Religion", religion)
+        addLabeledField(profileBox, "Marital Status", maritalStatus)
+        addLabeledField(profileBox, "Spouse Name (if applicable)", spouseName)
+        addLabeledField(profileBox, "Confirm Mobile Number", confirmMobile)
+        addLabeledField(profileBox, "Quota (if applicable)", quota)
+        addLabeledField(profileBox, "Departmental Candidate Status", departmentalStatus)
+        profileBox.addView(label("Present Address Details", 15f, navy, true))
+        addLabeledField(profileBox, "Care Of", presentCareOf)
+        addLabeledField(profileBox, "Village / Road / House / Flat", presentVillage)
+        addLabeledField(profileBox, "District", presentDistrict)
+        addLabeledField(profileBox, "Upazila / Police Station", presentUpazila)
+        addLabeledField(profileBox, "Post Office", presentPostOffice)
+        addLabeledField(profileBox, "Post Code", presentPostCode)
+        addLabeledField(profileBox, "Present Address (full, optional)", present)
         profileBox.addView(sameAddress)
-        addLabeledField(profileBox, "Permanent Address", permanent)
+        profileBox.addView(label("Permanent Address Details", 15f, navy, true))
+        addLabeledField(profileBox, "Care Of", permanentCareOf)
+        addLabeledField(profileBox, "Village / Road / House / Flat", permanentVillage)
+        addLabeledField(profileBox, "District", permanentDistrict)
+        addLabeledField(profileBox, "Upazila / Police Station", permanentUpazila)
+        addLabeledField(profileBox, "Post Office", permanentPostOffice)
+        addLabeledField(profileBox, "Post Code", permanentPostCode)
+        addLabeledField(profileBox, "Permanent Address (full, optional)", permanent)
+        profileBox.addView(label("Additional Information", 15f, navy, true))
+        addLabeledField(profileBox, "Computer Skills", computerSkills)
+        addLabeledField(profileBox, "Driving License", drivingLicense)
+        addLabeledField(profileBox, "Training / Certifications", training)
+        addLabeledField(profileBox, "Professional Experience Details", professionalExperience)
         var profileDetailsDialog: AlertDialog? = null
         val editProfileButton = button("✎ Edit Profile Details") {
             profileBox.visibility = View.VISIBLE
@@ -2289,7 +2344,7 @@ private fun showHome() {
                 return@button
             }
 
-            val updated = JSONObject()
+            val updated = JSONObject(p.toString())
             updated.put("name", name.text.toString().trim())
             updated.put("banglaName", banglaName.text.toString().trim())
             updated.put("gender", if (genderSpinner.selectedItemPosition == 1) "Male" else if (genderSpinner.selectedItemPosition == 2) "Female" else "")
@@ -2299,6 +2354,32 @@ private fun showHome() {
             updated.put("mobile", mobile.text.toString().trim())
             updated.put("email", emailValue)
             updated.put("nid", nid.text.toString().trim())
+            updated.put("nationality", nationality.text.toString().trim())
+            updated.put("religion", religion.text.toString().trim())
+            updated.put("birthRegistration", birthRegistration.text.toString().trim())
+            updated.put("passport", passport.text.toString().trim())
+            updated.put("maritalStatus", maritalStatus.text.toString().trim())
+            updated.put("spouseName", spouseName.text.toString().trim())
+            updated.put("placeOfBirth", placeOfBirth.text.toString().trim())
+            updated.put("quota", quota.text.toString().trim())
+            updated.put("departmentalStatus", departmentalStatus.text.toString().trim())
+            updated.put("confirmMobile", confirmMobile.text.toString().trim())
+            updated.put("presentCareOf", presentCareOf.text.toString().trim())
+            updated.put("presentVillage", presentVillage.text.toString().trim())
+            updated.put("presentDistrict", presentDistrict.text.toString().trim())
+            updated.put("presentUpazila", presentUpazila.text.toString().trim())
+            updated.put("presentPostOffice", presentPostOffice.text.toString().trim())
+            updated.put("presentPostCode", presentPostCode.text.toString().trim())
+            updated.put("permanentCareOf", permanentCareOf.text.toString().trim())
+            updated.put("permanentVillage", permanentVillage.text.toString().trim())
+            updated.put("permanentDistrict", permanentDistrict.text.toString().trim())
+            updated.put("permanentUpazila", permanentUpazila.text.toString().trim())
+            updated.put("permanentPostOffice", permanentPostOffice.text.toString().trim())
+            updated.put("permanentPostCode", permanentPostCode.text.toString().trim())
+            updated.put("computerSkills", computerSkills.text.toString().trim())
+            updated.put("drivingLicense", drivingLicense.text.toString().trim())
+            updated.put("training", training.text.toString().trim())
+            updated.put("professionalExperience", professionalExperience.text.toString().trim())
             updated.put("presentAddress", present.text.toString().trim())
             updated.put("permanentAddress", permanent.text.toString().trim())
             updated.put("profilePictureUri", p.optString("profilePictureUri"))
@@ -3474,21 +3555,37 @@ private fun showHome() {
         val selectedUri = data?.data ?: return
         if (requestCode == 703 || requestCode == 704) {
             try {
-                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                contentResolver.takePersistableUriPermission(selectedUri, flags)
-            } catch (_: Exception) { }
-            val updatedProfile = profile()
-            if (requestCode == 703) {
-                prefs.edit().putString("profile_picture_uri_local", selectedUri.toString()).apply()
-                updatedProfile.put("profilePictureUri", selectedUri.toString())
-            } else {
-                prefs.edit().putString("signature_uri_local", selectedUri.toString()).apply()
-                updatedProfile.put("signatureUri", selectedUri.toString())
-            }
-            saveProfile(updatedProfile)
-            uploadProfileImageToCloud(selectedUri, requestCode == 704)
-            toast(if (requestCode == 703) "Profile picture saved on this phone" else "Signature saved on this phone")
-            showPage("Profile")
+                val original = contentResolver.openInputStream(selectedUri)?.use { BitmapFactory.decodeStream(it) }
+                    ?: throw IllegalStateException("Could not read selected image.")
+                val isSignature = requestCode == 704
+                val targetHeight = if (isSignature) 80 else 300
+                val resized = if (isSignature) {
+                    Bitmap.createScaledBitmap(original, 300, targetHeight, true)
+                } else {
+                    val side = minOf(original.width, original.height)
+                    val square = Bitmap.createBitmap(original, (original.width - side) / 2, (original.height - side) / 2, side, side)
+                    Bitmap.createScaledBitmap(square, 300, 300, true).also { if (square !== original) square.recycle() }
+                }
+                val prefix = if (isSignature) "SIGNATURE_300x80" else "PHOTO_300x300"
+                val outputName = "ALI_JOBMATE_" + prefix + "_" + System.currentTimeMillis() + ".jpg"
+                val savedUriString = MediaStore.Images.Media.insertImage(contentResolver, resized, outputName, "ALI JOBMATE " + prefix)
+                    ?: throw IllegalStateException("Could not save resized image.")
+                if (resized !== original) resized.recycle()
+                original.recycle()
+                val savedUri = Uri.parse(savedUriString)
+                val updatedProfile = profile()
+                if (isSignature) {
+                    prefs.edit().putString("signature_uri_local", savedUriString).apply()
+                    updatedProfile.put("signatureUri", savedUriString)
+                } else {
+                    prefs.edit().putString("profile_picture_uri_local", savedUriString).apply()
+                    updatedProfile.put("profilePictureUri", savedUriString)
+                }
+                saveProfile(updatedProfile)
+                uploadProfileImageToCloud(savedUri, isSignature)
+                toast(if (isSignature) "Signature saved (300 × 80 px)" else "Profile photo saved (300 × 300 px)")
+                showPage("Profile")
+            } catch (e: Exception) { toast(e.message ?: "Could not save selected image.") }
             return
         }
         if (requestCode != 702) return
