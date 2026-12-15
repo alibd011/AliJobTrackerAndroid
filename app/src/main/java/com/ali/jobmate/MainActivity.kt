@@ -119,14 +119,15 @@ class MainActivity : Activity() {
     private var pendingResizeHeight = 0
     private var pendingResizeLabel = "Image"
 
-    private val navy = Color.rgb(0, 76, 190)
-private val navyLight = Color.rgb(0, 105, 230)
-private val teal = Color.rgb(0, 92, 230)
-private val background = Color.rgb(247, 249, 255)
-private val ink = Color.rgb(18, 35, 75)
-private val muted = Color.rgb(105, 120, 150)
-private val white = Color.WHITE
-private val red = Color.rgb(230, 55, 65)
+    private val isDarkMode: Boolean get() = prefs.getBoolean("dark_mode", false)
+    private val navy: Int get() = if (isDarkMode) Color.rgb(164, 145, 255) else Color.rgb(79, 57, 179)
+    private val navyLight: Int get() = if (isDarkMode) Color.rgb(185, 169, 255) else Color.rgb(112, 87, 224)
+    private val teal: Int get() = if (isDarkMode) Color.rgb(143, 119, 255) else Color.rgb(105, 79, 216)
+    private val background: Int get() = if (isDarkMode) Color.rgb(16, 17, 29) else Color.rgb(247, 245, 255)
+    private val ink: Int get() = if (isDarkMode) Color.rgb(241, 239, 255) else Color.rgb(34, 30, 59)
+    private val muted: Int get() = if (isDarkMode) Color.rgb(174, 171, 197) else Color.rgb(111, 106, 139)
+    private val white: Int get() = if (isDarkMode) Color.rgb(29, 30, 47) else Color.WHITE
+    private val red: Int get() = if (isDarkMode) Color.rgb(255, 130, 145) else Color.rgb(230, 55, 65)
 
     private val today: String
         get() = SimpleDateFormat(
@@ -984,7 +985,7 @@ private fun authField(icon: String, hintText: String): EditText {
     private fun showPage(page: String) {
         dashboardNoticeRunnable?.let { dashboardNoticeHandler.removeCallbacks(it) }
         dashboardNoticeRunnable = null
-        if (page != "Home" && page != "About" && page != "Job Circulars") {
+        if (page != "Home" && page != "About" && page != "Job Circulars" && page != "Settings") {
             val user = auth.currentUser
             if (user == null || !user.isEmailVerified) {
                 showLogin()
@@ -1032,6 +1033,7 @@ val menuButton = TextView(this).apply {
                 Triple("calendar", "Calendar", ""),
                 Triple("builder", "Job Builder", ""),
                 Triple("profile", "My Profile", ""),
+                Triple("settings", "Settings", ""),
                 Triple("globe", "Teletalk Auto Fill", ""),
                 Triple("info", "About", ""),
                 Triple("logout", "Logout", "")
@@ -1042,13 +1044,14 @@ val menuButton = TextView(this).apply {
                 Triple("briefcase", "Job Circulars", ""),
                 Triple("profile", "Login", ""),
                 Triple("profile", "Create Account", ""),
+                Triple("settings", "Settings", ""),
                 Triple("info", "About", "")
             )
         }
 
         val drawer = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(248, 251, 255))
+            setBackgroundColor(background)
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
@@ -1106,6 +1109,7 @@ val menuButton = TextView(this).apply {
                 "builder" -> android.R.drawable.ic_menu_edit
                 "profile" -> android.R.drawable.ic_menu_myplaces
                 "globe" -> android.R.drawable.ic_menu_compass
+                "settings" -> android.R.drawable.ic_menu_preferences
                 "sparkles" -> android.R.drawable.ic_menu_search
                 "info" -> android.R.drawable.ic_menu_info_details
                 else -> android.R.drawable.ic_lock_power_off
@@ -1139,6 +1143,7 @@ val menuButton = TextView(this).apply {
                     "Calendar" -> showPage("Calendar")
                     "Job Builder" -> showPage("Job Builder")
                     "My Profile" -> showPage("Profile")
+                    "Settings" -> showPage("Settings")
                     "Teletalk Auto Fill" -> showTeletalk()
                     "About" -> showPage("About")
                     "Logout" -> {
@@ -1297,6 +1302,7 @@ root.addView(header)
 
         when (page) {
             "Home" -> showHome()
+            "Settings" -> showSettings()
             "Profile" -> showProfile()
             "Congratulations" -> showCongratulations()
             "Jobs" -> showJobs()
@@ -1774,6 +1780,41 @@ private fun showHome() {
     // ABOUT
     // --------------------------------------------------
 
+    private fun showSettings() {
+        heading("সেটিংস")
+        paragraph("অ্যাপের প্রদর্শন ও নোটিফিকেশন পছন্দ নিয়ন্ত্রণ করুন।")
+        val appearance = verticalCard().apply {
+            setPadding(16, 16, 16, 16)
+            background = rounded(white, 18)
+        }
+        appearance.addView(label("ডার্ক মোড", 16f, ink, true))
+        appearance.addView(label("কম আলোতে আরামদায়ক গাঢ় রঙের থিম ব্যবহার করুন।", 12f, muted, false))
+        val toggleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        toggleRow.addView(label("ডার্ক মোড চালু", 14f, ink, false), LinearLayout.LayoutParams(0, -2, 1f))
+        val darkSwitch = Switch(this).apply {
+            isChecked = isDarkMode
+            setOnCheckedChangeListener { _, enabled ->
+                prefs.edit().putBoolean("dark_mode", enabled).apply()
+                showPage("Settings")
+                toast(if (enabled) "ডার্ক মোড চালু হয়েছে" else "লাইট মোড চালু হয়েছে")
+            }
+        }
+        toggleRow.addView(darkSwitch)
+        appearance.addView(toggleRow)
+        content.addView(appearance)
+
+        val security = verticalCard().apply {
+            setPadding(16, 14, 16, 14)
+            background = rounded(white, 18)
+        }
+        security.addView(label("অ্যাকাউন্ট ও নিরাপত্তা", 15f, ink, true))
+        security.addView(label("অ্যাপের সংরক্ষিত স্থানীয় তথ্য Android Keystore-সুরক্ষিত এনক্রিপ্টেড স্টোরেজে রাখা হয়।", 12f, muted, false))
+        content.addView(security)
+    }
+
     private fun showAbout() {
         heading("About Ali Jobmate")
         paragraph("Ali Jobmate helps you organize job applications, track notices and prepare for your career.")
@@ -1800,16 +1841,16 @@ private fun showHome() {
             elevation = dp(8).toFloat()
         }
         val pages = listOf(
-            Triple("Home", android.R.drawable.ic_menu_view, "Home"),
-            Triple("Job Circulars", android.R.drawable.ic_menu_search, "Jobs"),
-            Triple("Saved", android.R.drawable.ic_menu_agenda, "Saved"),
-            Triple("Notices", android.R.drawable.ic_popup_reminder, "Notice"),
-            Triple("Profile", android.R.drawable.ic_menu_myplaces, "Profile")
+            Triple("Home", android.R.drawable.ic_menu_view, "হোম"),
+            Triple("Job Circulars", android.R.drawable.ic_menu_search, "চাকরি"),
+            Triple("Saved", android.R.drawable.ic_menu_agenda, "সেভড"),
+            Triple("Notices", android.R.drawable.ic_popup_reminder, "নোটিশ"),
+            Triple("Profile", android.R.drawable.ic_menu_myplaces, "প্রোফাইল")
         )
         pages.forEach { (page, iconRes, title) ->
             val active = when (title) {
-                "Jobs" -> currentPage == "Job Circulars"
-                "Saved" -> currentPage == "Saved"
+                "চাকরি" -> currentPage == "Job Circulars"
+                "সেভড" -> currentPage == "Saved"
                 else -> currentPage == page
             }
             val item = LinearLayout(this).apply {
