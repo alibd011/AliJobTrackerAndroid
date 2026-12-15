@@ -154,8 +154,6 @@ private val red = Color.rgb(230, 55, 65)
         prefs.edit()
             .putString("notifications", array.toString())
             .apply()
-
-        saveCloudData()
     }
 
     // --------------------------------------------------
@@ -170,10 +168,10 @@ private val red = Color.rgb(230, 55, 65)
             remove("profilePictureUri")
             remove("signatureUri")
         }
+        // Only profile and education details belong in cloud storage.
+        // Applications, saved jobs, notices and notification state stay on this device.
         val data = hashMapOf(
             "profiles" to listOf(cloudProfile.toMap()),
-            "applications" to jsonArrayToList(applications()),
-            "notifications" to jsonArrayToList(notices()),
             "updatedAt" to System.currentTimeMillis()
         )
 
@@ -336,26 +334,8 @@ private val red = Color.rgb(230, 55, 65)
                     }
                 }
 
-                fun listToJson(value: List<*>?): JSONArray? {
-                    if (value == null) return null
-                    val array = JSONArray()
-                    value.forEach { item ->
-                        val map = item as? Map<*, *> ?: return@forEach
-                        val obj = JSONObject()
-                        map.forEach { (key, field) ->
-                            if (key != null) obj.put(key.toString(), field ?: JSONObject.NULL)
-                        }
-                        array.put(obj)
-                    }
-                    return array
-                }
-
-                listToJson(document.get("applications") as? List<*>)?.let {
-                    editor.putString("applications", it.toString())
-                }
-                listToJson(document.get("notifications") as? List<*>)?.let {
-                    editor.putString("notifications", it.toString())
-                }
+                // Do not restore applications or notices from cloud.
+                // These remain local-only by design.
                 editor.apply()
                 syncProfileImagesFromCloud {
                     if (onComplete != null) onComplete() else showPage("Home")
