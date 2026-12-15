@@ -168,7 +168,8 @@ class NoticeWorker(
         val type: String,
         val organization: String,
         val post: String,
-        val message: String
+        val message: String,
+        val isFinalResult: Boolean
     )
 
     // Refresh public job circular cache in the background; this does not post notifications.
@@ -298,7 +299,7 @@ class NoticeWorker(
                 return Result.success()
             }
 
-            val applications: List<Map<String, Any>>
+            val applications: MutableList<MutableMap<String, Any>>
             val existingNotifications: MutableList<Map<String, Any>>
 
             var cloudDocument =
@@ -312,7 +313,7 @@ class NoticeWorker(
                 }
 
             if (localMode) {
-                applications = readLocalArray("applications")
+                applications = readLocalArray("applications").map { it.toMutableMap() }.toMutableList()
                 existingNotifications =
                     readLocalArray("notifications").toMutableList()
             } else {
@@ -340,16 +341,19 @@ class NoticeWorker(
             for (item in existingNotifications) {
                 val url = item["url"]?.toString() ?: ""
                 val type = item["type"]?.toString() ?: "NOTICE"
+                val applicationId = item["applicationId"]?.toString().orEmpty()
 
                 if (url.isNotBlank()) {
-                    knownKeys.add("$url|$type")
+                    knownKeys.add(if (applicationId.isNotBlank()) "$applicationId|$url|$type" else "$url|$type")
                 }
             }
 
             val newNotifications =
                 mutableListOf<Map<String, Any>>()
+            var applicationsChanged = false
 
             for (job in applications) {
+                if (job["trackingClosed"]?.toString().equals("true", true)) continue
                 val organization =
                     job["organization"]?.toString()?.trim() ?: ""
 
@@ -367,6 +371,11 @@ class NoticeWorker(
 
                 val customNoticeUrl =
                     job["noticeUrl"]?.toString()?.trim() ?: ""
+                val applicationId = job["applicationId"]?.toString()?.takeIf { it.isNotBlank() }
+                    ?: (job["createdAt"]?.toString() + "|" + organization + "|" + post + "|" + officialUrl).also {
+                        job["applicationId"] = it
+                        applicationsChanged = true
+                    }
 
                 if (
                     organization.isBlank() ||
@@ -399,7 +408,7 @@ class NoticeWorker(
                     )
 
                     for (notice in notices) {
-                        val key = "${notice.url}|${notice.type}"
+                        val key = "$applicationId|${notice.url}|${notice.type}"
 
                         if (!knownKeys.add(key)) {
                             continue
@@ -411,6 +420,8 @@ class NoticeWorker(
                                 "message" to notice.message,
                                 "url" to notice.url,
                                 "type" to notice.type,
+                                "applicationId" to applicationId,
+                                "finalResult" to notice.isFinalResult,
                                 "date" to today(),
                                 "publishedDate" to notice.publishedDate,
                                 "organization" to notice.organization,
@@ -420,11 +431,19 @@ class NoticeWorker(
                             )
 
                         newNotifications.add(notification)
+                        if (notice.isFinalResult) {
+                            job["trackingClosed"] = true
+                            job["finalResultAt"] = notice.publishedDate
+                            job["resultStatus"] = "Final Result Published"
+                            applicationsChanged = true
+                            break
+                        }
                     }
+                    if (job["trackingClosed"]?.toString().equals("true", true)) break
                 }
             }
 
-            if (newNotifications.isNotEmpty()) {
+            if (newNotifications.isNotEmpty() || applicationsChanged) {
                 newNotifications.sortByDescending {
                     it["publishedDate"]?.toString() ?: ""
                 }
@@ -437,15 +456,11 @@ class NoticeWorker(
 
                 if (localMode) {
                     saveLocalArray("notifications", combined)
+                    if (applicationsChanged) saveLocalArray("applications", applications)
                 } else {
-                    Tasks.await(
-                        cloudDocument!!.set(
-                            mapOf(
-                                "notifications" to combined
-                            ),
-                            SetOptions.merge()
-                        )
-                    )
+                    val updates = mutableMapOf<String, Any>("notifications" to combined)
+                    if (applicationsChanged) updates["applications"] = applications
+                    Tasks.await(cloudDocument!!.set(updates, SetOptions.merge()))
                 }
 
                 for (notification in newNotifications) {
@@ -455,6 +470,11 @@ class NoticeWorker(
                         url = notification["url"].toString()
                     )
                 }
+            }
+
+            if (applicationsChanged && newNotifications.isEmpty()) {
+                if (localMode) saveLocalArray("applications", applications)
+                else Tasks.await(cloudDocument!!.set(mapOf("applications" to applications), SetOptions.merge()))
             }
 
             Result.success()
@@ -629,7 +649,7 @@ class NoticeWorker(
                     else -> "ফলাফল সংক্রান্ত আপডেট"
                 }
                 val message = "$organization - $post\n$typeLabel পাওয়া গেছে।\nপ্রকাশের তারিখ: ${formatDate(publishedDate)}\nলিংক খুলে বিস্তারিত দেখুন।"
-                found.add(FoundNotice(cleanTitle, targetUrl, formatIsoDate(publishedDate), noticeType, organization, post, message))
+                found.add(FoundNotice(cleanTitle, targetUrl, formatIsoDate(publishedDate), noticeType, organization, post, message, isFinalResultNotice(titleText, contextText)))
             }
 
             // Check the detail page title itself.
@@ -802,6 +822,10 @@ class NoticeWorker(
             "viva", "viva voce", "viva exam", "viva examination",
             "viva date", "viva schedule", "oral exam", "oral examination",
             "interview", "interview date", "interview schedule",
+            "practical test", "practical examination", "physical test",
+            "document verification", "certificate verification", "police verification",
+            "medical test", "joining", "appointment letter", "waiting list",
+            "final selection", "final merit list",
             "মৌখিক", "মৌখিক পরীক্ষা", "মৌখিক পরীক্ষার", "মৌখিক পরীক্ষার তারিখ",
             "মৌখিক পরীক্ষার সময়সূচি", "ভাইভা", "ভাইভার", "ভাইভার তারিখ",
             "ভাইভার সময়সূচি", "সাক্ষাৎকার", "সাক্ষাৎকারের তারিখ",
@@ -927,6 +951,17 @@ class NoticeWorker(
     // --------------------------------------------------
     // NOTICE TYPE DETECTION
     // --------------------------------------------------
+
+    private fun isFinalResultNotice(title: String, body: String): Boolean {
+        val text = normalize("$title $body")
+        val finalTerms = listOf(
+            "final result", "final merit list", "final selection", "final selected candidates",
+            "চূড়ান্ত ফলাফল", "চূড়ান্ত ফলাফল", "চূড়ান্ত মেধা তালিকা", "চূড়ান্ত মেধা তালিকা",
+            "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্ত নিয়োগ", "চূড়ান্ত নিয়োগ",
+            "নিয়োগের জন্য চূড়ান্ত সুপারিশ", "নিয়োগের জন্য চূড়ান্ত সুপারিশ"
+        )
+        return finalTerms.any { text.contains(normalize(it)) }
+    }
 
     private fun classifyNotice(
         title: String,
