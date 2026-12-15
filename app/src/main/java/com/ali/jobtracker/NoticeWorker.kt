@@ -622,8 +622,10 @@ class NoticeWorker(
                 if (!matchesPostAndResult(titleText + " " + contextText, post)) return
                 val cleanTitle = titleText.replace(Regex("\\s+"), " ").trim().take(160)
                     .ifBlank { "$post - ফলাফল প্রকাশ" }
-                val message = "$organization - $post\nফলাফল/পরীক্ষার ধাপ সংক্রান্ত নোটিশ পাওয়া গেছে.\nপ্রকাশের তারিখ: ${formatDate(publishedDate)}\nলিংক খুলে বিস্তারিত দেখুন।"
-                found.add(FoundNotice(cleanTitle, targetUrl, formatIsoDate(publishedDate), "RESULT", organization, post, message))
+                val noticeType = classifyNotice(titleText, contextText)
+                val typeLabel = if (noticeType == "EXAM") "পরীক্ষা সংক্রান্ত আপডেট" else "ফলাফল সংক্রান্ত আপডেট"
+                val message = "$organization - $post\n$typeLabel পাওয়া গেছে।\nপ্রকাশের তারিখ: ${formatDate(publishedDate)}\nলিংক খুলে বিস্তারিত দেখুন।"
+                found.add(FoundNotice(cleanTitle, targetUrl, formatIsoDate(publishedDate), noticeType, organization, post, message))
             }
 
             // Check the detail page title itself.
@@ -764,12 +766,18 @@ class NoticeWorker(
         val postMatches = postTerms.any { normalized.contains(it) }
         if (!postMatches) return false
 
-        // Require a result/selection word, not just a recruitment notice publication.
-        val resultTerms = listOf(
+        // Detect exam-stage updates as well as results; a circular alone is not an alert.
+        val updateTerms = listOf(
             "result", "results", "merit list", "selected", "qualified",
-            "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "ফলাফল", "রেজাল্ট"
+            "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "ফলাফল", "রেজাল্ট",
+            "exam schedule", "examination schedule", "exam date", "admit card",
+            "written exam", "written examination", "viva", "oral exam",
+            "interview schedule", "পরীক্ষার সময়সূচি", "পরীক্ষার তারিখ",
+            "প্রবেশপত্র", "লিখিত পরীক্ষা", "মৌখিক পরীক্ষা",
+            "ভাইভা", "সাক্ষাৎকার", "মৌখিক পরীক্ষার সময়সূচি",
+            "লিখিত পরীক্ষার সময়সূচি"
         )
-        return resultTerms.any { normalized.contains(normalize(it)) }
+        return updateTerms.any { normalized.contains(normalize(it)) }
     }
 
     // --------------------------------------------------
