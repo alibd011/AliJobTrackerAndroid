@@ -2170,10 +2170,12 @@ private fun showHome() {
         profileBox.addView(sameAddress)
         addLabeledField(profileBox, "Permanent Address", permanent)
         content.addView(profileBox)
-        val editProfileButton = button("✎ Edit Profile Details") {
+        lateinit var editProfileButton: Button
+        editProfileButton = button("✎ Edit Profile Details") {
             profileBox.visibility = View.VISIBLE
             editProfileButton.text = "Profile editing"
             editProfileButton.isEnabled = false
+            saveProfileButton.visibility = View.VISIBLE
         }.apply {
             setTextColor(Color.rgb(35, 99, 173))
             background = rounded(Color.rgb(229, 241, 255), 12)
@@ -2197,7 +2199,7 @@ private fun showHome() {
             background = rounded(Color.rgb(229, 241, 255), 12)
         })
 
-        content.addView(button("Save Profile") {
+        val saveProfileButton = button("Save Profile") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
             val digits = mobile.text.toString().filter { it.isDigit() }
@@ -2289,7 +2291,9 @@ private fun showHome() {
             background = rounded(Color.rgb(112, 166, 224), 12)
             textSize = 14f
             minHeight = (48 * resources.displayMetrics.density).toInt()
-        })
+            visibility = View.GONE
+        }
+        content.addView(saveProfileButton)
 
         content.addView(button("Delete Profile Details") {
             val user = auth.currentUser
