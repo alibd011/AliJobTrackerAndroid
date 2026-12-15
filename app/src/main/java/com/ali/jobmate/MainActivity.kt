@@ -170,13 +170,23 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun cloudSafeApplications(array: JSONArray): JSONArray {
+        val safe = JSONArray()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            safe.put(cloudSafeProfile(item))
+        }
+        return safe
+    }
+
     private fun saveApplications(array: JSONArray) {
         prefs.edit().putString("applications", array.toString()).apply()
         val user = auth.currentUser
         if (user != null && !user.isAnonymous) {
+            val safeJson = cloudSafeApplications(array).toString()
             db.collection("users").document(user.uid).collection("private").document("applications")
-                .set(mapOf("applicationsJson" to array.toString(), "updatedAt" to System.currentTimeMillis()))
-                .addOnFailureListener { toast("Cloud sync failed. Application data is still saved on this phone.") }
+                .set(mapOf("applicationsJson" to safeJson, "updatedAt" to System.currentTimeMillis()))
+                .addOnFailureListener { toast("ক্লাউড sync হয়নি। তথ্য এই ফোনে এনক্রিপ্টেডভাবে আছে।") }
         }
         NoticeWorker.checkNow(this)
         refreshCircularCacheIfDue(force = true)
@@ -191,6 +201,9 @@ class MainActivity : Activity() {
                 try {
                     val array = JSONArray(document.getString("applicationsJson").orEmpty())
                     prefs.edit().putString("applications", array.toString()).apply()
+                    // Rewrite older cloud copies after removing any credential/identity fields.
+                    ref.set(mapOf("applicationsJson" to cloudSafeApplications(array).toString(),
+                        "updatedAt" to System.currentTimeMillis()))
                 } catch (_: Exception) { toast("Cloud application data could not be read.") }
             } else {
                 val local = applications()
@@ -233,8 +246,9 @@ class MainActivity : Activity() {
         while (keys.hasNext()) {
             val key = keys.next()
             val normalized = key.lowercase().replace(Regex("[^a-z0-9]"), "")
-            if (normalized in blocked || normalized.contains("password") ||
-                normalized.contains("passcode") || normalized.contains("secret")) continue
+            if (normalized in blocked || normalized.contains("nid") || normalized.contains("passport") ||
+                normalized.contains("password") || normalized.contains("passcode") ||
+                normalized.contains("secret") || normalized == "otp") continue
             when (val value = source.opt(key)) {
                 is JSONObject -> result.put(key, cloudSafeProfile(value))
                 is JSONArray -> {
