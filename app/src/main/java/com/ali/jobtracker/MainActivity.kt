@@ -340,6 +340,9 @@ private val red = Color.rgb(230, 55, 65)
                 // Do not restore applications or notices from cloud.
                 // These remain local-only by design.
                 editor.apply()
+                // Re-save only the allowed profile fields and purge legacy cloud-only
+                // application/notification fields from older app versions.
+                saveCloudData()
                 syncProfileImagesFromCloud {
                     if (onComplete != null) onComplete() else showPage("Home")
                 }
