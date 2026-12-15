@@ -4322,7 +4322,18 @@ private fun showHome() {
                     }
             }
             val cleanTitle = (banglaTitle ?: title).trim().replace(Regex("\\s+"), " ")
-            val cleanUrl = url.trim()
+            // Teletalk's live-jobs table still publishes some organisation links as HTTP.
+            // Accept only our allow-listed official domains, then upgrade those links to HTTPS.
+            val cleanUrl = url.trim().let { raw ->
+                try {
+                    val parsed = URL(raw)
+                    val host = parsed.host.lowercase(Locale.ROOT)
+                    val approvedHost = allowedDomains.any { host == it || host.endsWith(".$it") }
+                    if (approvedHost && parsed.protocol.equals("http", true)) {
+                        "https://" + raw.substringAfter("://")
+                    } else raw
+                } catch (_: Exception) { raw }
+            }
             val cleanPublished = publishedDate.trim()
             val cleanDeadline = applyDeadline.trim()
             if (cleanTitle.length < 4 || !isOfficialUrl(cleanUrl) ||
@@ -4716,8 +4727,6 @@ private fun showHome() {
 
     private fun showNotices() {
         heading("Notice Center")
-        paragraph("আপনার আবেদন করা প্রতিটি পদের পরীক্ষার ধাপ, ফলাফল ও নিয়োগসংক্রান্ত নতুন নোটিশ এখানে দেখুন।")
-
         val apps = applications()
         val array = notices()
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
@@ -4762,6 +4771,27 @@ private fun showHome() {
         }
         content.addView(label("কোন আবেদনের নোটিশ দেখতে চান?", 13f, ink, true))
         content.addView(appPicker)
+
+        val noticeActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        noticeActions.addView(button("🔄  Check New Notices") {
+            NoticeWorker.checkNow(this)
+            toast("নতুন নোটিশ খোঁজা শুরু হয়েছে। কাজ শেষ হলে Last Check আপডেট হবে।")
+        }.apply {
+            setTextColor(Color.rgb(28, 115, 76))
+            background = rounded(Color.rgb(230, 247, 237), 12)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = (50 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+        noticeActions.addView(button("⚙ Sound") {
+            showNotificationSettings()
+        }.apply {
+            setTextColor(Color.rgb(15, 91, 220))
+            background = rounded(Color.rgb(235, 243, 255), 12)
+            textSize = 13f
+            minHeight = (50 * resources.displayMetrics.density).toInt()
+        }, LinearLayout.LayoutParams(0, -2, 0.7f))
+        content.addView(noticeActions)
 
         val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val noticeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -4872,26 +4902,6 @@ private fun showHome() {
         }
         renderNotices.invoke()
 
-        val noticeActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        noticeActions.addView(button("🔄  Check New Notices") {
-            NoticeWorker.checkNow(this)
-            toast("নতুন নোটিশ খোঁজা শুরু হয়েছে। কাজ শেষ হলে Last Check আপডেট হবে।")
-        }.apply {
-            setTextColor(Color.rgb(28, 115, 76))
-            background = rounded(Color.rgb(230, 247, 237), 12)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            minHeight = (50 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
-        noticeActions.addView(button("⚙ Sound") {
-            showNotificationSettings()
-        }.apply {
-            setTextColor(Color.rgb(15, 91, 220))
-            background = rounded(Color.rgb(235, 243, 255), 12)
-            textSize = 13f
-            minHeight = (50 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 0.7f))
-        content.addView(noticeActions)
     }
 
     private fun showNotificationSettings() {
