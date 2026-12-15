@@ -3491,10 +3491,18 @@ private fun showHome() {
                     val deadline = deadlineLabel.find(context)?.groupValues?.getOrNull(1).orEmpty()
                     if (deadline.isBlank() || !isApplicationDeadlineActive(deadline)) continue
 
+                    val genericLinkLabel = Regex(
+                        """(?i)^(details?|view|download|apply(?: now)?|read more|click here|বিস্তারিত|ডাউনলোড|আবেদন)$"""
+                    )
+                    val rowTitle = link.parents()
+                        .firstOrNull { it.tagName().equals("tr", true) }
+                        ?.select("td,th")?.firstOrNull()?.text().orEmpty()
                     val title = when {
-                        anchorText.length in 4..180 -> anchorText
+                        anchorText.length in 4..180 && !genericLinkLabel.matches(anchorText) -> anchorText
+                        rowTitle.length in 4..180 && !genericLinkLabel.matches(rowTitle) -> rowTitle
                         else -> context.split(" | ", " • ", " - ")
-                            .firstOrNull { it.length in 4..180 && jobWords.containsMatchIn(it) }
+                            .firstOrNull { it.length in 4..180 && jobWords.containsMatchIn(it) &&
+                                !genericLinkLabel.matches(it) }
                             ?: ""
                     }
                     if (title.isBlank()) continue
