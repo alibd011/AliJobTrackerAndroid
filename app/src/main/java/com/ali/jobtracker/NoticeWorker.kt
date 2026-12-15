@@ -864,7 +864,34 @@ class NoticeWorker(
             postTerms.add("assistant teacher")
             postTerms.add("assistant teachers")
         }
-        val postMatches = postTerms.any { normalized.contains(it) }
+        val roleModifiersBefore = setOf(
+            "senior", "junior", "chief", "deputy", "additional", "assistant",
+            "associate", "principal", "head", "lead", "sub", "trainee",
+            "প্রধান", "জ্যেষ্ঠ", "সিনিয়র", "সিনিয়র", "জুনিয়র", "জুনিয়র",
+            "উপ", "অতিরিক্ত", "সহকারী"
+        )
+        val roleModifiersAfter = setOf(
+            "senior", "junior", "grade", "level", "primary", "secondary",
+            "preschool", "pre", "trainee", "temporary", "contract",
+            "প্রাথমিক", "মাধ্যমিক", "উচ্চ", "প্রি", "প্রাক", "বিশেষ",
+            "চুক্তিভিত্তিক", "অস্থায়ী", "অস্থায়ী"
+        )
+        fun exactRolePhrase(term: String): Boolean {
+            var index = normalized.indexOf(term)
+            while (index >= 0) {
+                val end = index + term.length
+                val leftBoundary = index == 0 || normalized[index - 1] == ' '
+                val rightBoundary = end == normalized.length || normalized[end] == ' '
+                if (leftBoundary && rightBoundary) {
+                    val preceding = normalized.substring(0, index).trim().substringAfterLast(' ')
+                    val following = normalized.substring(end).trim().substringBefore(' ')
+                    if (preceding !in roleModifiersBefore && following !in roleModifiersAfter) return true
+                }
+                index = normalized.indexOf(term, index + 1)
+            }
+            return false
+        }
+        val postMatches = postTerms.any { exactRolePhrase(it) }
         if (!postMatches) return false
 
         // Do not let a generic "সহকারী শিক্ষক" application pick up a
