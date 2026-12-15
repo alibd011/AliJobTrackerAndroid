@@ -2153,6 +2153,13 @@ private fun showHome() {
         val computerSkills = field("computerSkills")
         val drivingLicense = field("drivingLicense")
         val training = field("training")
+        val professionalQualification = field("professionalQualification")
+        val organizationName = field("organizationName")
+        val designation = field("designation")
+        val employmentPeriod = field("employmentPeriod")
+        val experienceDescription = field("experienceDescription").apply { minLines = 3; gravity = Gravity.TOP }
+        val languages = field("languages")
+        val emergencyContact = field("emergencyContact").apply { inputType = android.text.InputType.TYPE_CLASS_PHONE }
         val professionalExperience = field("professionalExperience").apply { minLines = 3; gravity = Gravity.TOP }
         val present = field("presentAddress").apply {
             minLines = 3
@@ -2188,6 +2195,7 @@ private fun showHome() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
 
+        profileBox.addView(label("1. PERSONAL INFORMATION", 16f, navy, true).apply { setPadding(0, 12, 0, 8) })
         addLabeledField(profileBox, "Full Name (English)", name)
         addLabeledField(profileBox, "Full Name (Bangla)", banglaName)
         profileBox.addView(label("Gender", 13f, Color.rgb(55, 76, 105), true).apply {
@@ -2197,8 +2205,12 @@ private fun showHome() {
         addLabeledField(profileBox, "Father's Name", father)
         addLabeledField(profileBox, "Mother's Name", mother)
         addLabeledField(profileBox, "Date of Birth", dob)
+        profileBox.addView(label("2. CONTACT INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
         addLabeledField(profileBox, "Mobile Number", mobile)
+        addLabeledField(profileBox, "Confirm Mobile Number", confirmMobile)
+        addLabeledField(profileBox, "Emergency Contact Number", emergencyContact)
         addLabeledField(profileBox, "Email", email)
+        profileBox.addView(label("3. IDENTITY INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
         addLabeledField(profileBox, "NID Number", nid)
         addLabeledField(profileBox, "Birth Registration Number", birthRegistration)
         addLabeledField(profileBox, "Passport Number", passport)
@@ -2207,7 +2219,6 @@ private fun showHome() {
         addLabeledField(profileBox, "Religion", religion)
         addLabeledField(profileBox, "Marital Status", maritalStatus)
         addLabeledField(profileBox, "Spouse Name (if applicable)", spouseName)
-        addLabeledField(profileBox, "Confirm Mobile Number", confirmMobile)
         addLabeledField(profileBox, "Quota (if applicable)", quota)
         addLabeledField(profileBox, "Departmental Candidate Status", departmentalStatus)
         profileBox.addView(label("Present Address Details", 15f, navy, true))
@@ -2227,11 +2238,17 @@ private fun showHome() {
         addLabeledField(profileBox, "Post Office", permanentPostOffice)
         addLabeledField(profileBox, "Post Code", permanentPostCode)
         addLabeledField(profileBox, "Permanent Address (full, optional)", permanent)
-        profileBox.addView(label("Additional Information", 15f, navy, true))
+        profileBox.addView(label("5. OTHER INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
+        addLabeledField(profileBox, "Professional Qualification", professionalQualification)
+        addLabeledField(profileBox, "Organization / Employer Name", organizationName)
+        addLabeledField(profileBox, "Designation / Job Title", designation)
+        addLabeledField(profileBox, "Employment Period", employmentPeriod)
+        addLabeledField(profileBox, "Work Experience Description", experienceDescription)
         addLabeledField(profileBox, "Computer Skills", computerSkills)
         addLabeledField(profileBox, "Driving License", drivingLicense)
         addLabeledField(profileBox, "Training / Certifications", training)
-        addLabeledField(profileBox, "Professional Experience Details", professionalExperience)
+        addLabeledField(profileBox, "Languages", languages)
+        addLabeledField(profileBox, "Additional Experience Details", professionalExperience)
         var profileDetailsDialog: AlertDialog? = null
         val editProfileButton = button("✎ Edit Profile Details") {
             profileBox.visibility = View.VISIBLE
@@ -2296,6 +2313,7 @@ private fun showHome() {
             background = rounded(Color.rgb(229, 241, 255), 12)
         })
 
+        profileBox.addView(label("4. EDUCATION INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
         val saveProfileButton = button("Save") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
@@ -2384,9 +2402,16 @@ private fun showHome() {
             updated.put("permanentUpazila", permanentUpazila.text.toString().trim())
             updated.put("permanentPostOffice", permanentPostOffice.text.toString().trim())
             updated.put("permanentPostCode", permanentPostCode.text.toString().trim())
+            updated.put("professionalQualification", professionalQualification.text.toString().trim())
+            updated.put("organizationName", organizationName.text.toString().trim())
+            updated.put("designation", designation.text.toString().trim())
+            updated.put("employmentPeriod", employmentPeriod.text.toString().trim())
+            updated.put("experienceDescription", experienceDescription.text.toString().trim())
             updated.put("computerSkills", computerSkills.text.toString().trim())
             updated.put("drivingLicense", drivingLicense.text.toString().trim())
             updated.put("training", training.text.toString().trim())
+            updated.put("languages", languages.text.toString().trim())
+            updated.put("emergencyContact", emergencyContact.text.toString().trim())
             updated.put("professionalExperience", professionalExperience.text.toString().trim())
             updated.put("presentAddress", present.text.toString().trim())
             updated.put("permanentAddress", permanent.text.toString().trim())
