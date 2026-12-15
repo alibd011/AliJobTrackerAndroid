@@ -3133,7 +3133,7 @@ private fun showHome() {
             val job = if (existingJob != null) JSONObject(existingJob.toString()) else JSONObject()
 
             if (job.optString("applicationId").isBlank()) job.put("applicationId", java.util.UUID.randomUUID().toString())
-            job.put("trackingClosed", false)
+            if (existingJob == null) job.put("trackingClosed", false)
             job.put("organization", organization.text.toString().trim())
             job.put("post", post.text.toString().trim())
             job.put("url", website)
