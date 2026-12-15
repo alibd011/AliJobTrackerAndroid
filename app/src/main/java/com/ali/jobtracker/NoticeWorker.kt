@@ -548,6 +548,20 @@ class NoticeWorker(
                     post
                 )
             }
+
+            val paymentDeadline = job["paymentDeadline"]?.toString().orEmpty()
+            val paymentDays = daysUntil(paymentDeadline)
+            if (paymentDays != null && paymentDays in 0..7) {
+                remind(
+                    "payment|" + (job["applicationId"] ?: organization + "|" + post) + "|" + paymentDeadline,
+                    "ফি জমার শেষ সময়: " + post,
+                    organization + " প্রতিষ্ঠানের " + post + " পদের আবেদন ফি জমা দিন।",
+                    url,
+                    paymentDays,
+                    organization,
+                    post
+                )
+            }
         }
 
         val circulars = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
