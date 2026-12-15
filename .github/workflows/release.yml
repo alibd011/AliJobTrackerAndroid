@@ -1,16 +1,19 @@
-name: Publish ALI JOBMATE Update
+name: Publish signed ALI JOBMATE release
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag, for example v2.2"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Build and publish app update
+    name: Build and publish signed release APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -33,24 +36,37 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Prepare release notes
-        shell: bash
+      - name: Check release secrets and prepare private keystore
+        env:
+          ALI_RELEASE_KEYSTORE_BASE64: ${{ secrets.ALI_RELEASE_KEYSTORE_BASE64 }}
+          ALI_RELEASE_STORE_PASSWORD: ${{ secrets.ALI_RELEASE_STORE_PASSWORD }}
+          ALI_RELEASE_KEY_ALIAS: ${{ secrets.ALI_RELEASE_KEY_ALIAS }}
+          ALI_RELEASE_KEY_PASSWORD: ${{ secrets.ALI_RELEASE_KEY_PASSWORD }}
         run: |
-          NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
-          if [ -z "$NOTES" ]; then
-            NOTES="ALI JOBMATE update $GITHUB_REF_NAME"
-          fi
-          printf '%s\n' "$NOTES" > release-notes.txt
+          for secret_name in ALI_RELEASE_KEYSTORE_BASE64 ALI_RELEASE_STORE_PASSWORD ALI_RELEASE_KEY_ALIAS ALI_RELEASE_KEY_PASSWORD; do
+            if [ -z "${!secret_name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $secret_name. Configure release signing before publishing."
+              exit 1
+            fi
+          done
+          printf '%s' "$ALI_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ali-jobmate-release.jks"
+          echo "ALI_RELEASE_STORE_FILE=$RUNNER_TEMP/ali-jobmate-release.jks" >> "$GITHUB_ENV"
+          echo "ALI_RELEASE_STORE_PASSWORD=$ALI_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ALI_RELEASE_KEY_ALIAS=$ALI_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ALI_RELEASE_KEY_PASSWORD=$ALI_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
 
-      - name: Publish release with APK
+      - name: Run unit tests and build signed release APK
+        run: gradle testDebugUnitTest assembleRelease --no-daemon --stacktrace
+
+      - name: Verify release APK signature
+        run: apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish signed release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ALI JOBMATE ${{ github.ref_name }}
-          body_path: release-notes.txt
-          files: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: ${{ inputs.release_tag }}
+          name: ALI JOBMATE ${{ inputs.release_tag }}
+          body: "Signed ALI JOBMATE Android release."
+          files: app/build/outputs/apk/release/app-release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
