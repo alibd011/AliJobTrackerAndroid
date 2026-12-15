@@ -788,7 +788,7 @@ private fun showCreateAccount() {
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        setPadding(18, 18, 18, 20)
+        setPadding(16, 16, 16, 18)
         background = rounded(navy, 28)
     }
     val logo = ImageView(this).apply {
@@ -800,23 +800,23 @@ private fun showCreateAccount() {
     header.addView(label("Find • Apply • Track", 14f, white, false))
     centerAllNonButtonText(header)
     val headerParams = LinearLayout.LayoutParams(-1, -2)
-    headerParams.bottomMargin = 18
+    headerParams.bottomMargin = 14
     page.addView(header, headerParams)
 
     val card = verticalCard().apply {
-        setPadding(14, 18, 14, 18)
+        setPadding(14, 16, 14, 16)
         background = rounded(white, 24)
     }
     card.addView(centerLabel("Create Account", 25f, ink, true))
-    card.addView(centerLabel("Start your job tracking journey", 14f, muted, false))
+    card.addView(centerLabel("Start your job tracking journey", 13f, muted, false))
 
-    val email = authField("✉", "Email Address")
+    val email = authField("", "Email Address")
     email.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-    val password = authField("🔒", "Password (minimum 6 characters)")
+    val password = authField("", "Password (minimum 6 characters)")
     password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-    val confirm = authField("🔒", "Confirm Password")
+    val confirm = authField("", "Confirm Password")
     confirm.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
