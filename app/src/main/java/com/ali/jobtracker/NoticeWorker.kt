@@ -222,7 +222,8 @@ class NoticeWorker(
                 (!source.equals("Teletalk", ignoreCase = true) && publishDate.before(earliest))) return
             val cleanUrl = url.trim()
             val cleanTitle = title.trim().replace(Regex("\\s+"), " ")
-            if (cleanTitle.length < 4 || !(cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")) || !seen.add(cleanUrl)) return
+            val host = try { URL(cleanUrl).host.lowercase(Locale.ROOT) } catch (_: Exception) { "" }
+            if (cleanTitle.length < 4 || host != "vas.teletalk.com.bd" && !host.endsWith(".teletalk.com.bd") || !seen.add(cleanUrl)) return
             items.put(JSONObject().apply {
                 put("source", source)
                 put("title", cleanTitle.take(180))
@@ -238,7 +239,7 @@ class NoticeWorker(
                 .timeout(20000).get()
             for (row in doc.select("table tr")) {
                 val cells = row.select("th,td")
-                if (cells.size < 7) continue
+                if (cells.size < 6) continue
                 val status = cells.getOrNull(5)?.text()?.trim().orEmpty()
                 if (!status.equals("Live", ignoreCase = true)) continue
                 val organization = cells.getOrNull(1)?.text().orEmpty()
@@ -250,32 +251,13 @@ class NoticeWorker(
             }
         } catch (e: Exception) { Log.w(TAG, "Teletalk circular refresh failed", e) }
 
-        try {
-            val doc = Jsoup.connect("https://folafoll.com/job-circulars/")
-                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                .timeout(20000).get()
-            for (anchor in doc.select("a[href*=/job-circulars/]")) {
-                val link = anchor.absUrl("href")
-                if (link.isBlank() || link.endsWith("/job-circulars/")) continue
-                var parent: org.jsoup.nodes.Element? = anchor.parent()
-                var details = ""
-                repeat(5) {
-                    val text = parent?.text().orEmpty()
-                    if (text.length in 20..1800 && text.length > details.length) details = text
-                    parent = parent?.parent()
-                }
-                val published = Regex("(?i)(?:শুরু|প্রকাশিত|প্রকাশ|published|posted)\\s*[:：—-]?\\s*([০-৯0-9]{1,2}[/-][০-৯0-9]{1,2}[/-][০-৯0-9]{4})")
-                    .find(details)?.groupValues?.getOrNull(1).orEmpty()
-                val deadline = Regex("(?i)(?:শেষ|আবেদনের শেষ তারিখ|deadline)\\s*[:：—-]?\\s*([০-৯0-9]{1,2}[/-][০-৯0-9]{1,2}[/-][০-৯0-9]{4})")
-                    .find(details)?.groupValues?.getOrNull(1).orEmpty()
-                add("Folafoll", anchor.text(), published, deadline, link)
-                if (items.length() >= 150) break
-            }
-        } catch (e: Exception) { Log.w(TAG, "Folafoll circular refresh failed", e) }
+        // Keep the background cache limited to official Teletalk live vacancies.
 
-        prefs.edit().putString("job_circulars_cache", items.toString())
-            .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
-        Log.i(TAG, "Background circular feed refreshed: " + items.length() + " active recent circulars")
+        if (items.length() > 0) {
+            prefs.edit().putString("job_circulars_cache", items.toString())
+                .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
+        }
+        Log.i(TAG, "Official Teletalk circular refresh completed: " + items.length() + " active circulars")
     }
 
     // --------------------------------------------------
