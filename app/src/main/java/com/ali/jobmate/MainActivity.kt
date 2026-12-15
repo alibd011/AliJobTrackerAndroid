@@ -5927,7 +5927,7 @@ private fun showHome() {
         return TextView(this).apply {
             this.text = text
             textSize = size
-            setTextColor(color)
+            setTextColor(themeTextColor(color))
             if (bold) {
                 typeface = Typeface.DEFAULT_BOLD
             }
@@ -6061,12 +6061,37 @@ private fun showHome() {
         }
     }
 
+    private fun themeTextColor(color: Int): Int {
+        if (!isDarkMode) return color
+        val r = Color.red(color)
+        val g = Color.green(color)
+        val b = Color.blue(color)
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+        val stronglyColored = max - min > 85
+        val blueText = b >= r && b >= g && b > 80
+        return if (luminance < 0.42 && (!stronglyColored || blueText)) ink else color
+    }
+
+    private fun themeSurfaceColor(color: Int): Int {
+        if (!isDarkMode) return color
+        val r = Color.red(color)
+        val g = Color.green(color)
+        val b = Color.blue(color)
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+        val softBlueOrNeutral = luminance > 0.78 && (max - min < 35 || b >= r && b >= g)
+        return if (softBlueOrNeutral) Color.rgb(35, 36, 55) else color
+    }
+
     private fun rounded(
         color: Int,
         radius: Int
     ): GradientDrawable {
         return GradientDrawable().apply {
-            setColor(color)
+            setColor(themeSurfaceColor(color))
             cornerRadius = radius.toFloat()
         }
     }
