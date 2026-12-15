@@ -1229,6 +1229,14 @@ private fun showAgeCheck() {
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setSingleLine(true)
     }
+    val requiredEducation = editField("").apply {
+        hint = "SSC / HSC / Honours / Masters (ঐচ্ছিক)"
+        setSingleLine(true)
+    }
+    val requiredSubject = editField("").apply {
+        hint = "বিভাগ / বিষয় (ঐচ্ছিক)"
+        setSingleLine(true)
+    }
     fun addField(title: String, field: EditText) {
         card.addView(label(title, 12f, muted, true).apply { setPadding(0, dp(10), 0, dp(4)) })
         card.addView(field)
@@ -1236,6 +1244,8 @@ private fun showAgeCheck() {
     addField("বিজ্ঞপ্তিতে উল্লেখিত বয়স গণনার তারিখ", referenceDate)
     addField("সর্বনিম্ন বয়স", minimumAge)
     addField("সর্বোচ্চ বয়স", maximumAge)
+    addField("সর্বনিম্ন শিক্ষাগত যোগ্যতা", requiredEducation)
+    addField("বিভাগ / বিষয় (ঐচ্ছিক)", requiredSubject)
 
     val result = label("তারিখ ও বয়সের সীমা দিয়ে হিসাব করুন।", 14f, ink, true).apply {
         setPadding(0, dp(14), 0, dp(4))
@@ -1264,12 +1274,25 @@ private fun showAgeCheck() {
         }
         val ageText = "বয়স: ${age.years} বছর, ${age.months} মাস, ${age.days} দিন"
         val eligibility = AgeCalculator.isWithinAgeLimit(age, min, max)
-        result.text = ageText + when (eligibility) {
-            true -> "\nযোগ্য: দেওয়া বয়সসীমার মধ্যে আছেন।"
-            false -> "\nযোগ্য নন: দেওয়া বয়সসীমার বাইরে আছেন।"
-            null -> "\nবয়সসীমা দেওয়া হয়নি; এটি শুধু বয়সের হিসাব।"
+        val educationRecords = profile().optJSONArray("education") ?: JSONArray()
+        val qualification = AgeCalculator.meetsMinimumEducation(
+            educationRecords,
+            requiredEducation.text.toString(),
+            requiredSubject.text.toString()
+        )
+        val ageOutcome = when (eligibility) {
+            true -> "\nবয়স: দেওয়া সীমার মধ্যে আছেন।"
+            false -> "\nবয়স: দেওয়া সীমার বাইরে আছেন।"
+            null -> "\nবয়সসীমা দেওয়া হয়নি।"
         }
-        result.setTextColor(if (eligibility == false) Color.rgb(180, 55, 55) else Color.rgb(28, 110, 72))
+        val qualificationOutcome = when {
+            requiredEducation.text.isBlank() -> "\nশিক্ষাগত যোগ্যতার শর্ত দেওয়া হয়নি।"
+            qualification == true -> "\nশিক্ষাগত যোগ্যতা: প্রোফাইলের তথ্য অনুযায়ী মিলে গেছে।"
+            qualification == false -> "\nশিক্ষাগত যোগ্যতা: প্রোফাইলের তথ্য অনুযায়ী মেলেনি।"
+            else -> "\nশিক্ষাগত যোগ্যতা: প্রোফাইলের তথ্য অসম্পূর্ণ বা শর্তটি বোঝা যায়নি; হাতে যাচাই করুন।"
+        }
+        result.text = ageText + ageOutcome + qualificationOutcome
+        result.setTextColor(if (eligibility == false || qualification == false) Color.rgb(180, 55, 55) else Color.rgb(28, 110, 72))
     })
     card.addView(result)
     content.addView(card)
