@@ -223,29 +223,46 @@ class MainActivity : Activity() {
     // FIREBASE
     // --------------------------------------------------
 
+    // Keep identity numbers and credential-like fields on this device only.
+    private fun cloudSafeProfile(source: JSONObject): JSONObject {
+        val blocked = setOf("nid", "nationalid", "national_id", "passport", "passportnumber",
+            "passport_number", "birthregistration", "birth_registration", "pin", "otp",
+            "verificationcode", "verification_code")
+        val result = JSONObject()
+        val keys = source.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val normalized = key.lowercase().replace(Regex("[^a-z0-9]"), "")
+            if (normalized in blocked || normalized.contains("password") ||
+                normalized.contains("passcode") || normalized.contains("secret")) continue
+            when (val value = source.opt(key)) {
+                is JSONObject -> result.put(key, cloudSafeProfile(value))
+                is JSONArray -> {
+                    val safeArray = JSONArray()
+                    for (i in 0 until value.length()) {
+                        val item = value.opt(i)
+                        safeArray.put(if (item is JSONObject) cloudSafeProfile(item) else item)
+                    }
+                    result.put(key, safeArray)
+                }
+                else -> result.put(key, value)
+            }
+        }
+        result.remove("profilePictureUri")
+        result.remove("signatureUri")
+        return result
+    }
+
     private fun saveCloudData() {
         val user = auth.currentUser ?: return
         if (user.isAnonymous) return
-
-        val cloudProfile = profile().apply {
-            remove("profilePictureUri")
-            remove("signatureUri")
-        }
-        // Only profile and education details belong in cloud storage.
-        // Applications, saved jobs, notices and notification state stay on this device.
         val data = hashMapOf(
-            "profiles" to listOf(cloudProfile.toMap()),
-            // Remove legacy cloud copies from earlier app versions.
-            "applications" to FieldValue.delete(),
-            "notifications" to FieldValue.delete(),
+            "profiles" to listOf(cloudSafeProfile(profile()).toMap()),
             "updatedAt" to System.currentTimeMillis()
         )
-
-        db.collection("users")
-            .document(user.uid)
-            .collection("private")
-            .document("data")
+        db.collection("users").document(user.uid).collection("private").document("data")
             .set(data, SetOptions.merge())
+            .addOnFailureListener { toast("প্রোফাইল ক্লাউডে সেভ হয়নি। ফোনে এনক্রিপ্টেড কপি আছে।") }
     }
 
     // Compressed images are stored in separate Firestore documents (Spark plan).
@@ -723,6 +740,13 @@ private fun showEmailLogin() {
 
     card.addView(email)
     card.addView(password)
+    val rememberMe = CheckBox(this).apply {
+        text = "আমাকে মনে রাখুন"
+        textSize = 13f
+        setTextColor(muted)
+        isChecked = prefs.getBoolean("remember_me", true)
+    }
+    card.addView(rememberMe)
 
     val showPassword = CheckBox(this).apply {
         text = "Show Password"
@@ -745,6 +769,7 @@ private fun showEmailLogin() {
             toast("Enter email and password")
             return@button
         }
+        prefs.edit().putBoolean("remember_me", rememberMe.isChecked).apply()
         auth.signInWithEmailAndPassword(e, p)
             .addOnSuccessListener {
                 val user = auth.currentUser
@@ -882,39 +907,55 @@ private fun showCreateAccount() {
     card.addView(centerLabel("Create Account", 25f, ink, true))
     card.addView(centerLabel("Start your job tracking journey", 13f, muted, false))
 
-    val email = authField("", "Email Address")
+    val fullName = authField("", "আপনার পূর্ণ নাম")
+    val email = authField("", "ইমেইল ঠিকানা")
     email.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-    val password = authField("", "Password (minimum 6 characters)")
+    val password = authField("", "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)")
     password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
     val confirm = authField("", "Confirm Password")
     confirm.inputType = android.text.InputType.TYPE_CLASS_TEXT or
         android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
+    card.addView(fullName)
     card.addView(email)
     card.addView(password)
     card.addView(confirm)
 
-    card.addView(button("Create Account") {
+    card.addView(button("অ্যাকাউন্ট তৈরি করুন") {
+        val name = fullName.text.toString().trim()
         val e = email.text.toString().trim()
         val p = password.text.toString()
         val c = confirm.text.toString()
-        if (e.isBlank() || p.length < 6 || p != c) {
-            toast("Check email and passwords")
-            return@button
+        if (name.isBlank()) { toast("আপনার নাম লিখুন।"); return@button }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()) {
+            toast("সঠিক ইমেইল ঠিকানা লিখুন।"); return@button
         }
+        if (p.length < 6) { toast("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।"); return@button }
+        if (p != c) { toast("দুটি পাসওয়ার্ড এক হয়নি।"); return@button }
         auth.createUserWithEmailAndPassword(e, p)
             .addOnSuccessListener {
-                auth.currentUser?.sendEmailVerification()
-                    ?.addOnSuccessListener {
-                        saveCloudData()
-                        toast("Account created. Please verify your email.")
-                        showEmailLogin()
-                    }
-                    ?.addOnFailureListener { toast("Verification email failed.") }
+                val createdUser = auth.currentUser
+                val update = com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(name).build()
+                createdUser?.updateProfile(update)?.addOnCompleteListener {
+                    saveProfile(JSONObject().put("name", name).put("email", e))
+                    createdUser.sendEmailVerification()
+                        .addOnSuccessListener {
+                            toast("অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলের লিংক দিয়ে যাচাই করুন।")
+                            showEmailLogin()
+                        }
+                        .addOnFailureListener { toast("যাচাইকরণ ইমেইল পাঠানো যায়নি। আবার চেষ্টা করুন।") }
+                }
             }
-            .addOnFailureListener { toast(it.message ?: "Account creation failed") }
+            .addOnFailureListener { exception ->
+                toast(when ((exception as? com.google.firebase.auth.FirebaseAuthException)?.errorCode) {
+                    "ERROR_EMAIL_ALREADY_IN_USE" -> "এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে।"
+                    "ERROR_INVALID_EMAIL" -> "ইমেইল ঠিকানাটি সঠিক নয়।"
+                    "ERROR_WEAK_PASSWORD" -> "আরও শক্তিশালী পাসওয়ার্ড দিন।"
+                    else -> "অ্যাকাউন্ট তৈরি হয়নি। ইন্টারনেট ও তথ্য যাচাই করুন।"
+                })
+            }
     })
 
     card.addView(label("Already have an account?  Login", 14f, navy, true).apply {
@@ -1817,6 +1858,51 @@ private fun showHome() {
         security.addView(label("অ্যাকাউন্ট ও নিরাপত্তা", 15f, ink, true))
         security.addView(label("অ্যাপের সংরক্ষিত স্থানীয় তথ্য Android Keystore-সুরক্ষিত এনক্রিপ্টেড স্টোরেজে রাখা হয়।", 12f, muted, false))
         content.addView(security)
+        val user = auth.currentUser
+        if (user != null && !user.isAnonymous) {
+            content.addView(button("লগআউট") {
+                AlertDialog.Builder(this).setTitle("লগআউট")
+                    .setMessage("আপনি কি এই অ্যাকাউন্ট থেকে লগআউট করতে চান?")
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("লগআউট") { _, _ ->
+                        auth.signOut()
+                        prefs.edit().putString("profiles", "[]").putString("applications", "[]")
+                            .putString("notifications", "[]").remove("profile_sync_uid")
+                            .remove("profile_picture_cloud_b64").remove("signature_cloud_b64").apply()
+                        showPage("Home")
+                        toast("সফলভাবে লগআউট হয়েছে")
+                    }.show()
+            })
+            content.addView(button("আমার অ্যাকাউন্ট মুছে ফেলুন") {
+                AlertDialog.Builder(this).setTitle("অ্যাকাউন্ট স্থায়ীভাবে মুছবেন?")
+                    .setMessage("আপনার Firestore ডেটা ও Firebase অ্যাকাউন্ট মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না।")
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("মুছে ফেলুন") { _, _ -> deleteMyAccount() }.show()
+            }.apply { setTextColor(Color.WHITE); background = rounded(red, 12) })
+        } else {
+            content.addView(button("লগইন / অ্যাকাউন্ট তৈরি") { showLogin() })
+        }
+    }
+
+    private fun deleteMyAccount() {
+        val user = auth.currentUser ?: run { toast("আগে লগইন করুন।"); return }
+        val uid = user.uid
+        db.collection("users").document(uid).collection("private").get()
+            .addOnSuccessListener { snapshot ->
+                val batch = db.batch()
+                snapshot.documents.forEach { batch.delete(it.reference) }
+                batch.delete(db.collection("users").document(uid))
+                batch.commit().addOnSuccessListener {
+                    user.delete().addOnSuccessListener {
+                        auth.signOut()
+                        prefs.edit().clear().apply()
+                        showPage("Home")
+                        toast("আপনার অ্যাকাউন্ট মুছে ফেলা হয়েছে।")
+                    }.addOnFailureListener {
+                        toast("নিরাপত্তার কারণে আবার লগইন করে অ্যাকাউন্ট মুছুন।")
+                    }
+                }.addOnFailureListener { toast("ক্লাউড ডেটা মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।") }
+            }.addOnFailureListener { toast("অ্যাকাউন্ট ডেটা যাচাই করা যায়নি। ইন্টারনেট পরীক্ষা করুন।") }
     }
 
     private fun showAbout() {

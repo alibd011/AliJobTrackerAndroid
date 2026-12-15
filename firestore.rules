@@ -1,63 +1,36 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
-    }
-
+    function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
     match /users/{uid}/private/{documentId} {
-      allow read: if isOwner(uid) &&
-        documentId in ['data', 'applications', 'media_photo', 'media_signature'];
-
+      allow read: if isOwner(uid) && documentId in ['data', 'applications', 'media_photo', 'media_signature'];
       allow create, update: if isOwner(uid) && (
-        (
-          documentId == 'data' &&
-          request.resource.data.keys().hasOnly(['profiles', 'updatedAt']) &&
-          request.resource.data.profiles is list &&
-          request.resource.data.profiles.size() <= 1 &&
-          request.resource.data.updatedAt is int
-        ) ||
-        (
-          documentId == 'applications' &&
-          request.resource.data.keys().hasOnly(['applicationsJson', 'updatedAt']) &&
-          request.resource.data.applicationsJson is string &&
-          request.resource.data.applicationsJson.size() <= 900000 &&
-          request.resource.data.updatedAt is int
-        ) ||
-        (
-          documentId in ['media_photo', 'media_signature'] &&
+        (documentId == 'data' && request.resource.data.keys().hasOnly(['profiles', 'updatedAt']) &&
+          request.resource.data.profiles is list && request.resource.data.profiles.size() <= 1 &&
+          request.resource.data.updatedAt is int) ||
+        (documentId == 'applications' && request.resource.data.keys().hasOnly(['applicationsJson', 'updatedAt']) &&
+          request.resource.data.applicationsJson is string && request.resource.data.applicationsJson.size() <= 900000 &&
+          request.resource.data.updatedAt is int) ||
+        (documentId in ['media_photo', 'media_signature'] &&
           request.resource.data.keys().hasOnly(['imageBase64', 'updatedAt']) &&
-          request.resource.data.imageBase64 is string &&
-          request.resource.data.imageBase64.size() <= 420000 &&
-          request.resource.data.updatedAt is int
-        )
+          request.resource.data.imageBase64 is string && request.resource.data.imageBase64.size() <= 420000 &&
+          request.resource.data.updatedAt is int)
       );
-
-      allow delete: if isOwner(uid) &&
-        documentId in ['data', 'applications', 'media_photo', 'media_signature'];
+      allow delete: if isOwner(uid) && documentId in ['data', 'applications', 'media_photo', 'media_signature'];
     }
-
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) &&
         request.resource.data.keys().hasOnly(['displayName', 'email', 'updatedAt']);
     }
-
     match /public_job_circulars/{circularId} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null &&
-        request.resource.data.keys().hasOnly([
-          'source', 'title', 'publishedDate', 'applyDeadline',
-          'details', 'url', 'collectedAt'
-        ]) &&
-        request.resource.data.title is string &&
-        request.resource.data.url is string &&
+        request.resource.data.keys().hasOnly(['source', 'title', 'publishedDate', 'applyDeadline', 'details', 'url', 'collectedAt']) &&
+        request.resource.data.title is string && request.resource.data.url is string &&
         request.resource.data.collectedAt is int;
       allow delete: if request.auth != null;
     }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    match /{document=**} { allow read, write: if false; }
   }
 }
