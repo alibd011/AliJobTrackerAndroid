@@ -513,7 +513,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(28, 28, 28, 28)
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher)
