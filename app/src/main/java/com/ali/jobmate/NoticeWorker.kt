@@ -288,14 +288,22 @@ class NoticeWorker(
             if (!hasValidatedInternet()) return Result.success()
 
             val knownKeys = mutableSetOf<String>()
+            val legacyKeys = mutableSetOf<String>()
 
             for (item in existingNotifications) {
-                val url = item["url"]?.toString() ?: ""
+                val url = item["url"]?.toString().orEmpty()
                 val type = item["type"]?.toString() ?: "NOTICE"
                 val applicationId = item["applicationId"]?.toString().orEmpty()
+                if (url.isBlank()) continue
 
-                if (url.isNotBlank()) {
-                    knownKeys.add(if (applicationId.isNotBlank()) "$applicationId|$url|$type" else "$url|$type")
+                if (applicationId.isNotBlank()) {
+                    knownKeys.add("$applicationId|$url|$type")
+                } else {
+                    val oldOrganization = item["organization"]?.toString().orEmpty()
+                    val oldPost = item["post"]?.toString().orEmpty()
+                    if (oldOrganization.isNotBlank() && oldPost.isNotBlank()) {
+                        legacyKeys.add("$oldOrganization|$oldPost|$url|$type")
+                    }
                 }
             }
 
@@ -357,8 +365,8 @@ class NoticeWorker(
 
                     for (notice in notices) {
                         val key = "$applicationId|${notice.url}|${notice.type}"
-                        val alreadyKnown = knownKeys.contains(key) ||
-                            knownKeys.contains("${notice.url}|${notice.type}")
+                        val legacyKey = "$organization|$post|${notice.url}|${notice.type}"
+                        val alreadyKnown = knownKeys.contains(key) || legacyKeys.contains(legacyKey)
 
                         if (!alreadyKnown) {
                             knownKeys.add(key)
@@ -992,9 +1000,11 @@ class NoticeWorker(
             // Results / merit / selection / final
             "result", "results", "merit list", "selected", "selection", "qualified",
             "published result", "final result", "final merit list", "final selection",
-            "final selected candidates", "final recommendation", "চূড়ান্ত", "চূড়ান্ত",
+            "final selected candidates", "final recommendation", "final appointment",
+            "final selection list", "final list", "চূড়ান্ত", "চূড়ান্ত",
             "চূড়ান্ত ফলাফল", "চূড়ান্ত ফলাফল", "চূড়ান্ত মেধা তালিকা", "চূড়ান্ত মেধা তালিকা",
             "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্তভাবে নির্বাচিত", "চূড়ান্ত সুপারিশ", "চূড়ান্ত সুপারিশ",
+            "চূড়ান্তভাবে সুপারিশ", "চূড়ান্তভাবে সুপারিশ", "নিয়োগের চূড়ান্ত ফলাফল", "নিয়োগের চূড়ান্ত ফলাফল",
             "উত্তীর্ণ", "কৃতকার্য", "নির্বাচিত", "মনোনীত", "ফলাফল", "রেজাল্ট",
             "মেধা তালিকা", "ফলাফল প্রকাশ", "রেজাল্ট প্রকাশ", "নির্বাচিত প্রার্থীদের তালিকা",
 
