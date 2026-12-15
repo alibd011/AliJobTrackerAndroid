@@ -2081,7 +2081,7 @@ private fun showHome() {
         val profileBox = verticalCard().apply {
             setPadding(16, 18, 16, 12)
             background = rounded(Color.WHITE, 18)
-            visibility = View.GONE
+            visibility = View.VISIBLE
         }
 
         fun field(key: String): EditText = editField("").apply {
@@ -2169,7 +2169,15 @@ private fun showHome() {
             isChecked = p.optString("presentAddress") == p.optString("permanentAddress") &&
                 p.optString("presentAddress").isNotBlank()
             setOnCheckedChangeListener { _, checked ->
-                if (checked) permanent.setText(present.text.toString())
+                if (checked) {
+                    permanent.setText(present.text.toString())
+                    permanentCareOf.setText(presentCareOf.text.toString())
+                    permanentVillage.setText(presentVillage.text.toString())
+                    permanentDistrict.setText(presentDistrict.text.toString())
+                    permanentUpazila.setText(presentUpazila.text.toString())
+                    permanentPostOffice.setText(presentPostOffice.text.toString())
+                    permanentPostCode.setText(presentPostCode.text.toString())
+                }
             }
         }
         present.addTextChangedListener(object : android.text.TextWatcher {
