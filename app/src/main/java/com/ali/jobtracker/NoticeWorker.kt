@@ -338,29 +338,31 @@ class NoticeWorker(
 
                     for (notice in notices) {
                         val key = "$applicationId|${notice.url}|${notice.type}"
+                        val alreadyKnown = knownKeys.contains(key) ||
+                            knownKeys.contains("${notice.url}|${notice.type}")
 
-                        if (knownKeys.contains(key) || knownKeys.contains("${notice.url}|${notice.type}")) {
-                            continue
+                        if (!alreadyKnown) {
+                            knownKeys.add(key)
+                            val notification =
+                                mapOf<String, Any>(
+                                    "title" to notice.title,
+                                    "message" to notice.message,
+                                    "url" to notice.url,
+                                    "type" to notice.type,
+                                    "applicationId" to applicationId,
+                                    "finalResult" to notice.isFinalResult,
+                                    "date" to today(),
+                                    "publishedDate" to notice.publishedDate,
+                                    "organization" to notice.organization,
+                                    "post" to notice.post,
+                                    "roll" to roll,
+                                    "read" to "false"
+                                )
+                            newNotifications.add(notification)
                         }
-                        knownKeys.add(key)
 
-                        val notification =
-                            mapOf<String, Any>(
-                                "title" to notice.title,
-                                "message" to notice.message,
-                                "url" to notice.url,
-                                "type" to notice.type,
-                                "applicationId" to applicationId,
-                                "finalResult" to notice.isFinalResult,
-                                "date" to today(),
-                                "publishedDate" to notice.publishedDate,
-                                "organization" to notice.organization,
-                                "post" to notice.post,
-                                "roll" to roll,
-                                "read" to "false"
-                            )
-
-                        newNotifications.add(notification)
+                        // Close tracking even when this final-result URL was
+                        // already recorded by an earlier scan/version.
                         if (notice.isFinalResult) {
                             job["trackingClosed"] = true
                             job["finalResultAt"] = notice.publishedDate
