@@ -3361,7 +3361,13 @@ private fun showHome() {
             "erecruitment.bcc.gov.bd",
             "notices.ntrca.gov.bd",
             "dpe.gov.bd",
-            "bjsc.gov.bd"
+            "bjsc.gov.bd",
+            "bankasia-bd.com",
+            "pubalibangla.com",
+            "citybankplc.com",
+            "ebl.bdjobs.com",
+            "bracbank.com",
+            "ucb.com.bd"
         )
 
         fun isOfficialUrl(raw: String): Boolean {
@@ -3434,7 +3440,13 @@ private fun showHome() {
             Triple("Bangladesh Computer Council e-Recruitment", "https://erecruitment.bcc.gov.bd/", setOf("erecruitment.bcc.gov.bd")),
             Triple("NTRCA Notices", "https://notices.ntrca.gov.bd/", setOf("ntrca.gov.bd")),
             Triple("Directorate of Primary Education", "https://www.dpe.gov.bd/", setOf("dpe.gov.bd")),
-            Triple("Bangladesh Judicial Service Commission", "https://bjsc.gov.bd/", setOf("bjsc.gov.bd"))
+            Triple("Bangladesh Judicial Service Commission", "https://bjsc.gov.bd/", setOf("bjsc.gov.bd")),
+            Triple("Bank Asia Careers", "https://www.bankasia-bd.com/career/", setOf("bankasia-bd.com")),
+            Triple("Pubali Bank Careers", "https://www.pubalibangla.com/CAREER", setOf("pubalibangla.com")),
+            Triple("City Bank Careers", "https://www.citybankplc.com/life-at-city-evp/propositions/city-careers", setOf("citybankplc.com")),
+            Triple("Eastern Bank Careers", "https://ebl.bdjobs.com/", setOf("ebl.bdjobs.com")),
+            Triple("BRAC Bank Careers", "https://bracbank.com/en/career", setOf("bracbank.com")),
+            Triple("United Commercial Bank Careers", "https://www.ucb.com.bd/career/opportunity-details", setOf("ucb.com.bd"))
         )
 
         val datePattern = """(?:\d{1,2}[-/. ]+[A-Za-z]{3,9}[-/. ]+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|[০-৯]{1,4}[-/. ]+[০-৯]{1,2}[-/. ]+[০-৯]{2,4})"""
