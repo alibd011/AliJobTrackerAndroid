@@ -2426,7 +2426,27 @@ private fun showHome() {
             }
             tag = record
         }
-        box.addView(label(record.optString("degree").ifBlank { "Education record" }, 16f, navy, true))
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(label(record.optString("degree").ifBlank { "Education record" }, 16f, navy, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(button("Edit") {
+            val all = profile().optJSONArray("education") ?: JSONArray()
+            val index = (0 until all.length()).firstOrNull {
+                all.optJSONObject(it)?.toString() == record.toString()
+            } ?: -1
+            showEducationEditor(container, record, index)
+        }.apply {
+            setTextColor(Color.rgb(35, 99, 173))
+            textSize = 11f
+            minHeight = (32 * resources.displayMetrics.density).toInt()
+            minimumHeight = (32 * resources.displayMetrics.density).toInt()
+            setPadding((10 * resources.displayMetrics.density).toInt(), 0, (10 * resources.displayMetrics.density).toInt(), 0)
+            background = rounded(Color.rgb(226, 239, 255), 9)
+        }, LinearLayout.LayoutParams(-2, (34 * resources.displayMetrics.density).toInt()))
+        box.addView(titleRow)
         val details = listOf(
             "Institute" to "institute", "Board / University" to "board",
             "Group / Subject" to "subject", "Passing Year" to "year",
@@ -2436,16 +2456,6 @@ private fun showHome() {
             record.optString(key).takeIf { it.isNotBlank() }?.let { "$caption: $it" }
         }
         box.addView(label(if (details.isEmpty()) "No details added yet" else details.joinToString("\n"), 13f, muted, false))
-        box.addView(button("Edit") {
-            val all = profile().optJSONArray("education") ?: JSONArray()
-            val index = (0 until all.length()).firstOrNull {
-                all.optJSONObject(it)?.toString() == record.toString()
-            } ?: -1
-            showEducationEditor(container, record, index)
-        }.apply {
-            setTextColor(Color.rgb(35, 99, 173))
-            background = rounded(Color.rgb(226, 239, 255), 12)
-        })
         container.addView(box, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = (10 * resources.displayMetrics.density).toInt()
         })
