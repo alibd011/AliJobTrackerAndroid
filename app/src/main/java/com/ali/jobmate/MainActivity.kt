@@ -755,6 +755,7 @@ private fun showLogin() {
 
 private fun showEmailLogin() {
     currentPage = "Login"
+    val authPrimary = Color.rgb(37, 99, 180)
 
     root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -772,7 +773,7 @@ private fun showEmailLogin() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(16, 16, 16, 18)
-        background = rounded(navy, 28)
+        background = rounded(authPrimary, 28)
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
@@ -824,7 +825,7 @@ private fun showEmailLogin() {
     }
     card.addView(showPassword)
 
-    card.addView(button("Login") {
+    val loginAction = button("Login") {
         val e = email.text.toString().trim()
         val p = password.text.toString()
         if (e.isBlank() || p.isBlank()) {
@@ -863,7 +864,7 @@ private fun showEmailLogin() {
         card.addView(google)
     }
 
-    card.addView(label("Forgot Password?", 14f, navy, true).apply {
+    card.addView(label("Forgot Password?", 14f, authPrimary, true).apply {
         gravity = Gravity.CENTER
         setPadding(0, 12, 0, 12)
         setOnClickListener {
@@ -875,7 +876,7 @@ private fun showEmailLogin() {
         }
     })
 
-    card.addView(label("Don't have an account?  Create Account", 14f, navy, true).apply {
+    card.addView(label("Don't have an account?  Create Account", 14f, authPrimary, true).apply {
         gravity = Gravity.CENTER
         setPadding(0, 8, 0, 8)
         setOnClickListener { showCreateAccount() }
@@ -931,6 +932,7 @@ private fun showEmailVerificationDialog() {
 
 private fun showCreateAccount() {
     currentPage = "Create Account"
+    val authPrimary = Color.rgb(37, 99, 180)
 
     root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -948,7 +950,7 @@ private fun showCreateAccount() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(16, 16, 16, 18)
-        background = rounded(navy, 28)
+        background = rounded(authPrimary, 28)
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
@@ -985,7 +987,7 @@ private fun showCreateAccount() {
     card.addView(password)
     card.addView(confirm)
 
-    card.addView(button("অ্যাকাউন্ট তৈরি করুন") {
+    val createAction = button("অ্যাকাউন্ট তৈরি করুন") {
         val name = fullName.text.toString().trim()
         val e = email.text.toString().trim()
         val p = password.text.toString()
