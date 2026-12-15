@@ -3188,7 +3188,6 @@ private fun showHome() {
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
                 val deadline = item.optString("applyDeadline")
-                if (!isApplicationDeadlineActive(deadline)) continue
                 shown++
 
                 val card = verticalCard().apply {
@@ -3257,7 +3256,7 @@ private fun showHome() {
                     .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
                 render(fresh)
                 val activeCount = (0 until fresh.length()).count { index ->
-                    isApplicationDeadlineActive(fresh.optJSONObject(index)?.optString("applyDeadline").orEmpty())
+                    isCircularRecent(fresh.optJSONObject(index)?.optString("publishedDate").orEmpty())
                 }
                 status.text = "Updated just now • $activeCount active circulars"
             }
@@ -3333,7 +3332,7 @@ private fun showHome() {
             val cleanDeadline = applyDeadline.trim()
             if (cleanTitle.length < 4 || cleanUrl.isBlank() ||
                 !(cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")) || cleanUrl in seen ||
-                !isCircularRecent(cleanPublished) || !isApplicationDeadlineActive(cleanDeadline)) return
+                !isCircularRecent(cleanPublished)) return
             seen.add(cleanUrl)
             collected.add(JSONObject().apply {
                 put("source", source)
