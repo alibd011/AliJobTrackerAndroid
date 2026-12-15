@@ -425,10 +425,13 @@ class NoticeWorker(
                 combined.addAll(newNotifications)
                 combined.addAll(existingNotifications)
 
-                if (localMode) {
-                    saveLocalArray("notifications", combined)
-                    if (applicationsChanged) saveLocalArray("applications", applications)
-                } else {
+                // Always mirror worker results locally as well as to Firestore.
+                // The app's Notice Center and dashboard read SharedPreferences; without
+                // this mirror cloud users can receive a push alert but see no new notice.
+                saveLocalArray("notifications", combined)
+                if (applicationsChanged) saveLocalArray("applications", applications)
+
+                if (!localMode) {
                     val updates = mutableMapOf<String, Any>("notifications" to combined)
                     if (applicationsChanged) updates["applications"] = applications
                     Tasks.await(cloudDocument!!.set(updates, SetOptions.merge()))
@@ -444,8 +447,11 @@ class NoticeWorker(
             }
 
             if (applicationsChanged && newNotifications.isEmpty()) {
-                if (localMode) saveLocalArray("applications", applications)
-                else Tasks.await(cloudDocument!!.set(mapOf("applications" to applications), SetOptions.merge()))
+                // Keep the local copy in sync even for signed-in users.
+                saveLocalArray("applications", applications)
+                if (!localMode) {
+                    Tasks.await(cloudDocument!!.set(mapOf("applications" to applications), SetOptions.merge()))
+                }
             }
 
             Result.success()
@@ -618,12 +624,13 @@ class NoticeWorker(
                 val publishedDate = date ?: pagePublishedDate ?: return
                 if (publishedDate.before(applicationDate)) return
                 if (!organizationMatches(contextText)) return
-                // Prefer the notice heading itself. Use surrounding text only when
-                // the website exposes no usable heading (for example image-only rows).
+                // The post name and the recruitment stage are often split between
+                // the row heading and its context (e.g. heading says "Written result"
+                // while the row text identifies the post). Match the combined row,
+                // not just the clickable label. Keep the post phrase requirement strict.
                 val heading = titleText.trim()
-                val headingMatched = heading.isNotBlank() && matchesPostAndResult(heading, post)
-                val fallbackMatched = heading.isBlank() && matchesPostAndResult(contextText, post)
-                if (!headingMatched && !fallbackMatched) return
+                val searchableNoticeText = "$heading $contextText"
+                if (!matchesPostAndResult(searchableNoticeText, post)) return
                 val cleanTitle = titleText.replace(Regex("\\s+"), " ").trim().take(160)
                     .ifBlank { "$post - ফলাফল প্রকাশ" }
                 val noticeType = classifyNotice(titleText, contextText)
@@ -649,14 +656,19 @@ class NoticeWorker(
                 var rowText = link.text() + " " + link.attr("title") + " " +
                     link.attr("aria-label") + " " + href
                 var rowTitle = ""
-                var ancestor = link.parent()
-                repeat(3) {
-                    if (ancestor != null) {
-                        val ancestorText = ancestor.text()
-                        rowText += " " + ancestorText
-                        if (ancestorText.length > rowTitle.length) rowTitle = ancestorText
-                        ancestor = ancestor.parent()
-                    }
+                // Prefer a single notice row/card. Walking up to a whole table can
+                // mix several vacancies and incorrectly attach another post's notice.
+                val rowContainer = link.parents().firstOrNull {
+                    it.tagName() == "tr" || it.tagName() == "li" ||
+                        it.tagName() == "article" ||
+                        it.classNames().any { name ->
+                            name.contains("notice", true) || name.contains("news", true) ||
+                                name.contains("item", true) || name.contains("post", true)
+                        }
+                } ?: link.parent()
+                if (rowContainer != null) {
+                    rowText += " " + rowContainer.text()
+                    rowTitle = rowContainer.text()
                 }
                 rowText += " " + link.select("img[alt]").joinToString(" ") { it.attr("alt") }
                 val headingCandidates = listOf(
@@ -759,9 +771,21 @@ class NoticeWorker(
                     continue
                 }
 
+                // "View", "Details" and icon-only links are common on official
+                // notice boards. Include their nearest row/card text when deciding
+                // which detail pages to follow.
+                val linkContext = link.parents().firstOrNull {
+                    it.tagName() == "tr" || it.tagName() == "li" ||
+                        it.tagName() == "article" ||
+                        it.classNames().any { name ->
+                            name.contains("notice", true) || name.contains("news", true) ||
+                                name.contains("item", true) || name.contains("post", true)
+                        }
+                }?.text().orEmpty()
                 val relevant = keywords.any { keyword ->
                     linkText.contains(keyword) ||
-                    linkUrl.contains(keyword)
+                    linkUrl.contains(keyword) ||
+                    linkContext.contains(keyword, ignoreCase = true)
                 }
 
                 if (relevant && queue.size < 20) {
