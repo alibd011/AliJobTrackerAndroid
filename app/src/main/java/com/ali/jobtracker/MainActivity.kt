@@ -2514,9 +2514,10 @@ private fun showHome() {
             "Dinajpur", "Jashore", "Mymensingh", "Rajshahi", "Sylhet",
             "Madrasah", "Technical"
         )
-        addTitle("Board")
+        val boardTitle = addTitle("Board")
         val board = styledSpinner(boardOptions, record.optString("board"), Color.rgb(235, 249, 241))
-        val boardOther = editField("Board / University").apply { setText(record.optString("board") }
+        val boardOtherTitle = addTitle("Board / University")
+        val boardOther = editField("Board / University").apply { setText(record.optString("board")) }
         panel.addView(boardOther)
 
         fun isSchoolExam(value: String) = value.startsWith("JSC") || value.startsWith("SSC") || value.startsWith("HSC")
