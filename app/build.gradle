@@ -4,9 +4,34 @@ plugins {
     id 'com.google.gms.google-services'
 }
 
+def releaseStoreFilePath = System.getenv('ALI_RELEASE_STORE_FILE')
+def releaseStorePasswordValue = System.getenv('ALI_RELEASE_STORE_PASSWORD')
+def releaseKeyAliasValue = System.getenv('ALI_RELEASE_KEY_ALIAS')
+def releaseKeyPasswordValue = System.getenv('ALI_RELEASE_KEY_PASSWORD')
+
 android {
     namespace 'com.ali.jobtracker'
     compileSdk 35
+
+    signingConfigs {
+        release {
+            if (releaseStoreFilePath != null && !releaseStoreFilePath.isBlank()) {
+                storeFile file(releaseStoreFilePath)
+                storePassword releaseStorePasswordValue
+                keyAlias releaseKeyAliasValue
+                keyPassword releaseKeyPasswordValue
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (releaseStoreFilePath != null && !releaseStoreFilePath.isBlank()) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
+    }
 
     defaultConfig {
         applicationId 'com.ali.jobtracker'
