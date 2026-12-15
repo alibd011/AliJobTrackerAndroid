@@ -1200,314 +1200,206 @@ root.addView(header)
     
 private fun showHome() {
     val p = profile()
+    val density = resources.displayMetrics.density
+    fun dp(value: Int) = (value * density).toInt()
 
-    // Welcome section
-    val welcome = verticalCard()
-    welcome.setPadding(18, 18, 18, 18)
-    welcome.background = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(navy, navyLight)
-    ).apply {
-        cornerRadius = 22f
+    // Time-based greeting and saved profile identity.
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val greeting = when {
+        hour in 5..11 -> "Good Morning 👋"
+        hour in 12..16 -> "Good Afternoon 👋"
+        hour in 17..20 -> "Good Evening 👋"
+        else -> "Good Night 👋"
     }
-
+    val welcome = verticalCard().apply {
+        setPadding(dp(18), dp(18), dp(18), dp(18))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.rgb(16, 27, 53), Color.rgb(29, 51, 85))
+        ).apply { cornerRadius = dp(22).toFloat() }
+    }
     val welcomeRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    val welcomeText = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    val timeGreeting = when {
-        hour in 5..11 -> "Good morning ☀️"
-        hour in 12..16 -> "Good afternoon 🌤️"
-        hour in 17..20 -> "Good evening 🌆"
-        else -> "Good night 🌙"
-    }
-    // Greeting stays above the user's saved profile name.
-    val greetingText = label("Welcome back 👋", 19f, white, true)
-    greetingText.alpha = 0f
-    greetingText.translationY = (8 * resources.displayMetrics.density)
-    welcomeText.addView(greetingText)
-    val displayName = p.optString("name").trim().ifBlank { "Job Seeker" }
-    welcomeText.addView(label(displayName, 17f, white, true))
-    greetingText.animate().alpha(1f).translationY(0f).setDuration(650).start()
-    // After 2.5 seconds, smoothly replace Welcome back with the time-based greeting.
-    greetingText.postDelayed({
-        if (currentPage == "Home" && greetingText.isAttachedToWindow) {
-            greetingText.animate().alpha(0f).translationY((-4 * resources.displayMetrics.density))
-                .setDuration(250).withEndAction {
-                    greetingText.text = timeGreeting
-                    greetingText.translationY = (4 * resources.displayMetrics.density)
-                    greetingText.animate().alpha(1f).translationY(0f).setDuration(450).start()
-                }.start()
-        }
-    }, 2500)
+    val welcomeText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    welcomeText.addView(label(greeting, 21f, white, true))
+    welcomeText.addView(label("Welcome to Ali Jobsmate", 12f, Color.rgb(190, 205, 231), false))
+    val name = p.optString("name").trim()
+    if (name.isNotBlank()) welcomeText.addView(label(name, 14f, white, true))
     welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
 
-    val avatarSize = (68 * resources.displayMetrics.density).toInt()
-    val avatarFrame = FrameLayout(this).apply {
-        layoutParams = LinearLayout.LayoutParams(avatarSize, avatarSize).apply {
-            marginStart = (10 * resources.displayMetrics.density).toInt()
-        }
+    val avatarSize = dp(54)
+    val avatar = FrameLayout(this).apply {
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(Color.rgb(229, 240, 255))
-            setStroke((2 * resources.displayMetrics.density).toInt(), Color.WHITE)
+            setColor(Color.rgb(38, 59, 96))
+            setStroke(dp(2), white)
         }
         clipToOutline = true
     }
-    val genderIcon = when (p.optString("gender")) {
-        "Male" -> "👨"
-        "Female" -> "👩"
-        else -> "👤"
-    }
-    val defaultAvatar = TextView(this).apply {
-        text = genderIcon
-        textSize = 34f
+    avatar.addView(TextView(this).apply {
+        text = "👤"
+        textSize = 29f
         gravity = Gravity.CENTER
-        setTextColor(navy)
-    }
-    avatarFrame.addView(defaultAvatar, FrameLayout.LayoutParams(-1, -1))
+    }, FrameLayout.LayoutParams(-1, -1))
     profileImageBitmap(false)?.let { bitmap ->
-        val avatarImage = ImageView(this).apply {
+        avatar.addView(ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
-            clipToOutline = true
             setImageBitmap(bitmap)
-        }
-        avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
+            clipToOutline = true
+        }, FrameLayout.LayoutParams(-1, -1))
     }
-    welcomeRow.addView(avatarFrame)
+    welcomeRow.addView(avatar, LinearLayout.LayoutParams(avatarSize, avatarSize))
     welcome.addView(welcomeRow)
-
     content.addView(welcome)
 
-    // Overview
-    heading("Overview")
-
-    val homeApplications = applications()
-    val jobs = homeApplications.length()
-    val noticeCount = notices().length()
-    var scheduledExamCount = 0
-    var publishedResultCount = 0
-    for (i in 0 until homeApplications.length()) {
-        val application = homeApplications.optJSONObject(i) ?: continue
-        if (application.optString("examDate").isNotBlank()) scheduledExamCount++
-        val resultStatus = application.optString("resultStatus", "Awaiting")
-        if (resultStatus.isNotBlank() && resultStatus != "Awaiting") publishedResultCount++
+    // Live counts use only data already stored by the app; no sample figures.
+    val circulars = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+    val activeCircularCount = (0 until circulars.length()).count { i ->
+        circulars.optJSONObject(i)?.let { isApplicationDeadlineActive(it.optString("applyDeadline")) } == true
     }
+    val appArray = applications()
+    var upcomingExamCount = 0
+    for (i in 0 until appArray.length()) {
+        val app = appArray.optJSONObject(i) ?: continue
+        val examDate = app.optString("examDate")
+        if (examDate.isNotBlank() && examDate != "Not announced") upcomingExamCount++
+    }
+    val savedCount = try { JSONArray(prefs.getString("saved_jobs", "[]")).length() } catch (_: Exception) { 0 }
 
-    val stats = listOf(
-        "Applications" to jobs.toString(),
-        "New Notices" to noticeCount.toString(),
-        "Upcoming Exams" to scheduledExamCount.toString(),
-        "Results" to publishedResultCount.toString()
+    val overview = verticalCard().apply {
+        setPadding(dp(14), dp(14), dp(14), dp(8))
+        background = rounded(Color.rgb(28, 44, 75), 18)
+    }
+    overview.addView(label("YOUR JOB SEARCH OVERVIEW", 11f, Color.rgb(200, 215, 243), true))
+    val metrics = listOf(
+        Triple(activeCircularCount.toString(), "Live Circulars", Color.rgb(255,255,255)),
+        Triple(savedCount.toString(), "Saved Jobs", Color.rgb(255,255,255)),
+        Triple(appArray.length().toString(), "My Applications", Color.rgb(255,255,255)),
+        Triple(upcomingExamCount.toString(), "Upcoming Exams", Color.rgb(255,255,255))
     )
-
-    val overviewColors = listOf(
-        Color.rgb(229, 242, 255), // soft blue
-        Color.rgb(230, 248, 239), // soft green
-        Color.rgb(255, 245, 224), // soft amber
-        Color.rgb(243, 235, 255)  // soft violet
-    )
-    val overviewIcons = listOf("📋", "🔔", "📅", "🏆")
-    val overviewHints = listOf("View applications", "Latest job alerts", "Exam schedule", "Result updates")
-
-    for (i in stats.indices step 2) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-
-        for (j in i until minOf(i + 2, stats.size)) {
-            val card = LinearLayout(this).apply {
+    for (rowIndex in 0..1) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (col in 0..1) {
+            val metric = metrics[rowIndex * 2 + col]
+            val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(8, 12, 8, 12)
-                minimumHeight = (112 * resources.displayMetrics.density).toInt()
-                background = rounded(overviewColors[j], 16).apply {
-                    setStroke(
-                        (2 * resources.displayMetrics.density).toInt().coerceAtLeast(2),
-                        Color.rgb(218, 228, 242)
-                    )
-                }
-                elevation = 1.5f
+                setPadding(dp(8), dp(10), dp(6), dp(10))
+                addView(label(metric.first, 25f, metric.third, true))
+                addView(label(metric.second, 11f, Color.rgb(200, 215, 243), false))
                 isClickable = true
-                isFocusable = true
                 setOnClickListener {
-                    when (j) {
-                        0 -> showPage("Jobs")       // Applications
-                        1 -> showPage("Notices")    // New Notices
-                        2 -> showPage("Exam Schedule")
-                        3 -> showPage("Results")
+                    when (rowIndex * 2 + col) {
+                        0 -> showPage("Job Circulars")
+                        1, 2 -> showPage("Jobs")
+                        3 -> showPage("Exam Schedule")
                     }
                 }
-                addView(centerLabel(
-                    "${overviewIcons[j]}  ${stats[j].first}",
-                    12f,
-                    ink,
-                    true
-                ))
-                addView(centerLabel(
-                    stats[j].second,
-                    28f,
-                    navy,
-                    true
-                ))
-                addView(centerLabel(
-                    overviewHints[j],
-                    10f,
-                    Color.rgb(92, 111, 137),
-                    false
-                ))
             }
-
-            row.addView(
-                card,
-                LinearLayout.LayoutParams(0, -2, 1f).apply {
-                    if (j == i) marginEnd = 6
-                    else marginStart = 6
-                    bottomMargin = 12
-                }
-            )
+            row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
         }
-
-        content.addView(row)
+        overview.addView(row)
     }
+    content.addView(overview)
 
-    // Latest notices rotate one at a time with a gentle centered fade animation.
-    val recentNotices = notices()
-    heading("Latest Notice")
-    val noticeMessages = mutableListOf<String>()
-    if (recentNotices.length() == 0) {
-        noticeMessages.add("ALI JOBMATE")
-        noticeMessages.add("No notification yet")
-        noticeMessages.add("New jobs update")
-    } else {
-        // Show only the three most recent notices, newest first.
-        val firstRecentIndex = (recentNotices.length() - 3).coerceAtLeast(0)
-        for (index in recentNotices.length() - 1 downTo firstRecentIndex) {
-            val notice = recentNotices.optJSONObject(index) ?: continue
-            val title = notice.optString("title", "Job Notice").trim().ifBlank { "Job Notice" }
-            if (title !in noticeMessages) noticeMessages.add(title)
-        }
-    }
-    if (noticeMessages.isEmpty()) {
-        noticeMessages.add("ALI JOBMATE")
-        noticeMessages.add("No notification yet")
-        noticeMessages.add("New jobs update")
-    }
-    val noticeCard = verticalCard().apply {
-        setPadding(14, 14, 14, 14)
-        background = rounded(Color.rgb(242, 247, 255), 16)
-        isClickable = true
-        isFocusable = true
-        gravity = Gravity.CENTER
-        minimumHeight = (78 * resources.displayMetrics.density).toInt()
-    }
-    val tickerTitle = TextView(this).apply {
-        text = noticeMessages.first()
-        textSize = 14f
-        setTextColor(ink)
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        textAlignment = View.TEXT_ALIGNMENT_CENTER
-        maxLines = 2
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        alpha = 1f
-    }
-    noticeCard.addView(tickerTitle, LinearLayout.LayoutParams(-1, -2))
-    noticeCard.setOnClickListener { showPage("Notices") }
-    content.addView(noticeCard)
-
-    var noticeIndex = 0
-    val tickerRunnable = object : Runnable {
-        override fun run() {
-            if (currentPage != "Home" || !tickerTitle.isAttachedToWindow) return
-            tickerTitle.animate().alpha(0f).setDuration(350).withEndAction {
-                noticeIndex = (noticeIndex + 1) % noticeMessages.size
-                tickerTitle.text = noticeMessages[noticeIndex]
-                tickerTitle.animate().alpha(1f).setDuration(450).start()
-                dashboardNoticeHandler.postDelayed(this, 2300)
-            }.start()
-        }
-    }
-    if (noticeMessages.size > 1) {
-        dashboardNoticeRunnable = tickerRunnable
-        dashboardNoticeHandler.postDelayed(tickerRunnable, 2300)
-    }
-
-    // Career support banner
-    val career = verticalCard()
-    career.setPadding(18, 16, 18, 16)
-    career.background = rounded(
-        Color.rgb(230, 240, 255),
-        18
-    )
-
-    career.addView(centerLabel(
-        "Build Your Career 🚀",
-        18f,
-        navy,
-        true
-    ))
-
-    career.addView(centerLabel(
-        "Manage applications, prepare for exams and stay updated.",
-        13f,
-        ink,
-        false
-    ))
-
-    content.addView(career)
-
-    // Quick access
     heading("Quick Access")
-
-    val shortcuts: List<Pair<String, () -> Unit>> = listOf(
-        "📝\nMy Profile" to { requireLogin { showPage("Profile") } },
-        "🌐\nTeletalk Auto Fill" to { requireLogin { showTeletalk() } },
-        "🤖\nAI Career Assistant" to { requireLogin { showCareerAssistant() } },
-        "🧰\nJob Builder" to { requireLogin { showPage("Job Builder") } }
+    val shortcuts = listOf(
+        Triple("💼", "Jobs", "Job Circulars"),
+        Triple("🔖", "Saved", "Jobs"),
+        Triple("📄", "Applications", "Jobs"),
+        Triple("🔔", "Notices", "Notices"),
+        Triple("🧮", "Age Check", "Profile"),
+        Triple("🗓️", "Reminder", "Exam Schedule"),
+        Triple("📚", "Exam Prep", "Exam Schedule"),
+        Triple("👤", "Profile", "Profile")
     )
-
-    val shortcutColors = listOf(
-        Color.rgb(255, 236, 239),
-        Color.rgb(229, 246, 250),
-        Color.rgb(255, 241, 232),
-        Color.rgb(238, 244, 232),
-        Color.rgb(232, 242, 255)
-    )
-
-    shortcuts.chunked(2).forEachIndexed { rowIndex, pair ->
-        val shortcutRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        pair.forEachIndexed { index, shortcut ->
-            val colorIndex = rowIndex * 2 + index
-            val tile = quickAccess(
-                shortcut.first,
-                shortcut.second,
-                shortcutColors[colorIndex.coerceAtMost(shortcutColors.lastIndex)]
-            )
-            val params = LinearLayout.LayoutParams(0, 148, 1f)
-            if (index == 0) params.marginEnd = 8
-            else params.marginStart = 8
-            params.bottomMargin = 16
-            shortcutRow.addView(tile, params)
-        }
-        if (pair.size == 1) {
-            shortcutRow.addView(View(this), LinearLayout.LayoutParams(0, 126, 1f).apply {
-                marginStart = 8
+    shortcuts.chunked(4).forEach { group ->
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        group.forEach { item ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(10), dp(3), dp(10))
+                background = rounded(Color.WHITE, 14).apply {
+                    setStroke(dp(1), Color.rgb(225, 233, 245))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showPage(item.third) }
+                addView(centerLabel(item.first, 25f, ink, false))
+                addView(centerLabel(item.second, 10f, ink, true))
+            }
+            row.addView(tile, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
+                if (item != group.first()) marginStart = dp(5)
+                if (item != group.last()) marginEnd = dp(5)
             })
         }
-        content.addView(shortcutRow)
+        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
     }
 
-    // App updates are available from the hamburger sidebar.
+    heading("Latest Job Circulars")
+    val latestContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    var shown = 0
+    for (i in circulars.length() - 1 downTo 0) {
+        if (shown >= 3) break
+        val item = circulars.optJSONObject(i) ?: continue
+        val deadline = item.optString("applyDeadline")
+        if (!isApplicationDeadlineActive(deadline)) continue
+        val card = verticalCard().apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.WHITE, 14).apply {
+                setStroke(dp(1), Color.rgb(221, 231, 245))
+            }
+        }
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        line.addView(label(item.optString("title", "Job Circular"), 14f, ink, false).apply {
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+        line.addView(button("Details &\nApply ↗") {
+            val url = item.optString("url").trim()
+            if (url.startsWith("https://") || url.startsWith("http://")) {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                catch (_: Exception) { toast("এই লিংকটি খোলা যাচ্ছে না।") }
+            } else toast("Original circular link is unavailable.")
+        }.apply {
+            textSize = 11f
+            minWidth = dp(92)
+            minHeight = dp(46)
+            setTextColor(Color.rgb(39, 91, 139))
+            background = rounded(Color.rgb(225, 239, 255), 11)
+        })
+        card.addView(line)
+        card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
+        latestContainer.addView(card)
+        shown++
+    }
+    if (shown == 0) {
+        latestContainer.addView(label(
+            "এখনো কোনো চলমান সার্কুলার লোড হয়নি। Jobs থেকে Refresh Circulars করুন।",
+            13f, muted, false
+        ))
+    }
+    content.addView(latestContainer)
 
+    heading("Upcoming Reminders")
+    val reminderCard = verticalCard().apply {
+        setPadding(dp(13), dp(12), dp(13), dp(12))
+        background = rounded(Color.rgb(255, 248, 232), 14)
+        isClickable = true
+        setOnClickListener { showPage("Exam Schedule") }
+    }
+    reminderCard.addView(label(
+        if (upcomingExamCount > 0) "$upcomingExamCount upcoming exam(s) in your applications"
+        else "No upcoming exam date saved yet.",
+        13f, ink, true
+    ))
+    reminderCard.addView(label("Tap to view your exam schedule", 11f, muted, false))
+    content.addView(reminderCard)
 }
 
 
@@ -1627,16 +1519,19 @@ private fun showHome() {
             setBackgroundColor(white)
             elevation = dp(8).toFloat()
         }
-
         val pages = listOf(
             Triple("Home", android.R.drawable.ic_menu_view, "Home"),
-            Triple("Jobs", android.R.drawable.ic_menu_edit, "Application"),
-            Triple("Job Circulars", android.R.drawable.ic_menu_agenda, "Job Circulars"),
-            Triple("Notices", android.R.drawable.ic_popup_reminder, "Notification"),
+            Triple("Job Circulars", android.R.drawable.ic_menu_search, "Jobs"),
+            Triple("Jobs", android.R.drawable.ic_menu_agenda, "Saved"),
+            Triple("Notices", android.R.drawable.ic_popup_reminder, "Notice"),
             Triple("Profile", android.R.drawable.ic_menu_myplaces, "Profile")
         )
-
         pages.forEach { (page, iconRes, title) ->
+            val active = when (title) {
+                "Jobs" -> currentPage == "Job Circulars"
+                "Saved" -> currentPage == "Jobs"
+                else -> currentPage == page
+            }
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -1645,7 +1540,6 @@ private fun showHome() {
                 isFocusable = true
                 setOnClickListener { showPage(page) }
             }
-            val active = currentPage == page
             val icon = ImageView(this).apply {
                 setImageResource(iconRes)
                 setColorFilter(if (active) teal else Color.rgb(105, 122, 145))
@@ -1653,20 +1547,18 @@ private fun showHome() {
                 contentDescription = title
                 isClickable = false
             }
-            item.addView(icon, LinearLayout.LayoutParams(dp(30), dp(30)))
-            val caption = TextView(this).apply {
+            item.addView(icon, LinearLayout.LayoutParams(dp(26), dp(26)))
+            item.addView(TextView(this).apply {
                 text = title
-                textSize = if (title == "Job Circulars") 8f else 10f
-                maxLines = 2
+                textSize = 10f
+                maxLines = 1
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setTextColor(if (active) teal else muted)
-                setPadding(0, dp(3), 0, 0)
-                isSingleLine = false
+                setPadding(0, dp(4), 0, 0)
                 isClickable = false
-            }
-            item.addView(caption, LinearLayout.LayoutParams(-1, -2))
+            }, LinearLayout.LayoutParams(-1, -2))
             nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
         return nav
