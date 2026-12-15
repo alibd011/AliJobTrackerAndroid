@@ -171,12 +171,113 @@ class NoticeWorker(
         val message: String
     )
 
+    // Refresh public job circular cache in the background; this does not post notifications.
+    private fun refreshJobCircularCacheIfDue() {
+        val lastSync = prefs.getLong("last_circular_sync_time", 0L)
+        if (System.currentTimeMillis() - lastSync < 6 * 60 * 60 * 1000L) return
+        val items = JSONArray()
+        val seen = mutableSetOf<String>()
+
+        fun normalizeDigits(value: String): String {
+            val bn = "০১২৩৪৫৬৭৮৯"
+            val en = "0123456789"
+            return buildString {
+                value.forEach { ch ->
+                    val index = bn.indexOf(ch)
+                    append(if (index >= 0) en[index] else ch)
+                }
+            }
+        }
+        fun parseDate(value: String): Date? {
+            val normalized = normalizeDigits(value)
+            val datePart = Regex("""(?i)(\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})""")
+                .find(normalized)?.value ?: return null
+            val formats = listOf("dd-MM-yyyy", "d-M-yyyy", "dd/MM/yyyy", "d/M/yyyy",
+                "yyyy-MM-dd", "yyyy/MM/dd", "dd.MM.yyyy", "d.M.yyyy",
+                "d MMM yyyy", "dd MMM yyyy", "MMM d, yyyy", "MMMM d, yyyy")
+            return formats.firstNotNullOfOrNull { pattern ->
+                try { SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(datePart) }
+                catch (_: Exception) { null }
+            }
+        }
+        fun add(source: String, title: String, published: String, deadline: String, url: String) {
+            val publishDate = parseDate(published) ?: return
+            val endDate = parseDate(deadline) ?: return
+            val calendar = java.util.Calendar.getInstance()
+            val earliest = (calendar.clone() as java.util.Calendar).apply {
+                add(java.util.Calendar.DAY_OF_YEAR, -60)
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.time
+            val today = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.time
+            if (publishDate.before(earliest) || publishDate.after(today) || endDate.before(today)) return
+            val cleanUrl = url.trim()
+            val cleanTitle = title.trim().replace(Regex("\\s+"), " ")
+            if (cleanTitle.length < 4 || !cleanUrl.startsWith("https://") || !seen.add(cleanUrl)) return
+            items.put(JSONObject().apply {
+                put("source", source)
+                put("title", cleanTitle.take(180))
+                put("publishedDate", published.trim())
+                put("applyDeadline", deadline.trim())
+                put("details", "")
+                put("url", cleanUrl)
+            })
+        }
+        try {
+            val doc = Jsoup.connect("https://vas.teletalk.com.bd/clientLivejobs.php")
+                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                .timeout(20000).get()
+            for (row in doc.select("table tr")) {
+                val cells = row.select("th,td")
+                if (cells.size < 5) continue
+                add("Teletalk", cells.getOrNull(1)?.text().orEmpty(),
+                    cells.getOrNull(3)?.text().orEmpty(), cells.getOrNull(4)?.text().orEmpty(),
+                    row.selectFirst("a[href]")?.absUrl("href").orEmpty())
+            }
+        } catch (e: Exception) { Log.w(TAG, "Teletalk circular refresh failed", e) }
+
+        try {
+            val doc = Jsoup.connect("https://folafoll.com/job-circulars/")
+                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                .timeout(20000).get()
+            for (anchor in doc.select("a[href*=/job-circulars/]")) {
+                val link = anchor.absUrl("href")
+                if (link.isBlank() || link.endsWith("/job-circulars/")) continue
+                var parent: org.jsoup.nodes.Element? = anchor.parent()
+                var details = ""
+                repeat(5) {
+                    val text = parent?.text().orEmpty()
+                    if (text.length in 20..1800 && text.length > details.length) details = text
+                    parent = parent?.parent()
+                }
+                val published = Regex("(?i)(?:শুরু|প্রকাশিত|প্রকাশ|published|posted)\\s*[:：—-]?\\s*([০-৯0-9]{1,2}[/-][০-৯0-9]{1,2}[/-][০-৯0-9]{4})")
+                    .find(details)?.groupValues?.getOrNull(1).orEmpty()
+                val deadline = Regex("(?i)(?:শেষ|আবেদনের শেষ তারিখ|deadline)\\s*[:：—-]?\\s*([০-৯0-9]{1,2}[/-][০-৯0-9]{1,2}[/-][০-৯0-9]{4})")
+                    .find(details)?.groupValues?.getOrNull(1).orEmpty()
+                add("Folafoll", anchor.text(), published, deadline, link)
+                if (items.length() >= 150) break
+            }
+        } catch (e: Exception) { Log.w(TAG, "Folafoll circular refresh failed", e) }
+
+        prefs.edit().putString("job_circulars_cache", items.toString())
+            .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
+        Log.i(TAG, "Background circular feed refreshed: " + items.length() + " active recent circulars")
+    }
+
     // --------------------------------------------------
     // MAIN WORKER
     // --------------------------------------------------
 
     override fun doWork(): Result {
         return try {
+            refreshJobCircularCacheIfDue()
             val user = auth.currentUser
 
             val localMode =
