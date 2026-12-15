@@ -3740,7 +3740,7 @@ private fun showHome() {
         val examCount = (0 until array.length()).count { array.optJSONObject(it)?.optString("type") == "EXAM" }
         val resultCount = (0 until array.length()).count { array.optJSONObject(it)?.optString("type") == "RESULT" }
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(Triple(totalNew.toString(), "নতুন"), Triple(examCount.toString(), "পরীক্ষা"), Triple(resultCount.toString(), "ফলাফল")).forEach { item ->
+        listOf(totalNew.toString() to "নতুন", examCount.toString() to "পরীক্ষা", resultCount.toString() to "ফলাফল").forEach { item ->
             stats.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -3762,6 +3762,7 @@ private fun showHome() {
         val noticeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val filterNames = listOf("সব", "পরীক্ষা", "ফলাফল", "আবেদন", "অন্যান্য")
         var selectedFilter = "সব"
+        lateinit var renderNotices: () -> Unit
         fun filterButton(name: String): TextView {
             return TextView(this).apply {
                 text = name
@@ -3772,7 +3773,7 @@ private fun showHome() {
                 isClickable = true
                 setOnClickListener {
                     selectedFilter = name
-                    renderNotices()
+                    renderNotices.invoke()
                 }
             }
         }
@@ -3786,7 +3787,7 @@ private fun showHome() {
             if (existing.isNotBlank()) return existing
             return listOf(job.optString("createdAt"), job.optString("organization"), job.optString("post"), job.optString("url")).joinToString("|")
         }
-        fun renderNotices() {
+        renderNotices = render@ {
             filterViews.forEach { (name, view) ->
                 val active = name == selectedFilter
                 view.setTextColor(if (active) Color.WHITE else navy)
@@ -3816,7 +3817,7 @@ private fun showHome() {
                     else "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। Check New Notices চাপ দিয়ে আবার চেষ্টা করুন।",
                     13f, muted, false
                 ).apply { setPadding(8, 22, 8, 22) })
-                return
+                return@render
             }
             matching.forEach { obj ->
                 val card = verticalCard()
@@ -3864,7 +3865,7 @@ private fun showHome() {
                 renderNotices()
             }
         }
-        renderNotices()
+        renderNotices.invoke()
 
         val noticeActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         noticeActions.addView(button("🔄  Check New Notices") {
