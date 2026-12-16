@@ -676,6 +676,7 @@ private fun finishGoogleSignIn(data: Intent?) {
                 // Pull the existing cloud profile first; never overwrite it with
                 // this phone's empty/local profile during the sign-in transition.
                 syncCloudData()
+                onFirebaseUserReady()
                 toast("Google Login successful.")
             }
             .addOnFailureListener { toast(it.message ?: "Firebase Google Login failed.") }
@@ -821,6 +822,7 @@ private fun showEmailLogin() {
                     ?.addOnSuccessListener {
                         if (auth.currentUser?.isEmailVerified == true) {
                             syncCloudData()
+                            onFirebaseUserReady()
                             showPage("Home")
                         } else showEmailVerificationDialog()
                     }
@@ -998,6 +1000,7 @@ private fun showCreateAccount() {
                 val createdUser = auth.currentUser
                 val update = com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(name).build()
                 createdUser?.updateProfile(update)?.addOnCompleteListener {
+                    onFirebaseUserReady()
                     saveProfile(JSONObject().put("name", name).put("email", e))
                     createdUser.sendEmailVerification()
                         .addOnSuccessListener {
@@ -4941,6 +4944,14 @@ private fun showHome() {
         return JSONArray().also { out ->
             (shared + localPrivate).forEach { out.put(it) }
         }
+    }
+
+    // Start shared-feed listening and website collection only after Firebase Auth
+    // has a signed-in user. onCreate can run before login, in which case the old
+    // startup scrape was local-only and its result was never contributed to Firestore.
+    private fun onFirebaseUserReady() {
+        startSharedCircularListener()
+        refreshCircularCacheIfDue(force = true)
     }
 
     private fun startSharedCircularListener() {
