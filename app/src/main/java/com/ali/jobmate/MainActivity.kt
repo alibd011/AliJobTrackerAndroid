@@ -5009,23 +5009,31 @@ private fun showHome() {
     private fun showNotices() {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
-        heading("Notice Center")
-        val apps = applications()
+        heading("নোটিশ")
+        content.addView(label("আপনার সংরক্ষিত চাকরির গুরুত্বপূর্ণ আপডেট", 12f, muted, false))
+
         val array = notices()
+        val apps = applications()
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
         val lastCheckText = if (lastCheckMillis > 0L) {
             SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(lastCheckMillis))
         } else appText("এখনো চেক করা হয়নি")
 
-        val summary = verticalCard().apply {
-            setPadding(14, 12, 14, 12)
-            background = rounded(Color.rgb(242, 247, 255), 16)
-        }
         val totalNew = (0 until array.length()).count { array.optJSONObject(it)?.optString("read") != "true" }
         val examCount = (0 until array.length()).count { array.optJSONObject(it)?.optString("type") == "EXAM" }
         val resultCount = (0 until array.length()).count { array.optJSONObject(it)?.optString("type") == "RESULT" }
-        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(totalNew.toString() to "নতুন", examCount.toString() to "পরীক্ষা", resultCount.toString() to "ফলাফল").forEach { item ->
+
+        val summary = verticalCard().apply {
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(Color.rgb(248, 249, 253), 16)
+        }
+        summary.addView(label("নোটিশ আপডেট", 14f, ink, true))
+        val stats = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, dp(6))
+        }
+        listOf(totalNew.toString() to "নতুন", array.length().toString() to "মোট নোটিশ",
+            (examCount + resultCount).toString() to "গুরুত্বপূর্ণ").forEach { item ->
             stats.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -5034,21 +5042,35 @@ private fun showHome() {
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         summary.addView(stats)
-        summary.addView(label("শেষ চেক: $lastCheckText", 11f, muted, false))
+        summary.addView(label("শেষ চেক: $lastCheckText", 10f, muted, false))
         content.addView(summary)
 
+        val search = EditText(this).apply {
+            hint = appText("নোটিশ বা পদের নাম খুঁজুন")
+            textSize = 13f
+            singleLine = true
+            setTextColor(ink)
+            setHintTextColor(muted)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(white, 12)
+        }
+        content.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(5)
+            bottomMargin = dp(10)
+        })
+
+        val filterNames = listOf("সব", "নতুন", "পরীক্ষা", "ফলাফল")
         val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val noticeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val filterNames = listOf("সব", "পরীক্ষা", "ফলাফল", "আবেদন", "অন্যান্য")
         var selectedFilter = "সব"
         lateinit var renderNotices: () -> Unit
-        fun filterButton(name: String): TextView {
-            return TextView(this).apply {
+        val filterViews = filterNames.associateWith { name ->
+            TextView(this).apply {
                 text = appText(name)
                 gravity = Gravity.CENTER
-                textSize = 12f
+                textSize = 11f
                 typeface = Typeface.DEFAULT_BOLD
-                setPadding(10, 11, 10, 11)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
                 isClickable = true
                 setOnClickListener {
                     selectedFilter = name
@@ -5056,95 +5078,132 @@ private fun showHome() {
                 }
             }
         }
-        val filterViews = filterNames.associateWith { filterButton(it) }
-        filterViews.values.forEach { filters.addView(it, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 3 }) }
+        filterViews.values.forEach { filters.addView(it, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+            marginEnd = dp(5)
+        }) }
         content.addView(filters)
         content.addView(noticeList)
 
         renderNotices = render@ {
             filterViews.forEach { (name, view) ->
                 val active = name == selectedFilter
-                view.setTextColor(if (active) Color.WHITE else navy)
-                view.background = rounded(if (active) Color.rgb(20, 105, 220) else Color.rgb(233, 241, 252), 16)
+                view.setTextColor(if (active) Color.WHITE else muted)
+                view.background = rounded(if (active) navy else Color.rgb(240, 239, 248), 12)
             }
             noticeList.removeAllViews()
+            val query = search.text.toString().trim().lowercase()
             val matching = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
                 .filter { item ->
-                    val appMatches = true
+                    val type = item.optString("type")
                     val typeMatches = when (selectedFilter) {
-                        "পরীক্ষা" -> item.optString("type") == "EXAM"
-                        "ফলাফল" -> item.optString("type") == "RESULT"
-                        "আবেদন" -> item.optString("type") == "APPLICATION"
-                        "অন্যান্য" -> item.optString("type") == "NOTICE"
+                        "নতুন" -> item.optString("read") != "true"
+                        "পরীক্ষা" -> type == "EXAM"
+                        "ফলাফল" -> type == "RESULT"
                         else -> true
                     }
-                    appMatches && typeMatches
+                    val searchable = listOf(item.optString("title"), item.optString("post"),
+                        item.optString("organization")).joinToString(" ").lowercase()
+                    typeMatches && (query.isBlank() || searchable.contains(query))
                 }
                 .sortedByDescending { it.optString("publishedDate", it.optString("date")) }
 
             if (matching.isEmpty()) {
                 noticeList.addView(label(
-                    if (apps.length() == 0) "প্রথমে আমার আবেদনসমূহে আবেদন যোগ করুন এবং নোটিশ / ফলাফলের লিংক দিন।"
-                    else "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। নতুন নোটিশ এলে এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।",
+                    if (apps.length() == 0) "প্রথমে আমার আবেদনসমূহে আবেদন যোগ করুন এবং সংশ্লিষ্ট নোটিশের লিংক দিন।"
+                    else "কোনো নোটিশ পাওয়া যায়নি। নতুন আপডেট এলে এখানে দেখা যাবে।",
                     13f, muted, false
-                ).apply { setPadding(8, 22, 8, 22) })
+                ).apply { setPadding(dp(8), dp(24), dp(8), dp(24)) })
                 return@render
             }
+
             matching.forEach { obj ->
-                val card = verticalCard()
-                val typeLabel = when (obj.optString("type")) {
+                val card = verticalCard().apply {
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = rounded(white, 14)
+                }
+                val type = obj.optString("type")
+                val typeLabel = when (type) {
                     "EXAM" -> "পরীক্ষা / প্রবেশপত্র"
                     "RESULT" -> "ফলাফল / মেধাতালিকা"
-                    "APPLICATION" -> "অন্যান্য গুরুত্বপূর্ণ নোটিশ"
-                    else -> "অন্যান্য গুরুত্বপূর্ণ নোটিশ"
+                    "APPLICATION" -> "আবেদন সংক্রান্ত"
+                    else -> "গুরুত্বপূর্ণ নোটিশ"
                 }
-                card.addView(label(typeLabel, 11f, navyLight, true))
-                card.addView(label(obj.optString("title", "Job Notice"), 15f, ink, true))
-                card.addView(label(
-                    listOf(obj.optString("post"), obj.optString("organization")).filter { it.isNotBlank() }.joinToString(" • "),
-                    12f, muted, false
-                ))
-                card.addView(label("প্রকাশ: " + obj.optString("publishedDate", obj.optString("date")), 11f, muted, false))
+                val meta = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                val isNew = obj.optString("read") != "true"
+                val pill = TextView(this).apply {
+                    text = appText(if (isNew) "নতুন" else typeLabel)
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(if (isNew) Color.rgb(35, 130, 91) else muted)
+                    setPadding(dp(8), dp(4), dp(8), dp(4))
+                    background = rounded(if (isNew) Color.rgb(232, 247, 239) else Color.rgb(242, 242, 247), 8)
+                }
+                meta.addView(pill)
+                val dateText = obj.optString("publishedDate", obj.optString("date"))
+                meta.addView(label(dateText, 10f, muted, false).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(8), 0, 0, 0)
+                })
+                card.addView(meta)
+                card.addView(label(obj.optString("title", "Job Notice"), 14f, ink, true).apply {
+                    setPadding(0, dp(7), 0, dp(3))
+                })
+                val details = listOf(obj.optString("organization"), obj.optString("post"))
+                    .filter { it.isNotBlank() }.joinToString(" • ")
+                if (details.isNotBlank()) card.addView(label(details, 11f, muted, false))
                 val link = obj.optString("url").trim()
-                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                actions.addView(button("নোটিশ দেখুন ↗") {
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(8), 0, 0)
+                }
+                val openButton = button("বিস্তারিত দেখুন ↗") {
                     if (link.startsWith("https://") || link.startsWith("http://")) {
                         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
                         catch (_: Exception) { toast("নোটিশ লিংক খোলা যাচ্ছে না।") }
-                    } else toast("Notice link is unavailable")
+                    } else toast("নোটিশ লিংক পাওয়া যায়নি।")
                 }.apply {
                     textSize = 11f
-                    isSingleLine = true
-                    maxLines = 1
-                    includeFontPadding = false
-                    gravity = Gravity.CENTER
-                    setPadding((2 * resources.displayMetrics.density).toInt(), 0, (2 * resources.displayMetrics.density).toInt(), 0)
-                    minWidth = 0
-                    minimumWidth = 0
-                    minHeight = (42 * resources.displayMetrics.density).toInt()
-                    setTextColor(Color.rgb(39, 91, 139))
-                    background = rounded(Color.rgb(225, 239, 255), 10)
-                }, LinearLayout.LayoutParams(0, (42 * resources.displayMetrics.density).toInt(), 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
-                actions.addView(button(if (obj.optString("read") == "true") "পড়া হয়েছে" else "Mark as Read") {
+                    setTextColor(navy)
+                    background = rounded(Color.rgb(239, 237, 250), 10)
+                    minHeight = dp(40)
+                }
+                actions.addView(openButton, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                    marginEnd = dp(7)
+                })
+                val readButton = button(if (isNew) "পড়া হয়েছে" else "পড়া হয়েছে ✓") {
                     for (i in 0 until array.length()) {
                         val current = array.optJSONObject(i) ?: continue
-                        if (current.optString("url") == link && current.optString("applicationId") == obj.optString("applicationId")) {
+                        if (current.optString("url") == link &&
+                            current.optString("applicationId") == obj.optString("applicationId")) {
                             current.put("read", "true")
                         }
                     }
                     saveNotices(array)
                     showPage("Notices")
                 }.apply {
-                    setTextColor(navy)
-                    background = rounded(Color.rgb(235, 243, 255), 10)
-                }, LinearLayout.LayoutParams(0, -2, 0.8f))
+                    textSize = 10f
+                    setTextColor(muted)
+                    background = rounded(Color.rgb(245, 245, 249), 10)
+                    minHeight = dp(40)
+                }
+                actions.addView(readButton, LinearLayout.LayoutParams(0, dp(40), 0.85f))
                 card.addView(actions)
                 noticeList.addView(card)
             }
         }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderNotices.invoke()
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
         renderNotices.invoke()
 
-        // Fetch immediately and repeat while Notice Center remains open.
         NoticeWorker.checkNow(this)
         val refreshRunnable = object : Runnable {
             override fun run() {
@@ -5159,7 +5218,6 @@ private fun showHome() {
         }
         noticePageRefreshRunnable = refreshRunnable
         dashboardNoticeHandler.postDelayed(refreshRunnable, 5 * 60 * 1000L)
-
     }
 
     private fun showNotificationSettings() {
