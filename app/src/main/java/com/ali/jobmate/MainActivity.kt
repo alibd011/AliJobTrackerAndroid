@@ -2263,51 +2263,51 @@ private fun showHome() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(5), dp(6), dp(5), dp(6))
+            setPadding(dp(8), dp(7), dp(8), dp(7))
             setBackgroundColor(white)
-            elevation = dp(8).toFloat()
+            elevation = dp(10).toFloat()
         }
+        data class NavItem(val page: String, val icon: String, val title: String, val active: Boolean)
         val pages = listOf(
-            Triple("Home", android.R.drawable.ic_menu_view, "হোম"),
-            Triple("Job Circulars", android.R.drawable.ic_menu_search, "চাকরি"),
-            Triple("Saved", android.R.drawable.ic_menu_agenda, "সেভড"),
-            Triple("Notices", android.R.drawable.ic_popup_reminder, "নোটিশ"),
-            Triple("Profile", android.R.drawable.ic_menu_myplaces, "প্রোফাইল")
+            NavItem("Home", "🏠", "হোম", currentPage == "Home"),
+            NavItem("Job Circulars", "💼", "চাকরি", currentPage == "Job Circulars"),
+            NavItem("Saved", "🔖", "সেভড", currentPage == "Saved"),
+            NavItem("Notices", "🔔", "নোটিশ", currentPage == "Notices"),
+            NavItem("Profile", "👤", "প্রোফাইল", currentPage == "Profile")
         )
-        pages.forEach { (page, iconRes, title) ->
-            val active = when (title) {
-                "চাকরি" -> currentPage == "Job Circulars"
-                "সেভড" -> currentPage == "Saved"
-                else -> currentPage == page
-            }
+        pages.forEach { entry ->
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(2), dp(5), dp(2), dp(5))
+                setPadding(dp(2), dp(6), dp(2), dp(6))
+                background = if (entry.active) rounded(Color.rgb(241, 237, 255), 14) else rounded(Color.TRANSPARENT, 14)
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { showPage(page) }
+                setOnClickListener { showPage(entry.page) }
             }
-            val icon = ImageView(this).apply {
-                setImageResource(iconRes)
-                setColorFilter(if (active) teal else Color.rgb(105, 122, 145))
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = title
-                isClickable = false
-            }
-            item.addView(icon, LinearLayout.LayoutParams(dp(26), dp(26)))
             item.addView(TextView(this).apply {
-                text = title
+                text = entry.icon
+                textSize = 21f
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                contentDescription = entry.title
+                isClickable = false
+            }, LinearLayout.LayoutParams(-1, dp(27)))
+            item.addView(TextView(this).apply {
+                text = entry.title
                 textSize = 10f
                 maxLines = 1
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-                typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setTextColor(if (active) teal else muted)
-                setPadding(0, dp(4), 0, 0)
+                typeface = if (entry.active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (entry.active) Color.rgb(82, 61, 180) else Color.rgb(112, 119, 139))
+                setPadding(0, dp(3), 0, 0)
                 isClickable = false
             }, LinearLayout.LayoutParams(-1, -2))
-            nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+            nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
+            })
         }
         return nav
     }
