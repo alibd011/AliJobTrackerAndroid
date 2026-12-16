@@ -1153,6 +1153,7 @@ val menuButton = TextView(this).apply {
                 Triple("storage", "Storage Management", ""),
                 Triple("bell", "Notification Settings", ""),
                 Triple("appearance", "Appearance & Dark Mode", ""),
+                Triple("language", "Language / ভাষা", ""),
                 Triple("privacy", "Privacy & Security", ""),
                 Triple("help", "Help & Support", ""),
                 Triple("feedback", "Send Feedback", ""),
@@ -1166,6 +1167,7 @@ val menuButton = TextView(this).apply {
                 Triple("profile", "Create Account", ""),
                 Triple("bell", "Notification Settings", ""),
                 Triple("appearance", "Appearance & Dark Mode", ""),
+                Triple("language", "Language / ভাষা", ""),
                 Triple("help", "Help & Support", ""),
                 Triple("info", "About Ali Jobmate", "")
             )
@@ -1248,6 +1250,7 @@ val menuButton = TextView(this).apply {
                 "storage" -> android.R.drawable.ic_menu_save
                 "bell" -> android.R.drawable.ic_dialog_info
                 "appearance" -> android.R.drawable.ic_menu_view
+                "language" -> android.R.drawable.ic_menu_set_as
                 "privacy" -> android.R.drawable.ic_lock_lock
                 "help" -> android.R.drawable.ic_menu_help
                 "feedback" -> android.R.drawable.ic_menu_send
@@ -1288,6 +1291,7 @@ val menuButton = TextView(this).apply {
                         startActivity(intent)
                     }
                     "Appearance & Dark Mode", "Privacy & Security" -> showPage("Settings")
+                    "Language / ভাষা" -> showLanguageDialog()
                     "Help & Support" -> {
                         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
                             .putExtra(Intent.EXTRA_SUBJECT, "Ali Jobmate Help & Support")
@@ -6072,6 +6076,23 @@ private fun showHome() {
         val view = label(text, 13f, muted, false)
         view.setPadding(0, 0, 0, 12)
         content.addView(view)
+    }
+
+    private fun showLanguageDialog() {
+        val current = prefs.getString("app_language", "bn") ?: "bn"
+        val options = arrayOf("বাংলা", "English")
+        val selected = if (current == "en") 1 else 0
+        AlertDialog.Builder(this)
+            .setTitle("Language / ভাষা")
+            .setSingleChoiceItems(options, selected) { dialog, which ->
+                val language = if (which == 1) "en" else "bn"
+                prefs.edit().putString("app_language", language).apply()
+                dialog.dismiss()
+                menuDialog?.dismiss()
+                recreate()
+            }
+            .setNegativeButton(if (current == "en") "Cancel" else "বাতিল", null)
+            .show()
     }
 
     private fun label(
