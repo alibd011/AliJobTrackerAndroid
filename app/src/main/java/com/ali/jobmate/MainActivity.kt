@@ -3139,6 +3139,27 @@ private fun showHome() {
                     setStroke(px(1), Color.rgb(226, 232, 240))
                 }
             }
+            fun stylePopupViews(view: View) {
+                when (view) {
+                    is EditText -> {
+                        view.textSize = 14f
+                        view.setTextColor(Color.rgb(31, 41, 55))
+                        view.setHintTextColor(Color.rgb(148, 163, 184))
+                        view.background = rounded(Color.WHITE, 12).apply {
+                            setStroke(px(1), Color.rgb(220, 227, 237))
+                        }
+                    }
+                    is TextView -> if (view.tag is String) {
+                        view.textSize = 13f
+                        view.setTextColor(Color.rgb(51, 65, 85))
+                        view.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    }
+                    is ViewGroup -> for (index in 0 until view.childCount) {
+                        stylePopupViews(view.getChildAt(index))
+                    }
+                }
+            }
+            stylePopupViews(sectionRoot)
             val popupHeader = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -3146,7 +3167,7 @@ private fun showHome() {
             val popupHeading = label(dialogTitle, 19f, Color.rgb(27, 43, 66), true)
             popupHeader.addView(popupHeading, LinearLayout.LayoutParams(0, -2, 1f))
             val popupBadge = TextView(this@MainActivity).apply {
-                text = "POPUP"
+                text = "Popup"
                 textSize = 10f
                 typeface = Typeface.DEFAULT_BOLD
                 letterSpacing = 0.08f
@@ -3169,6 +3190,19 @@ private fun showHome() {
                 topMargin = px(12)
             }
             popupCard.addView(saveButton)
+            val cancelLabel = TextView(this@MainActivity).apply {
+                text = appText("Cancel")
+                textSize = 14f
+                setTextColor(Color.rgb(90, 105, 125))
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setPadding(0, px(10), px(4), px(2))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { profileDetailsDialog?.dismiss() }
+            }
+            popupCard.addView(cancelLabel, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = px(4)
+            })
 
             val scroll = ScrollView(this@MainActivity).apply {
                 isFillViewport = true
@@ -3178,7 +3212,6 @@ private fun showHome() {
             }
             profileDetailsDialog = AlertDialog.Builder(this@MainActivity)
                 .setView(scroll)
-                .setNegativeButton(appText("Cancel"), null)
                 .create()
             profileDetailsDialog?.setOnDismissListener {
                 (popupCard.parent as? ViewGroup)?.removeView(popupCard)
