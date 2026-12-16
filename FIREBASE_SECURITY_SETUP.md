@@ -58,7 +58,7 @@ The app subscribes to the shared collection as soon as an authenticated session 
 
 The Android app publishes only non-private circulars (government, autonomous/semi-government and bank categories) to the `public_job_circulars` collection. Private-sector circulars remain local to each device. Signed-in users read the shared Firebase catalogue; the local cache is retained as an offline fallback. Records are deduplicated by official URL and capped at 200 active circulars.
 
-To automatically remove expired records and enforce the 200-document cap even when the publisher phone is offline, configure these GitHub Actions repository secrets:
+To automatically remove expired records and enforce the 200-document cap even when contributor phones are offline, configure these GitHub Actions repository secrets:
 
 - FIREBASE_SERVICE_ACCOUNT_JSON: the full Firebase Admin service-account JSON contents (store only as a GitHub Actions secret; never commit it).
 - FIREBASE_PROJECT_ID: the Firebase project ID.
