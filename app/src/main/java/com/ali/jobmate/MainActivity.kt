@@ -603,7 +603,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
             )
         if (!canAskAgain && Build.VERSION.SDK_INT >= 33) {
             AlertDialog.Builder(this)
-                .setTitle("Notifications are disabled")
+                .setTitle(appText("Notifications are disabled"))
                 .setMessage("To receive exam, application deadline and job notice alerts, allow notifications for Ali Jobmate in Android Settings.")
                 .setNegativeButton("Later", null)
                 .setPositiveButton("Open Settings") { _, _ ->
@@ -670,7 +670,7 @@ private fun finishGoogleSignIn(data: Intent?) {
         if (e.statusCode == 12501) {
             toast("Google sign-in was cancelled. Please try again.")
         } else {
-            toast("Google Login failed (" + e.statusCode + "): " + GoogleSignInStatusCodes.getStatusCodeString(e.statusCode))
+            toast((if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "Google Login failed (" else "Google লগইন ব্যর্থ (") + e.statusCode + "): " + GoogleSignInStatusCodes.getStatusCodeString(e.statusCode))
         }
     } catch (e: Exception) {
         toast(e.message ?: "Google Login failed.")
@@ -1956,7 +1956,7 @@ private fun showHome() {
                 }
                 val dialog = AlertDialog.Builder(this)
                     .setTitle("Ali Jobmate Update")
-                    .setMessage("Version $latestVersion is available.\n\n$message")
+                    .setMessage("${appText("Version")} $latestVersion ${appText("is available.")}\n\n$message")
                     .setPositiveButton("Update Now") { _, _ ->
                         try {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)))
@@ -5596,7 +5596,7 @@ private fun showHome() {
             arrayOf("Standard: 300 × 80 px", "High quality: 600 × 160 px", "Custom size")
         }
         AlertDialog.Builder(this)
-            .setTitle("$kind Resize")
+            .setTitle(if (kind == "Photo") appText("Photo Resize") else appText("Signature Resize"))
             .setItems(presets) { _, which ->
                 when (which) {
                     0 -> chooseImageForResize(300, if (kind == "Photo") 300 else 80, kind)
@@ -5624,7 +5624,7 @@ private fun showHome() {
         addLabeledField(panel, "Width (pixels)", widthField)
         addLabeledField(panel, "Height (pixels)", heightField)
         AlertDialog.Builder(this)
-            .setTitle("Custom $kind Size")
+            .setTitle(if (kind == "Photo") appText("Custom Photo Size") else appText("Custom Signature Size"))
             .setMessage("Enter the exact output dimensions in pixels.")
             .setView(panel)
             .setPositiveButton("Choose Image") { _, _ ->
@@ -5934,7 +5934,7 @@ private fun showHome() {
             original.recycle()
             AlertDialog.Builder(this)
                 .setTitle("Resize Complete")
-                .setMessage("$pendingResizeLabel saved successfully.\nSize: ${pendingResizeWidth} × ${pendingResizeHeight} px\nSaved in your device Gallery.")
+                .setMessage("${appText(if (pendingResizeLabel == "Photo") "Photo saved successfully." else "Signature saved successfully.")}\n${appText("Size")}: ${pendingResizeWidth} × ${pendingResizeHeight} px\n${appText("Saved in your device Gallery.")}")
                 .setPositiveButton("Open Image") { _, _ ->
                     startActivity(Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(Uri.parse(savedUri), "image/*")
@@ -6435,6 +6435,64 @@ private fun showHome() {
             "Calendar" to "ক্যালেন্ডার",
             "Fee tracker" to "ফি ট্র্যাকার",
             "Reminder settings" to "রিমাইন্ডার সেটিংস",
+            "Quick Access" to "দ্রুত ব্যবহার",
+            "Photo Resize" to "ছবি রিসাইজ",
+            "Signature Resize" to "স্বাক্ষর রিসাইজ",
+            "Custom Photo Size" to "ছবির নিজস্ব মাপ",
+            "Custom Signature Size" to "স্বাক্ষরের নিজস্ব মাপ",
+            "Version" to "সংস্করণ",
+            "is available." to "উপলব্ধ।",
+            "Size" to "মাপ",
+            "Photo saved successfully." to "ছবি সফলভাবে সংরক্ষণ হয়েছে।",
+            "Signature saved successfully." to "স্বাক্ষর সফলভাবে সংরক্ষণ হয়েছে।",
+            "Saved in your device Gallery." to "আপনার ডিভাইসের গ্যালারিতে সংরক্ষিত হয়েছে।",
+            "Upcoming Reminders" to "আসন্ন রিমাইন্ডার",
+            "My Profile" to "আমার প্রোফাইল",
+            "Photo & Signature" to "ছবি ও স্বাক্ষর",
+            "4. Education Information" to "৪. শিক্ষাগত তথ্য",
+            "Saved & Applications" to "সেভ করা ও আবেদনসমূহ",
+            "Job Applications" to "চাকরির আবেদন",
+            "Find Your Job 💼" to "আপনার চাকরি খুঁজুন 💼",
+            "Notice Center" to "নোটিশ সেন্টার",
+            "Teletalk Auto Fill" to "Teletalk স্বয়ংক্রিয় ফর্ম পূরণ",
+            "CV Builder" to "CV তৈরি করুন",
+            "AI Career Assistant" to "AI ক্যারিয়ার সহকারী",
+            "Ali Jobmate helps you organize job applications, track notices and prepare for your career." to "Ali Jobmate চাকরির আবেদন সাজাতে, নোটিশ ট্র্যাক করতে ও ক্যারিয়ারের প্রস্তুতি নিতে সাহায্য করে।",
+            "Keep your personal details, photo and signature ready for job applications." to "চাকরির আবেদনের জন্য ব্যক্তিগত তথ্য, ছবি ও স্বাক্ষর প্রস্তুত রাখুন।",
+            "Keep your photo and signature ready for applications." to "আবেদনের জন্য ছবি ও স্বাক্ষর প্রস্তুত রাখুন।",
+            "Manage your applications, exams and results in one place." to "আপনার আবেদন, পরীক্ষা ও ফলাফল এক জায়গায় পরিচালনা করুন।",
+            "See announced exam dates for your saved job applications. You can add or update a date at any time." to "সেভ করা চাকরির আবেদনের ঘোষিত পরীক্ষার তারিখ দেখুন। যেকোনো সময় তারিখ যোগ বা আপডেট করতে পারবেন।",
+            "No job applications yet. Add an application first." to "এখনো কোনো চাকরির আবেদন যোগ করা হয়নি। প্রথমে একটি আবেদন যোগ করুন।",
+            "No exam dates announced yet. Open Job Applications and add an exam date, or use Update Exam Date after adding one." to "এখনো পরীক্ষার তারিখ ঘোষণা হয়নি। Job Applications খুলে পরীক্ষার তারিখ যোগ করুন অথবা আবেদন যোগ করার পর Update Exam Date ব্যবহার করুন।",
+            "Track the result status of each saved job application. Update a status when a result is published." to "প্রতিটি সেভ করা চাকরির আবেদনের ফলাফলের অবস্থা ট্র্যাক করুন। ফলাফল প্রকাশ হলে অবস্থা আপডেট করুন।",
+            "Create your CV/Resume and prepare job-application photos and signatures." to "আপনার CV/Resume তৈরি করুন এবং চাকরির আবেদনের ছবি ও স্বাক্ষর প্রস্তুত করুন।",
+            "Choose a standard size or enter your own width and height in pixels." to "একটি নির্ধারিত মাপ বেছে নিন অথবা পিক্সেলে নিজের প্রস্থ ও উচ্চতা লিখুন।",
+            "Create a basic CV using your saved profile and education information." to "আপনার সংরক্ষিত প্রোফাইল ও শিক্ষাগত তথ্য দিয়ে একটি সাধারণ CV তৈরি করুন।",
+            "Notice link is unavailable" to "নোটিশের লিংক পাওয়া যাচ্ছে না",
+            "To receive exam, application deadline and job notice alerts, allow notifications for Ali Jobmate in Android Settings." to "পরীক্ষা, আবেদনের শেষ তারিখ ও চাকরির নোটিশের সতর্কতা পেতে Android Settings-এ Ali Jobmate-এর নোটিফিকেশন অনুমতি দিন।",
+            "Open Settings" to "সেটিংস খুলুন",
+            "Update Now" to "এখনই আপডেট",
+            "Delete Profile" to "প্রোফাইল মুছুন",
+            "Choose Image" to "ছবি নির্বাচন করুন",
+            "Preview Crop" to "ক্রপ প্রিভিউ",
+            "Save Image" to "ছবি সংরক্ষণ",
+            "Open Image" to "ছবি খুলুন",
+            "Share" to "শেয়ার",
+            "Later" to "পরে",
+            "Back to Edit" to "সম্পাদনায় ফিরে যান",
+            "Done" to "সম্পন্ন",
+            "Signature Crop Editor" to "স্বাক্ষর ক্রপ এডিটর",
+            "Profile Photo Crop Editor" to "প্রোফাইল ছবি ক্রপ এডিটর",
+            "Confirm Image" to "ছবি নিশ্চিত করুন",
+            "Width (pixels)" to "প্রস্থ (পিক্সেল)",
+            "Height (pixels)" to "উচ্চতা (পিক্সেল)",
+            "Standard: 300 × 300 px" to "সাধারণ: 300 × 300 px",
+            "High quality: 600 × 600 px" to "উচ্চ মান: 600 × 600 px",
+            "Standard: 300 × 80 px" to "সাধারণ: 300 × 80 px",
+            "High quality: 600 × 160 px" to "উচ্চ মান: 600 × 160 px",
+            "Custom size" to "নিজস্ব মাপ",
+            "Image resize failed." to "ছবি রিসাইজ করা যায়নি।",
+            "Could not save image." to "ছবি সংরক্ষণ করা যায়নি।",
             "Default: follow your phone's sound mode. If enabled, alerts use the phone's alarm volume. Android may still restrict sound; Do Not Disturb access may be needed." to "ডিফল্টভাবে ফোনের সাউন্ড মোড অনুসরণ করবে। চালু করলে অ্যালার্ট ফোনের অ্যালার্ম ভলিউম ব্যবহার করবে। Android সাউন্ড সীমিত করতে পারে; Do Not Disturb অনুমতি প্রয়োজন হতে পারে।",
             "Browser ↗" to "ব্রাউজার ↗",
             "Preview" to "প্রিভিউ",
