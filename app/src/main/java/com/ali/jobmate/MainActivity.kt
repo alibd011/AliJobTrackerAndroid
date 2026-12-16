@@ -4869,7 +4869,19 @@ private fun showHome() {
                         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
                         catch (_: Exception) { toast("নোটিশ লিংক খোলা যাচ্ছে না।") }
                     } else toast("Notice link is unavailable")
-                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
+                }.apply {
+                    textSize = 11f
+                    isSingleLine = true
+                    maxLines = 1
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER
+                    setPadding(dp(2), 0, dp(2), 0)
+                    minWidth = 0
+                    minimumWidth = 0
+                    minHeight = dp(42)
+                    setTextColor(Color.rgb(39, 91, 139))
+                    background = rounded(Color.rgb(225, 239, 255), 10)
+                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(6) })
                 actions.addView(button(if (obj.optString("read") == "true") "পড়া হয়েছে" else "Mark as Read") {
                     for (i in 0 until array.length()) {
                         val current = array.optJSONObject(i) ?: continue
