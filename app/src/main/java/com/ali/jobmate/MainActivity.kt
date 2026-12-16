@@ -1761,7 +1761,8 @@ private fun showHome() {
                 setOnClickListener {
                     when (rowIndex * 2 + col) {
                         0 -> showPage("Job Circulars")
-                        1, 2 -> showPage("Jobs")
+                        1 -> showPage("Saved")
+                        2 -> showPage("Jobs")
                         3 -> showPage("Exam Schedule")
                     }
                 }
@@ -4173,15 +4174,14 @@ private fun showHome() {
                     savedCirculars().optJSONObject(it)?.optString("url") == url
                 }
                 actions.addView(button(if (alreadySaved) "✓ Saved" else "☆ Save") {
-                    if (alreadySaved) {
-                        toast("এই সার্কুলারটি Saved তালিকায় আছে।")
-                    } else {
+                    if (!alreadySaved) {
                         val updated = savedCirculars()
                         updated.put(JSONObject(item.toString()).put("savedAt", System.currentTimeMillis()))
                         prefs.edit().putString("saved_jobs", updated.toString()).apply()
                         toast("সার্কুলার Saved হয়েছে।")
-                        renderFromCache()
                     }
+                    // The Save action and Navigation > Saved Jobs open the same list.
+                    showPage("Saved")
                 }.apply {
                     textSize = 11f
                     isSingleLine = true
