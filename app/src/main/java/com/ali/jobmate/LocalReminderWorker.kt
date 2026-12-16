@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 internal object LocalReminderScheduler {
     private fun workName(id: String, kind: String) = "jobmate_reminder_${id}_${kind}"
 
-    fun schedule(context: Context, applicationId: String, kind: String, title: String, rawDate: String, enabled: Boolean) {
+    fun schedule(context: Context, applicationId: String, kind: String, title: String, rawDate: String, enabled: Boolean, language: String = "bn") {
         val name = workName(applicationId, kind)
         if (!enabled) {
             WorkManager.getInstance(context).cancelUniqueWork(name)
@@ -40,7 +40,7 @@ internal object LocalReminderScheduler {
             WorkManager.getInstance(context).cancelUniqueWork(name)
             return
         }
-        val data = Data.Builder().putString("reminder_title", title).putString("reminder_kind", kind).build()
+        val data = Data.Builder().putString("reminder_title", title).putString("reminder_kind", kind).putString("app_language", language).build()
         val request = OneTimeWorkRequestBuilder<LocalReminderWorker>()
             .setInputData(data).setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .addTag("ali_jobmate_reminders").build()
@@ -52,18 +52,32 @@ internal class LocalReminderWorker(context: Context, params: WorkerParameters) :
     override fun doWork(): Result {
         val title = inputData.getString("reminder_title") ?: "Ali Jobmate"
         val kind = inputData.getString("reminder_kind") ?: "রিমাইন্ডার"
+        val language = inputData.getString("app_language") ?: "bn"
+        val english = language == "en"
+        val localizedKind = when (kind) {
+            "deadline" -> if (english) "Application deadline" else "আবেদনের শেষ তারিখ"
+            "fee" -> if (english) "Fee payment deadline" else "ফি জমার শেষ তারিখ"
+            "admit" -> if (english) "Admit card download" else "প্রবেশপত্র ডাউনলোড"
+            "exam" -> if (english) "Exam date" else "পরীক্ষার তারিখ"
+            else -> if (english) "Reminder" else "রিমাইন্ডার"
+        }
+        val localizedTitle = if (english) title
+            .replace("আবেদনের শেষ তারিখ: ", "Application deadline: ")
+            .replace("ফি জমার শেষ তারিখ: ", "Fee payment deadline: ")
+            .replace("প্রবেশপত্র ডাউনলোড: ", "Admit card download: ")
+            .replace("পরীক্ষার তারিখ: ", "Exam date: ") else title
         return try {
             val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 manager.createNotificationChannel(NotificationChannel(
-                    "ali_jobmate_reminders", "আবেদন ও পরীক্ষার রিমাইন্ডার",
+                    "ali_jobmate_reminders", if (english) "Application & exam reminders" else "আবেদন ও পরীক্ষার রিমাইন্ডার",
                     NotificationManager.IMPORTANCE_HIGH
-                ).apply { description = "Application deadline, fee, admit card and exam reminders" })
+                ).apply { description = if (english) "Application deadline, fee, admit card and exam reminders" else "আবেদন, ফি, প্রবেশপত্র ও পরীক্ষার রিমাইন্ডার" })
             }
             val notification = NotificationCompat.Builder(applicationContext, "ali_jobmate_reminders")
                 .setSmallIcon(R.drawable.ic_notification_ali_jobmate)
-                .setContentTitle("Ali Jobmate • $kind")
-                .setContentText(title).setAutoCancel(true)
+                .setContentTitle("Ali Jobmate • $localizedKind")
+                .setContentText(localizedTitle).setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH).build()
             manager.notify((title + kind).hashCode(), notification)
             Result.success()
