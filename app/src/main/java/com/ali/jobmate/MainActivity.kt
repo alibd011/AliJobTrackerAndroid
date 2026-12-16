@@ -6647,7 +6647,7 @@ private fun showHome() {
             "No circulars found in this filter. Try another filter." to "এই Filter-এ কোনো সার্কুলার পাওয়া যায়নি। অন্য Filter দিয়ে দেখুন।",
             "Closing soon" to "শেষ সময় কাছাকাছি",
             "Job circular" to "চাকরির বিজ্ঞপ্তি",
-            "Result:" to "ফলাফল:"
+            "Result:" to "ফলাফল:",
             "Search by job" to "চাকরি খুঁজুন",
             "Result" to "ফলাফল",
             "Exam Scheduled" to "পরীক্ষার তারিখ নির্ধারিত",
