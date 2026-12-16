@@ -1179,11 +1179,11 @@ val menuButton = TextView(this).apply {
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(drawerDp(18), drawerDp(24), drawerDp(14), drawerDp(18))
+            setPadding(drawerDp(16), drawerDp(20), drawerDp(12), drawerDp(16))
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(112, 65, 245), Color.rgb(83, 45, 205))
-            ).apply { cornerRadii = floatArrayOf(0f,0f,0f,0f,drawerDp(28).toFloat(),drawerDp(28).toFloat(),drawerDp(28).toFloat(),drawerDp(28).toFloat()) }
+                intArrayOf(Color.rgb(83, 66, 190), Color.rgb(57, 91, 190))
+            ).apply { cornerRadii = floatArrayOf(0f,0f,0f,0f,drawerDp(22).toFloat(),drawerDp(22).toFloat(),drawerDp(22).toFloat(),drawerDp(22).toFloat()) }
         }
         val drawerTop = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1200,18 +1200,27 @@ val menuButton = TextView(this).apply {
             if (bitmap != null) setImageBitmap(bitmap)
             else setImageResource(android.R.drawable.ic_menu_myplaces)
         }
-        drawerTop.addView(avatar, LinearLayout.LayoutParams(drawerDp(64), drawerDp(64)))
+        drawerTop.addView(avatar, LinearLayout.LayoutParams(drawerDp(52), drawerDp(52)))
         val accountInfo = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(drawerDp(12), 0, 0, 0)
+            setPadding(drawerDp(10), 0, 0, 0)
+            minimumWidth = 0
         }
         val displayName = user?.displayName?.takeIf { it.isNotBlank() }
             ?: profile().optString("name").takeIf { it.isNotBlank() }
             ?: if (loggedIn) "Ali Jobmate User" else "Welcome to Ali Jobmate"
-        accountInfo.addView(label(displayName, 17f, Color.WHITE, true))
-        accountInfo.addView(label(user?.email ?: "Sign in to sync your account", 11f, Color.rgb(239, 231, 255), false))
-        drawerTop.addView(accountInfo, LinearLayout.LayoutParams(0, -2, 1f))
+        accountInfo.addView(label(displayName, 15f, Color.WHITE, true).apply {
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        accountInfo.addView(label(user?.email ?: "Sign in to sync your account", 10f, Color.rgb(239, 231, 255), false).apply {
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        drawerTop.addView(accountInfo, LinearLayout.LayoutParams(0, drawerDp(52), 1f))
         val closeButton = TextView(this@MainActivity).apply {
             text = "×"
             textSize = 28f
@@ -1219,27 +1228,27 @@ val menuButton = TextView(this).apply {
             setTextColor(Color.WHITE)
             setOnClickListener { menuDialog?.dismiss() }
         }
-        drawerTop.addView(closeButton, LinearLayout.LayoutParams(drawerDp(36), drawerDp(42)))
+        drawerTop.addView(closeButton, LinearLayout.LayoutParams(drawerDp(32), drawerDp(42)))
         drawerHeader.addView(drawerTop)
         drawerHeader.addView(label("Ali Jobmate • Find Your Job", 12f, Color.rgb(239, 231, 255), true).apply {
-            setPadding(drawerDp(76), drawerDp(8), 0, 0)
+            setPadding(drawerDp(62), drawerDp(8), 0, 0)
         })
         drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
 
         val menuScroll = ScrollView(this@MainActivity)
         val menuList = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(10, 14, 10, 12)
+            setPadding(drawerDp(10), drawerDp(12), drawerDp(10), drawerDp(14))
         }
         menuItems.forEach { item ->
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(drawerDp(12), drawerDp(6), drawerDp(12), drawerDp(6))
-                minimumHeight = drawerDp(48)
+                setPadding(drawerDp(12), drawerDp(7), drawerDp(12), drawerDp(7))
+                minimumHeight = drawerDp(50)
                 background = rounded(
                     if (item.second == "Logout") Color.rgb(255, 245, 245)
-                    else Color.WHITE, 10
+                    else Color.rgb(247, 249, 253), 12
                 )
                 isClickable = true
                 isFocusable = true
@@ -1274,7 +1283,7 @@ val menuButton = TextView(this).apply {
             ).apply {
                 setPadding(drawerDp(12), 0, 0, 0)
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = drawerDp(4) })
+            menuList.addView(menuRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = drawerDp(6) })
 
             val selectMenuItem = {
                 menuDialog?.dismiss()
