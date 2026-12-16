@@ -3232,6 +3232,14 @@ private fun showHome() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(px(12), 0, 0, 0)
         }
+        completionColumn.addView(label("Your Profile", 15f, navy, true).apply {
+            gravity = Gravity.START
+            setPadding(0, 0, 0, px(3))
+        })
+        completionColumn.addView(label("Profile completion progress", 11f, muted, false).apply {
+            gravity = Gravity.START
+            setPadding(0, 0, 0, px(7))
+        })
         completionColumn.addView(TextView(this).apply {
             text = "${completionPercent}% Complete"
             textSize = 14f
@@ -3241,25 +3249,6 @@ private fun showHome() {
             setPadding(px(12), px(7), px(12), px(7))
             background = rounded(Color.rgb(211, 247, 228), 24)
         })
-        completionColumn.addView(label("Your Profile", 15f, navy, true).apply {
-            gravity = Gravity.START
-            setPadding(0, 0, 0, px(3))
-        })
-        completionColumn.addView(label("Profile completion progress", 11f, muted, false).apply {
-            gravity = Gravity.START
-        })
-        completionColumn.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progress = completionPercent
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 133, 245))
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(220, 232, 251))
-        }, LinearLayout.LayoutParams(-1, px(9)).apply {
-            topMargin = px(2); bottomMargin = px(7)
-        })
-        completionColumn.addView(label(
-            if (missingProfileItems.isEmpty()) "Your profile is complete" else "${missingProfileItems.size} items remaining",
-            13f, muted, false
-        ).apply { gravity = Gravity.CENTER })
         heroRow.addView(completionColumn, LinearLayout.LayoutParams(0, -2, 1f))
         profileHero.addView(heroRow)
         profileSectionCard.addView(profileHero)
