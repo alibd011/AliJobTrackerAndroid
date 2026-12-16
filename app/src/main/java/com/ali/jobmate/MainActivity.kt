@@ -1248,6 +1248,9 @@ val menuButton = TextView(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(drawerDp(12), drawerDp(14), drawerDp(12), drawerDp(12))
         }
+        menuList.addView(label("ACCOUNT & APP", 10f, Color.rgb(129, 117, 183), true).apply {
+            setPadding(drawerDp(8), 0, 0, drawerDp(8))
+        })
         menuItems.forEach { item ->
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
