@@ -244,18 +244,16 @@ class MainActivity : Activity() {
     // FIREBASE
     // --------------------------------------------------
 
-    // Keep identity numbers and credential-like fields on this device only.
+    // Profile information is synced to the signed-in owner's private Firestore document.
+    // Authentication secrets, OTPs and credential-like values remain device-only.
     private fun cloudSafeProfile(source: JSONObject): JSONObject {
-        val blocked = setOf("nid", "nationalid", "national_id", "passport", "passportnumber",
-            "passport_number", "birthregistration", "birth_registration", "pin", "otp",
-            "verificationcode", "verification_code")
+        val blocked = setOf("pin", "otp", "verificationcode", "verification_code")
         val result = JSONObject()
         val keys = source.keys()
         while (keys.hasNext()) {
             val key = keys.next()
             val normalized = key.lowercase().replace(Regex("[^a-z0-9]"), "")
-            if (normalized in blocked || normalized.contains("nid") || normalized.contains("passport") ||
-                normalized.contains("password") || normalized.contains("passcode") ||
+            if (normalized in blocked || normalized.contains("password") || normalized.contains("passcode") ||
                 normalized.contains("secret") || normalized == "otp" ||
                 normalized.contains("teletalk") && (normalized.contains("pass") || normalized.contains("credential"))) continue
             when (val value = source.opt(key)) {
@@ -3014,11 +3012,7 @@ private fun showHome() {
         addLabeledField(profileBox, "Father's Name", father)
         addLabeledField(profileBox, "Mother's Name", mother)
         addLabeledField(profileBox, "Date of Birth", dob)
-        profileBox.addView(label("2. CONTACT INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
-        addLabeledField(profileBox, "Mobile Number", mobile)
-        addLabeledField(profileBox, "Confirm Mobile Number", confirmMobile)
-        addLabeledField(profileBox, "Emergency Contact Number", emergencyContact)
-        addLabeledField(profileBox, "Email", email)
+        // Identity details are grouped with Personal Information for Teletalk forms.
         profileBox.addView(label("3. IDENTITY INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
         addLabeledField(profileBox, "NID Number", nid)
         addLabeledField(profileBox, "Birth Registration Number", birthRegistration)
@@ -3030,6 +3024,13 @@ private fun showHome() {
         addLabeledField(profileBox, "Spouse Name (if applicable)", spouseName)
         addLabeledField(profileBox, "Quota (if applicable)", quota)
         addLabeledField(profileBox, "Departmental Candidate Status", departmentalStatus)
+        uploadRow.visibility = View.VISIBLE
+        profileBox.addView(uploadRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
+        profileBox.addView(label("2. CONTACT INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
+        addLabeledField(profileBox, "Mobile Number", mobile)
+        addLabeledField(profileBox, "Confirm Mobile Number", confirmMobile)
+        addLabeledField(profileBox, "Emergency Contact Number", emergencyContact)
+        addLabeledField(profileBox, "Email", email)
         profileBox.addView(label("Present Address Details", 15f, navy, true))
         addLabeledField(profileBox, "Care Of", presentCareOf)
         addLabeledField(profileBox, "Village / Road / House / Flat", presentVillage)
@@ -3058,6 +3059,24 @@ private fun showHome() {
         addLabeledField(profileBox, "Training / Certifications", training)
         addLabeledField(profileBox, "Languages", languages)
         addLabeledField(profileBox, "Additional Experience Details", professionalExperience)
+        profileBox.addView(label("4. EDUCATION & EXPERIENCE", 16f, navy, true).apply {
+            setPadding(0, 14, 0, 8)
+        })
+        profileBox.addView(label("EDUCATION INFORMATION", 14f, navy, true).apply {
+            setPadding(0, 8, 0, 6)
+        })
+        val educationContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val educationArray = p.optJSONArray("education") ?: JSONArray()
+        for (i in 0 until educationArray.length()) {
+            educationArray.optJSONObject(i)?.let { addEducationForm(educationContainer, it) }
+        }
+        profileBox.addView(educationContainer)
+        profileBox.addView(button("+ Add Education") {
+            showEducationEditor(educationContainer, JSONObject(), -1)
+        }.apply {
+            setTextColor(Color.rgb(45, 102, 166))
+            background = rounded(Color.rgb(229, 241, 255), 12)
+        })
         var profileDetailsDialog: AlertDialog? = null
         fun openProfileEditor(section: String? = null) {
             // A View can have only one parent. Detach the shared form before placing it
@@ -3072,12 +3091,11 @@ private fun showHome() {
             }
             val personalStart = headingIndex("1. PERSONAL INFORMATION")
             val contactStart = headingIndex("2. CONTACT INFORMATION")
-            val identityStart = headingIndex("3. IDENTITY INFORMATION")
             val addressStart = headingIndex("Present Address Details")
-            val experienceStart = headingIndex("5. OTHER INFORMATION & QUALIFICATIONS")
+            val experienceStart = headingIndex("4. EDUCATION & EXPERIENCE")
             val sectionRange = when (section) {
                 "Personal Info" -> (personalStart until (contactStart.takeIf { it >= 0 } ?: children.size))
-                "Contact" -> (contactStart until (identityStart.takeIf { it >= 0 } ?: children.size))
+                "Contact" -> if (contactStart >= 0) contactStart until (addressStart.takeIf { it >= 0 } ?: children.size) else 0 until children.size
                 "Address" -> if (addressStart >= 0) addressStart until (experienceStart.takeIf { it >= 0 } ?: children.size) else 0 until children.size
                 "Experience" -> if (experienceStart >= 0) experienceStart until children.size else 0 until children.size
                 else -> 0 until children.size
@@ -3096,7 +3114,7 @@ private fun showHome() {
                 "Personal Info" -> "Personal Information"
                 "Contact" -> "Contact Details"
                 "Address" -> "Address Details"
-                "Experience" -> "Work Experience"
+                "Experience" -> "Education & Experience"
                 else -> "Edit Profile Details"
             }
             profileDetailsDialog = AlertDialog.Builder(this@MainActivity)
@@ -3111,14 +3129,6 @@ private fun showHome() {
             profileDetailsDialog?.show()
             profileDetailsDialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(90, 105, 125))
         }
-        val editProfileButton = button("✎ Edit Profile Details") {
-            openProfileEditor()
-        }.apply {
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(35, 119, 210), 14)
-            setPadding(18, 12, 18, 12)
-        }
-
         val profileSummary = verticalCard().apply {
             setPadding(16, 16, 16, 16)
             background = rounded(Color.WHITE, 20)
@@ -3269,9 +3279,6 @@ private fun showHome() {
                 topMargin = px(10)
             })
         }
-        profileHero.addView(editProfileButton, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = px(16)
-        })
         content.addView(profileHero)
 
         fun profileShortcut(icon: String, title: String, subtitle: String, tint: Int, action: () -> Unit): LinearLayout {
@@ -3303,16 +3310,12 @@ private fun showHome() {
         }
         val shortcutRows = listOf(
             listOf(
-                Triple("👤", "Personal Info", "Personal Info") to Color.rgb(0, 105, 235),
-                Triple("☎", "Contact", "Contact Details") to Color.rgb(0, 140, 75)
+                Triple("👤", "Profile", "Personal & identity details") to Color.rgb(0, 105, 235),
+                Triple("☎", "Contact", "Mobile, email & emergency") to Color.rgb(0, 140, 75)
             ),
             listOf(
-                Triple("📍", "Address", "Address Details") to Color.rgb(225, 50, 65),
-                Triple("🎓", "Education", "Education Details") to Color.rgb(93, 42, 205)
-            ),
-            listOf(
-                Triple("💼", "Experience", "Work Experience") to Color.rgb(225, 105, 0),
-                Triple("🖼", "Photo & Signature", "Photo and Signature") to Color.rgb(0, 115, 160)
+                Triple("📍", "Address", "Present & permanent address") to Color.rgb(225, 50, 65),
+                Triple("💼", "Experience", "Education & work experience") to Color.rgb(225, 105, 0)
             )
         )
         shortcutRows.forEach { rowItems ->
@@ -3321,25 +3324,10 @@ private fun showHome() {
                 val (info, tint) = item
                 val tile = profileShortcut(info.first, info.second, info.third, tint) {
                     when (info.second) {
-                        "Photo & Signature" -> {
-                            uploadRow.visibility = View.VISIBLE
-                            uploadRow.requestFocus()
-                        }
-                        "Education" -> {
-                            val educationHeading = (0 until content.childCount)
-                                .map { content.getChildAt(it) }
-                                .firstOrNull { child ->
-                                    child is TextView && child.text.toString().contains("Education Information", ignoreCase = true)
-                                }
-                            if (educationHeading != null) {
-                                var parentView: android.view.ViewParent? = content.parent
-                                while (parentView != null && parentView !is ScrollView) {
-                                    parentView = parentView.parent
-                                }
-                                (parentView as? ScrollView)?.smoothScrollTo(0, educationHeading.top)
-                            }
-                        }
-                        else -> openProfileEditor(info.second)
+                        "Profile" -> openProfileEditor("Personal Info")
+                        "Contact" -> openProfileEditor("Contact")
+                        "Address" -> openProfileEditor("Address")
+                        "Experience" -> openProfileEditor("Experience")
                     }
                 }
                 row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
@@ -3360,11 +3348,9 @@ private fun showHome() {
             reminder.addView(label(reminderText, 13f, navy, false).apply { setPadding(0, px(8), 0, 0) })
             content.addView(reminder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
         }
-        content.addView(uploadRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
-
         val hasProfileDetails = summaryFields.any { p.optString(it.second).isNotBlank() }
         if (!hasProfileDetails) {
-            profileSummary.addView(label("No profile details added yet. Tap Edit Profile Details to get started.", 13f, muted, false))
+            profileSummary.addView(label("Add your details using the four sections above.", 13f, muted, false))
         } else {
             summaryFields.forEach { (caption, key) ->
                 val value = p.optString(key)
@@ -3377,21 +3363,6 @@ private fun showHome() {
             }
         }
         content.addView(profileSummary)
-
-        heading("4. Education Information")
-        val educationContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(educationContainer)
-        val educationArray = p.optJSONArray("education") ?: JSONArray()
-        for (i in 0 until educationArray.length()) {
-            val obj = educationArray.optJSONObject(i) ?: continue
-            addEducationForm(educationContainer, obj)
-        }
-        content.addView(button("+ Add Education") {
-            showEducationEditor(educationContainer, JSONObject(), -1)
-        }.apply {
-            setTextColor(Color.rgb(45, 102, 166))
-            background = rounded(Color.rgb(229, 241, 255), 12)
-        })
 
         val saveProfileButton = button("Save") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
@@ -3861,8 +3832,12 @@ private fun showHome() {
                 else education.put(record)
                 p.put("education", education)
                 saveProfile(p)
+                container.removeAllViews()
+                val latestEducation = profile().optJSONArray("education") ?: JSONArray()
+                for (i in 0 until latestEducation.length()) {
+                    latestEducation.optJSONObject(i)?.let { addEducationForm(container, it) }
+                }
                 dialog.dismiss()
-                showPage("Profile")
                 toast("Education details saved")
             }
         }
