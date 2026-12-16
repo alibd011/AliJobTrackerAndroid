@@ -62,6 +62,7 @@ class MainActivity : Activity() {
 
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
+    private var sharedCircularListener: com.google.firebase.firestore.ListenerRegistration? = null
 
     private val googleSignInRequestCode = 9001
     private val googleDeleteReauthRequestCode = 9002
@@ -498,6 +499,10 @@ override fun onCreate(savedInstanceState: Bundle?) {
     if (!prefs.getBoolean("remember_me", true)) {
         auth.signOut()
     }
+    // Subscribe immediately so the shared catalogue is cached as soon as the app opens.
+    startSharedCircularListener()
+    // Collect official websites in the background while the cached Firebase feed loads.
+    refreshCircularCacheIfDue(force = true)
 
     createNotificationChannel()
 
@@ -1096,6 +1101,7 @@ private fun authField(icon: String, hintText: String): EditText {
             }
         }
         currentPage = page
+        if (::auth.isInitialized && auth.currentUser != null) startSharedCircularListener()
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -4933,6 +4939,38 @@ private fun showHome() {
         }
     }
 
+    private fun startSharedCircularListener() {
+        if (auth.currentUser == null || sharedCircularListener != null) return
+        sharedCircularListener = db.collection("public_job_circulars")
+            .orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .limit(200)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    android.util.Log.w("AliJobTracker", "Live shared circular listener failed", error)
+                    return@addSnapshotListener
+                }
+                if (snapshot == null) return@addSnapshotListener
+                val shared = JSONArray()
+                snapshot.documents.forEach { doc ->
+                    val item = JSONObject()
+                    (doc.data ?: return@forEach).forEach { (key, value) -> item.put(key, value) }
+                    shared.put(item)
+                }
+                val local = try {
+                    JSONArray(prefs.getString("job_circulars_cache", "[]"))
+                } catch (_: Exception) { JSONArray() }
+                // Keep locally collected private posts while refreshing shared records.
+                val merged = mergeCircularArrays(shared, local)
+                prefs.edit().putString("job_circulars_cache", merged.toString()).apply()
+                if (currentPage == "Job Circulars" || currentPage == "Home") {
+                    val pageToRefresh = currentPage
+                    runOnUiThread {
+                        if (currentPage == pageToRefresh) showPage(pageToRefresh)
+                    }
+                }
+            }
+    }
+
     private fun loadSharedCirculars(onComplete: (() -> Unit)? = null) {
         db.collection("public_job_circulars")
             .orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
@@ -4944,8 +4982,8 @@ private fun showHome() {
                     (doc.data ?: return@forEach).forEach { (key, value) -> item.put(key, value) }
                     shared.put(item)
                 }
+                val local = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
                 if (shared.length() > 0) {
-                    val local = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
                     prefs.edit().putString("job_circulars_cache", mergeCircularArrays(shared, local).toString()).apply()
                 }
                 onComplete?.invoke()
@@ -4955,52 +4993,70 @@ private fun showHome() {
             }
     }
 
+    private fun isSharedCircularEligible(item: JSONObject): Boolean {
+        val title = item.optString("title").trim()
+        val url = item.optString("url").trim()
+        val category = JobCircularFilters.categoryOf(item)
+        val status = item.optString("applicationStatus", "live")
+        val deadline = item.optString("applyDeadline")
+        val startDate = item.optString("applyStartDate")
+        val allowedCategories = setOf("সরকারি", "স্বায়ত্তশাসিত", "আধা সরকারি", "ব্যাংক")
+        if (title.length !in 4..300 || url.length !in 1..2048 ||
+            category !in allowedCategories || status !in setOf("live", "upcoming")) return false
+        val trustedDomains = setOf(
+            "teletalk.com.bd", "jobsbangladesh.gov.bd", "bpsc.gov.bd",
+            "ntrca.gov.bd", "dpe.gov.bd", "bjsc.gov.bd", "bb.org.bd",
+            "bcc.gov.bd", "bankasia-bd.com", "pubalibangla.com",
+            "citybankplc.com", "bracbank.com", "ucb.com.bd"
+        )
+        val trustedUrl = try {
+            val parsed = URL(url)
+            parsed.protocol.equals("https", true) &&
+                trustedDomains.any { parsed.host.equals(it, true) || parsed.host.lowercase(Locale.ROOT).endsWith(".$it") }
+        } catch (_: Exception) { false }
+        if (!trustedUrl) return false
+        val deadlineValid = isApplicationDeadlineActive(deadline)
+        val futureOpening = parseCircularDate(startDate)?.after(Date()) == true &&
+            parseCircularDate(deadline)?.after(parseCircularDate(startDate)) == true
+        return deadlineValid || futureOpening
+    }
+
     private fun publishCircularsToFirebase(circulars: JSONArray) {
         if (circulars.length() == 0) return
         val user = auth.currentUser ?: return
-        user.getIdToken(false).addOnSuccessListener tokenResult@{ tokenResult ->
-            if (tokenResult.claims["admin"] != true) {
-                android.util.Log.i("AliJobTracker", "Public circular publishing is restricted to Firebase admin accounts.")
-                return@tokenResult
-            }
-            val eligible = (0 until circulars.length()).mapNotNull { circulars.optJSONObject(it) }
-                .filter { JobCircularFilters.categoryOf(it) != "বেসরকারি" }
-            if (eligible.isEmpty()) return@tokenResult
+        if (user.isAnonymous) return
 
-            val collection = db.collection("public_job_circulars")
-            val batch = db.batch()
-            val now = System.currentTimeMillis()
-            for (item in eligible.take(200)) {
-                val category = JobCircularFilters.categoryOf(item)
-                val data = hashMapOf<String, Any>(
-                    "source" to item.optString("source"),
-                    "category" to category,
-                    "title" to item.optString("title"),
-                    "publishedDate" to item.optString("publishedDate"),
-                    "applyStartDate" to item.optString("applyStartDate"),
-                    "applyDeadline" to item.optString("applyDeadline"),
-                    "applicationStatus" to item.optString("applicationStatus", "live"),
-                    "details" to item.optString("details"),
-                    "url" to item.optString("url"),
-                    "collectedAt" to now
-                )
-                batch.set(collection.document(circularDocumentId(item)), data, com.google.firebase.firestore.SetOptions.merge())
+        val collection = db.collection("public_job_circulars")
+        val eligible = (0 until circulars.length())
+            .mapNotNull { circulars.optJSONObject(it) }
+            .filter { isSharedCircularEligible(it) }
+            .take(100)
+
+        // Any signed-in user may contribute a new validated record. A transaction
+        // checks for an existing URL-derived document first, so ordinary users can
+        // never overwrite an existing shared circular.
+        eligible.forEach { item ->
+            val data = hashMapOf<String, Any>(
+                "source" to item.optString("source").take(100),
+                "category" to JobCircularFilters.categoryOf(item),
+                "title" to item.optString("title").trim().take(300),
+                "publishedDate" to item.optString("publishedDate").take(80),
+                "applyStartDate" to item.optString("applyStartDate").take(80),
+                "applyDeadline" to item.optString("applyDeadline").take(80),
+                "applicationStatus" to item.optString("applicationStatus", "live"),
+                "details" to item.optString("details").take(500),
+                "url" to item.optString("url").trim(),
+                "collectedAt" to System.currentTimeMillis()
+            )
+            val reference = collection.document(circularDocumentId(item))
+            db.runTransaction { transaction ->
+                val existing = transaction.get(reference)
+                if (!existing.exists()) transaction.set(reference, data)
+                null
+            }.addOnFailureListener {
+                android.util.Log.w("AliJobTracker", "Shared circular contribution failed", it)
             }
-            batch.commit().addOnSuccessListener {
-                collection.orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                    .get().addOnSuccessListener { snapshot ->
-                        val keepIds = snapshot.documents
-                            .filter { isApplicationDeadlineActive(it.getString("applyDeadline").orEmpty()) }
-                            .take(200).map { it.id }.toSet()
-                        val remove = snapshot.documents.filter { it.id !in keepIds }
-                        remove.chunked(450).forEach { chunk ->
-                            val prune = db.batch()
-                            chunk.forEach { prune.delete(it.reference) }
-                            prune.commit()
-                        }
-                    }
-            }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Firebase circular upload failed", it) }
-        }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Could not verify circular publisher role", it) }
+        }
     }
 
     private fun refreshCircularCacheIfDue(force: Boolean = false) {
@@ -5009,6 +5065,8 @@ private fun showHome() {
         Thread {
             val fresh = fetchLatestJobCirculars()
             if (fresh.length() > 0) {
+                // Every signed-in user who discovers an eligible official circular contributes it.
+                publishCircularsToFirebase(fresh)
                 val previous = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
                 val merged = mergeCircularArrays(previous, fresh)
                 prefs.edit().putString("job_circulars_cache", merged.toString())
@@ -5020,7 +5078,7 @@ private fun showHome() {
                 android.util.Log.w("AliJobTracker", "Circular refresh returned 0 items; keeping saved cache")
             }
             runOnUiThread {
-                if (currentPage == "Job Circulars") showPage("Job Circulars")
+                if (currentPage == "Job Circulars" || currentPage == "Home") showPage(currentPage)
             }
         }.start()
     }
@@ -7537,6 +7595,12 @@ private fun showHome() {
     // --------------------------------------------------
     // BACK BUTTON
     // --------------------------------------------------
+
+    override fun onDestroy() {
+        sharedCircularListener?.remove()
+        sharedCircularListener = null
+        super.onDestroy()
+    }
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
