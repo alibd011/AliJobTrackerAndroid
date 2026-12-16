@@ -4727,7 +4727,7 @@ private fun showHome() {
                                 } catch (_: Exception) { raw })
                             }
                         }
-                        Regex("""https?://[^\\s"'<>]+""").findAll(rowText)
+                        Regex("""https?://[^\s"'<>]+""").findAll(rowText)
                             .forEach { add(it.value.trimEnd('.', ',', ')', ']')) }
                     }
                     val link = linkCandidates.map { it.trim() }
