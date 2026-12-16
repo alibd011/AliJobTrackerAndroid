@@ -4667,7 +4667,7 @@ private fun showHome() {
                 .get()
 
             val dateToken = Regex(
-                """(?i)(?:\d{1,2}[-/. ]+[A-Za-z]{3,9}[-/. ]+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|[০-৯]{1,4}[-/. ]+[০-৯]{1,2}[-/. ]+[০-৯]{2,4})"""
+                """(?i)(?:\d{1,2}[-/. ]+[\p{L}]{3,12}[-/. ]+\d{4}|\d{1,2}\s+[\p{L}]{3,12}\s+\d{4}|[\p{L}]{3,12}\s+\d{1,2},?\s+\d{4}|\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|[০-৯]{1,4}[-/. ]+[০-৯]{1,2}[-/. ]+[০-৯]{2,4})"""
             )
             var scannedRows = 0
             var liveRows = 0
@@ -4699,28 +4699,45 @@ private fun showHome() {
                     scannedRows++
                     val texts = cells.map { it.text().replace(Regex("\\s+"), " ").trim() }
                     val statusIndex = texts.indexOfFirst { value ->
-                        Regex("""(?i)^(live|running|open|চলমান)$""").matches(value)
+                        Regex("""(?i)\b(live|running|open|active)\b|চলমান|আবেদন\s*চলছে""").containsMatchIn(value)
                     }
-                    if (statusIndex < 0) continue
+                    val rowText = row.text().replace(Regex("\\s+"), " ").trim()
+                    val hasLiveStatus = statusIndex >= 0 ||
+                        Regex("""(?i)\b(live|running|open|active)\b|চলমান|আবেদন\s*চলছে""").containsMatchIn(rowText)
+                    if (!hasLiveStatus) continue
                     liveRows++
 
-                    val dates = texts.mapNotNull { value ->
+                    val dates = (texts + rowText).mapNotNull { value ->
                         val token = dateToken.find(value)?.value ?: return@mapNotNull null
                         val parsed = parseCircularDate(token) ?: return@mapNotNull null
                         token to parsed
-                    }.sortedBy { it.second.time }
+                    }.distinctBy { it.second.time }.sortedBy { it.second.time }
 
                     val startDate = texts.getOrNull(startIndex)?.takeIf { parseCircularDate(it) != null }
                         ?: dates.firstOrNull()?.first.orEmpty()
                     val endDate = texts.getOrNull(endIndex)?.takeIf { parseCircularDate(it) != null }
                         ?: dates.lastOrNull()?.first.orEmpty()
 
-                    val link = row.select("a[href]").map { it.absUrl("href").trim() }
+                    val linkCandidates = buildList {
+                        row.select("a[href], [data-href], [data-url]").forEach { element ->
+                            listOf("href", "data-href", "data-url").forEach { attribute ->
+                                val raw = element.attr(attribute).trim()
+                                if (raw.isNotBlank()) add(if (raw.startsWith("http", true)) raw else try {
+                                    URL(URL(element.baseUri()), raw).toString()
+                                } catch (_: Exception) { raw })
+                            }
+                        }
+                        Regex("""https?://[^\s"'<>]+""").findAll(rowText)
+                            .forEach { add(it.value.trimEnd('.', ',', ')', ']')) }
+                    }
+                    val link = linkCandidates.map { it.trim() }
                         .firstOrNull { candidate ->
                             try {
-                                val host = URL(candidate).host.lowercase(Locale.ROOT)
-                                host != "vas.teletalk.com.bd" &&
-                                    (host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd"))
+                                val parsed = URL(candidate)
+                                val host = parsed.host.lowercase(Locale.ROOT)
+                                (host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd")) &&
+                                    host != "vas.teletalk.com.bd" &&
+                                    parsed.protocol in setOf("http", "https")
                             } catch (_: Exception) { false }
                         }.orEmpty()
 
@@ -4732,18 +4749,18 @@ private fun showHome() {
                         return true
                     }
 
+                    val beforeStatus = texts.indices
+                        .filter { statusIndex < 0 || it < statusIndex }
+                        .map { texts[it] }
                     val organization = texts.getOrNull(orgIndex)?.takeIf { usableName(it) }
-                        ?: texts.indices.filter { it < statusIndex }
-                            .map { texts[it] }
-                            .firstOrNull { usableName(it) }
-                            .orEmpty()
+                        ?: beforeStatus.firstOrNull { usableName(it) }
+                        ?: row.select("a").firstOrNull()?.text()?.takeIf { usableName(it) }
+                        .orEmpty()
                     val shortName = texts.getOrNull(shortIndex)?.takeIf { usableName(it) }
-                        ?: texts.indices.filter { it < statusIndex }
-                            .map { texts[it] }
-                            .firstOrNull { it != organization && usableName(it) }
-                            .orEmpty()
+                        ?: beforeStatus.firstOrNull { it != organization && usableName(it) }
+                        .orEmpty()
 
-                    if (organization.isBlank() || endDate.isBlank() || link.isBlank()) {
+                    if (endDate.isBlank() || link.isBlank()) {
                         rejectedRows++
                         android.util.Log.w(
                             "AliJobTracker",
@@ -4752,7 +4769,12 @@ private fun showHome() {
                         continue
                     }
 
-                    val title = if (shortName.isNotBlank()) "$organization ($shortName)" else organization
+                    val title = when {
+                        organization.isNotBlank() && shortName.isNotBlank() -> "$organization ($shortName)"
+                        organization.isNotBlank() -> organization
+                        else -> row.select("a").firstOrNull()?.text()?.takeIf { it.length >= 4 }
+                            ?: "Teletalk Live Circular"
+                    }
                     val before = collected.size
                     add(
                         "Teletalk Live Application",
@@ -4802,13 +4824,28 @@ private fun showHome() {
                     .maxBodySize(4 * 1024 * 1024)
                     .get()
 
-                val jobLinks = doc.select("a[href*='/jobs/government/']")
-                    .map { it to it.absUrl("href").substringBefore("?") }
-                    .filter { (_, href) -> Regex("""/jobs/government/\d+/?$""").containsMatchIn(href) }
+                val jobLinks = doc.select("a[href]")
+                    .map { it to it.absUrl("href").substringBefore("#").substringBefore("?").trimEnd('/') }
+                    .filter { (_, href) ->
+                        try {
+                            val parsed = URL(href)
+                            val path = parsed.path.lowercase(Locale.ROOT)
+                            (parsed.host.equals("alljobs.teletalk.com.bd", true) ||
+                                parsed.host.equals("teletalk.com.bd", true) ||
+                                parsed.host.lowercase(Locale.ROOT).endsWith(".teletalk.com.bd")) &&
+                                path.contains("job") &&
+                                Regex("""/\d{3,}(?:/|$)""").containsMatchIn(path)
+                        } catch (_: Exception) { false }
+                    }
                     .distinctBy { it.second }
 
+                android.util.Log.i("AliJobTracker", "AllJobs page=$page links=${jobLinks.size} title='${doc.title()}'")
                 if (jobLinks.isEmpty()) {
-                    if (page == 1) android.util.Log.w("AliJobTracker", "AllJobs live listing returned no job detail links")
+                    if (page == 1) {
+                        val sampleLinks = doc.select("a[href]").map { it.absUrl("href") }
+                            .filter { it.contains("job", true) }.take(12)
+                        android.util.Log.w("AliJobTracker", "AllJobs listing has no recognized job links; samples=$sampleLinks; htmlLength=${doc.html().length}")
+                    }
                     break
                 }
 
@@ -4886,7 +4923,7 @@ private fun showHome() {
         val teletalkOnly = collected.filter { isTeletalkCircular(it) }
         android.util.Log.i(
             "AliJobTracker",
-            "Teletalk-only feed: accepted=${teletalkOnly.size}; other sources skipped"
+            "Teletalk-only feed: totalCollected=${collected.size}, accepted=${teletalkOnly.size}; other sources skipped"
         )
         return JSONArray().also { result -> teletalkOnly.forEach { result.put(it) } }
 
