@@ -1786,28 +1786,31 @@ private fun showHome() {
             .firstOrNull { it.isNotBlank() }
             ?: "চাকরির শিরোনাম পাওয়া যায়নি"
         line.addView(label(circularTitle, 14f, ink, false).apply {
-            maxLines = 3
+            maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
-        val applyButton = button("Details &\nApply ↗") {
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        val applyButton = button("Details & Apply ↗") {
             openCircularDetails(item, "Home")
         }.apply {
-            textSize = 11f
+            textSize = 10f
+            isSingleLine = true
+            maxLines = 1
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            setPadding(dp(2), 0, dp(2), 0)
             minWidth = 0
             minimumWidth = 0
-            minHeight = dp(46)
+            minHeight = dp(42)
             setTextColor(Color.rgb(39, 91, 139))
             background = rounded(Color.rgb(225, 239, 255), 11)
         }
-        line.addView(applyButton, LinearLayout.LayoutParams(dp(112), dp(46)))
+        line.addView(applyButton, LinearLayout.LayoutParams(dp(108), dp(42)))
         card.addView(line)
-        val organization = listOf("organization", "company", "department", "employer", "source")
-            .map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() }
-        if (!organization.isNullOrBlank()) {
-            card.addView(label("প্রতিষ্ঠান: $organization", 11f, muted, false))
-        }
-        card.addView(label("অবস্থা: চলমান", 11f, teal, true))
-        card.addView(label("আবেদনের শেষ তারিখ: $deadline", 11f, muted, false))
+        card.addView(label("অবস্থা: চলমান  •  শেষ তারিখ: $deadline", 11f, teal, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(5), 0, 0)
+        })
         latestContainer.addView(card)
         shown++
     }
@@ -4137,11 +4140,18 @@ private fun showHome() {
                 actions.addView(button("Details & Apply ↗") {
                     openCircularDetails(item, "Job Circulars")
                 }.apply {
-                    textSize = 12f
+                    textSize = 11f
+                    isSingleLine = true
+                    maxLines = 1
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER
+                    setPadding(dp(2), 0, dp(2), 0)
+                    minWidth = 0
+                    minimumWidth = 0
                     minHeight = dp(42)
                     setTextColor(Color.rgb(39, 91, 139))
                     background = rounded(Color.rgb(225, 239, 255), 10)
-                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) }
                 })
                 val alreadySaved = (0 until savedCirculars().length()).any {
                     savedCirculars().optJSONObject(it)?.optString("url") == url
@@ -4157,11 +4167,18 @@ private fun showHome() {
                         renderFromCache()
                     }
                 }.apply {
-                    textSize = 12f
+                    textSize = 11f
+                    isSingleLine = true
+                    maxLines = 1
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER
+                    setPadding(dp(2), 0, dp(2), 0)
+                    minWidth = 0
+                    minimumWidth = 0
                     minHeight = dp(42)
                     setTextColor(Color.rgb(36, 98, 174))
                     background = rounded(Color.rgb(239, 246, 255), 10)
-                    layoutParams = LinearLayout.LayoutParams(0, -2, 0.85f)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(42), 0.85f)
                 })
                 card.addView(actions)
                 listContainer.addView(card)
