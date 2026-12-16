@@ -1696,7 +1696,9 @@ private fun showHome() {
         else -> "Good Night 👋"
     }
     val welcome = verticalCard().apply {
-        setPadding(dp(18), dp(18), dp(18), dp(18))
+        layoutParams = LinearLayout.LayoutParams(-1, dp(112))
+        setPadding(dp(18), dp(12), dp(18), dp(12))
+        gravity = Gravity.CENTER_VERTICAL
         background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(Color.rgb(16, 27, 53), Color.rgb(29, 51, 85))
@@ -1706,10 +1708,21 @@ private fun showHome() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    val welcomeText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    val greetingView = label("Welcome 👋", 21f, white, true)
-    welcomeText.addView(greetingView)
-    welcomeText.addView(label("Find • Apply • Track", 12f, Color.rgb(190, 205, 231), false))
+    val welcomeText = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    val greetingView = label("Welcome 👋", 19f, white, true).apply {
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        includeFontPadding = false
+    }
+    welcomeText.addView(greetingView, LinearLayout.LayoutParams(-1, dp(26)))
+    welcomeText.addView(label("Find • Apply • Track", 12f, Color.rgb(190, 205, 231), false).apply {
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        includeFontPadding = false
+    }, LinearLayout.LayoutParams(-1, dp(19)))
     Handler(Looper.getMainLooper()).postDelayed({
         if (currentPage == "Home" && greetingView.isAttachedToWindow) {
             greetingView.animate().alpha(0f).setDuration(250).withEndAction {
@@ -1719,7 +1732,11 @@ private fun showHome() {
         }
     }, 2500)
     val name = p.optString("name").trim()
-    if (name.isNotBlank()) welcomeText.addView(label(name, 14f, white, true))
+    if (name.isNotBlank()) welcomeText.addView(label(name, 13f, white, true).apply {
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        includeFontPadding = false
+    }, LinearLayout.LayoutParams(-1, dp(19)))
     welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
 
     val avatarSize = dp(54)
