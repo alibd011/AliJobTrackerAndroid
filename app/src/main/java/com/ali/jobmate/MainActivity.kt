@@ -3643,24 +3643,7 @@ private fun showHome() {
         summary.addView(summaryRow)
         content.addView(summary)
 
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun styleTab(v: TextView, active: Boolean) {
-            v.setTextColor(if (active) Color.rgb(43, 91, 72) else Color.rgb(76, 91, 105))
-            v.background = rounded(if (active) Color.rgb(222, 239, 230) else Color.rgb(242, 245, 247), 14)
-            v.elevation = if (active) 1.5f else 0f
-        }
-        val savedTab = button(appText("Saved Jobs") + "  (" + saved.length() + ")") {}.apply {
-            setTextColor(Color.rgb(43, 91, 72)); background = rounded(Color.rgb(222, 239, 230), 14)
-            minHeight = (48 * resources.displayMetrics.density).toInt()
-        }
-        val appliedTab = button(appText("My Applications") + "  (" + apps.length() + ")") {}.apply {
-            setTextColor(Color.rgb(76, 91, 105)); background = rounded(Color.rgb(242, 245, 247), 14)
-            minHeight = (48 * resources.displayMetrics.density).toInt()
-        }
-        var selected = savedInitialTab
-        savedInitialTab = "saved"
+        lateinit var addApplicationButton: Button
         fun render() {
             savedList.visibility = if (selected == "saved") View.VISIBLE else View.GONE
             appList.visibility = if (selected == "applied") View.VISIBLE else View.GONE
@@ -3668,6 +3651,7 @@ private fun showHome() {
             savedTab.textSize = 12f
             appliedTab.textSize = 12f
             styleTab(appliedTab, selected == "applied")
+            addApplicationButton.visibility = if (selected == "applied") View.VISIBLE else View.GONE
         }
         savedTab.setOnClickListener { selected = "saved"; render() }
         appliedTab.setOnClickListener { selected = "applied"; render() }
@@ -3676,6 +3660,11 @@ private fun showHome() {
         content.addView(tabs)
         content.addView(savedList)
         content.addView(appList)
+        addApplicationButton = button("+ Add Application") { showPage("Jobs"); showAddJob() }.apply {
+            setTextColor(Color.rgb(54, 82, 100)); background = rounded(Color.rgb(232, 239, 242), 12)
+            textSize = 13f
+        }
+        content.addView(addApplicationButton)
 
         if (saved.length() == 0) {
             savedList.addView(label("এখনো কোনো সার্কুলার Save করা হয়নি। Jobs থেকে ☆ Save Circular চাপুন।", 13f, muted, false).apply { setPadding(8, 20, 8, 20) })
@@ -3769,13 +3758,9 @@ private fun showHome() {
             }
         }
         render()
-        content.addView(button("+ Add Application") { showPage("Jobs"); showAddJob() }.apply {
-            setTextColor(Color.rgb(54, 82, 100)); background = rounded(Color.rgb(232, 239, 242), 12)
-            textSize = 13f
-        })
     }
 
-    private fun showJobs() {
+    private fun showJobs() {    private fun showJobs() {
         heading("Job Applications")
         paragraph("Manage your applications, exams and results in one place.")
         val array = applications()
