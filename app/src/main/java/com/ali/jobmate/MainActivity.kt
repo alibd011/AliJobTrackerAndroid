@@ -289,41 +289,41 @@ class MainActivity : Activity() {
             .addOnFailureListener { toast("প্রোফাইল ক্লাউডে সেভ হয়নি। ফোনে এনক্রিপ্টেড কপি আছে।") }
     }
 
-    // Compressed images are stored in separate Firestore documents (Spark plan).
-    private fun uploadProfileImageToCloud(uri: Uri, isSignature: Boolean) {
+    // Profile media is normalized before both local save and Firestore sync.
+    private fun compressProfileImage(bitmap: Bitmap, isSignature: Boolean): ByteArray {
+        val targetBytes = if (isSignature) 50 * 1024 else 100 * 1024
+        var quality = 92
+        while (quality >= 5) {
+            val stream = java.io.ByteArrayOutputStream()
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)) {
+                throw IllegalStateException("Could not compress image.")
+            }
+            val bytes = stream.toByteArray()
+            if (bytes.size < targetBytes) return bytes
+            quality -= 5
+        }
+        throw IllegalStateException(
+            if (isSignature) "Signature could not be reduced below 50 KB. Please use a simpler signature image."
+            else "Photo could not be reduced below 100 KB. Please choose another photo."
+        )
+    }
+
+    // Stored in separate Firestore documents, already normalized to exact Teletalk dimensions.
+    private fun uploadProfileImageToCloud(bytes: ByteArray, isSignature: Boolean) {
         val user = auth.currentUser ?: return
         if (user.isAnonymous) return
-        try {
-            val original = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                ?: throw IllegalStateException("Could not read selected image.")
-            val maxSide = if (isSignature) 640 else 512
-            val scale = minOf(1f, maxSide.toFloat() / maxOf(original.width, original.height).toFloat())
-            val scaled = if (scale < 1f) Bitmap.createScaledBitmap(original,
-                (original.width * scale).toInt().coerceAtLeast(1),
-                (original.height * scale).toInt().coerceAtLeast(1), true) else original
-            var quality = 78
-            var bytes: ByteArray
-            do {
-                val stream = java.io.ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, quality, stream)
-                bytes = stream.toByteArray()
-                quality -= 8
-            } while (bytes.size > 280 * 1024 && quality >= 38)
-            if (scaled !== original) scaled.recycle()
-            if (original !== scaled) original.recycle()
-            if (bytes.size > 300 * 1024) {
-                toast("Image too large. Choose a smaller image.")
-                return
-            }
-            val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-            val docName = if (isSignature) "media_signature" else "media_photo"
-            db.collection("users").document(user.uid).collection("private").document(docName)
-                .set(mapOf("imageBase64" to encoded, "updatedAt" to System.currentTimeMillis()))
-                .addOnSuccessListener { toast(if (isSignature) "Signature synced to your account" else "Photo synced to your account") }
-                .addOnFailureListener { toast("Cloud sync unavailable. Image remains on this phone.") }
-        } catch (_: Exception) {
-            toast("Could not prepare image for cloud sync. Local image is saved.")
-        }
+        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val docName = if (isSignature) "media_signature" else "media_photo"
+        db.collection("users").document(user.uid).collection("private").document(docName)
+            .set(mapOf(
+                "imageBase64" to encoded,
+                "width" to 300,
+                "height" to if (isSignature) 80 else 300,
+                "sizeBytes" to bytes.size,
+                "updatedAt" to System.currentTimeMillis()
+            ))
+            .addOnSuccessListener { toast(if (isSignature) "Signature synced to your account" else "Photo synced to your account") }
+            .addOnFailureListener { toast("Cloud sync unavailable. Image remains on this phone.") }
     }
 
     private fun syncProfileImagesFromCloud(onComplete: (() -> Unit)? = null) {
@@ -5971,24 +5971,55 @@ private fun showHome() {
     private fun px(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun saveProfileImageBitmap(bitmap: Bitmap, isSignature: Boolean) {
-        val prefix = if (isSignature) "SIGNATURE_300x80" else "PHOTO_300x300"
-        val outputName = "ALI_JOBMATE_" + prefix + "_" + System.currentTimeMillis() + ".jpg"
-        val savedUriString = MediaStore.Images.Media.insertImage(
-            contentResolver, bitmap, outputName, "Ali Jobmate " + prefix
-        ) ?: throw IllegalStateException("Could not save selected image.")
-        val savedUri = Uri.parse(savedUriString)
-        val updatedProfile = profile()
-        if (isSignature) {
-            prefs.edit().putString("signature_uri_local", savedUriString).apply()
-            updatedProfile.put("signatureUri", savedUriString)
-        } else {
-            prefs.edit().putString("profile_picture_uri_local", savedUriString).apply()
-            updatedProfile.put("profilePictureUri", savedUriString)
+        val targetWidth = 300
+        val targetHeight = if (isSignature) 80 else 300
+        val normalized = if (bitmap.width == targetWidth && bitmap.height == targetHeight) bitmap
+            else Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
+        try {
+            val bytes = compressProfileImage(normalized, isSignature)
+            val prefix = if (isSignature) "SIGNATURE_300x80" else "PHOTO_300x300"
+            val outputName = "ALI_JOBMATE_" + prefix + "_" + System.currentTimeMillis() + ".jpg"
+            val values = android.content.ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, outputName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                if (Build.VERSION.SDK_INT >= 29) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Ali Jobmate")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val savedUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create image file.")
+            try {
+                contentResolver.openOutputStream(savedUri)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("Could not write image file.")
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val ready = android.content.ContentValues().apply {
+                        put(MediaStore.Images.Media.IS_PENDING, 0)
+                    }
+                    contentResolver.update(savedUri, ready, null, null)
+                }
+            } catch (e: Exception) {
+                contentResolver.delete(savedUri, null, null)
+                throw e
+            }
+            val savedUriString = savedUri.toString()
+            val updatedProfile = profile()
+            if (isSignature) {
+                prefs.edit().putString("signature_uri_local", savedUriString).apply()
+                updatedProfile.put("signatureUri", savedUriString)
+            } else {
+                prefs.edit().putString("profile_picture_uri_local", savedUriString).apply()
+                updatedProfile.put("profilePictureUri", savedUriString)
+            }
+            saveProfile(updatedProfile)
+            uploadProfileImageToCloud(bytes, isSignature)
+            val sizeKb = (bytes.size + 1023) / 1024
+            toast(if (isSignature) "Signature saved: 300 × 80 px • ${sizeKb} KB / 50 KB"
+                else "Photo saved: 300 × 300 px • ${sizeKb} KB / 100 KB")
+            showPage("Profile")
+        } finally {
+            if (normalized !== bitmap && !normalized.isRecycled) normalized.recycle()
         }
-        saveProfile(updatedProfile)
-        uploadProfileImageToCloud(savedUri, isSignature)
-        toast(if (isSignature) "Signature saved (300 × 80 px)" else "Profile photo saved (300 × 300 px)")
-        showPage("Profile")
     }
 
     private fun showImageCropEditor(source: Bitmap, isSignature: Boolean) {
@@ -6223,15 +6254,8 @@ private fun showHome() {
                 val isSignature = requestCode == 704
                 val targetWidth = 300
                 val targetHeight = if (isSignature) 80 else 300
-                if (original.width == targetWidth && original.height == targetHeight) {
-                    try {
-                        saveProfileImageBitmap(original, isSignature)
-                    } finally {
-                        if (!original.isRecycled) original.recycle()
-                    }
-                } else {
-                    showImageCropEditor(original, isSignature)
-                }
+                // Always open the editor so the user can review and adjust before upload.
+                showImageCropEditor(original, isSignature)
             } catch (e: Exception) { toast(e.message ?: "Could not open selected image.") }
             return
         }
