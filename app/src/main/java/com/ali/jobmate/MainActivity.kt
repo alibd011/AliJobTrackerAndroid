@@ -1333,9 +1333,9 @@ val menuButton = TextView(this).apply {
         val updateRow = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(drawerDp(12), drawerDp(6), drawerDp(12), drawerDp(6))
-            minimumHeight = drawerDp(48)
-            background = rounded(Color.rgb(235, 243, 253), 10)
+            setPadding(drawerDp(8), drawerDp(8), drawerDp(8), drawerDp(8))
+            minimumHeight = drawerDp(40)
+            background = rounded(Color.rgb(238, 240, 248), 12)
             isClickable = true
             isFocusable = true
         }
@@ -1344,7 +1344,7 @@ val menuButton = TextView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             isClickable = false
         }
-        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(22), drawerDp(22)))
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(20), drawerDp(20)))
         updateRow.addView(label("Apps Update Now", 14f, Color.rgb(48, 75, 112), true).apply {
             setPadding(drawerDp(12), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1361,7 +1361,8 @@ val menuButton = TextView(this).apply {
         } catch (_: Exception) { "2.2" }
         val footer = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 8, 14, 12)
+            setPadding(drawerDp(12), drawerDp(12), drawerDp(12), drawerDp(12))
+            setBackgroundColor(Color.rgb(238, 240, 248))
         }
         footer.addView(label(appText("Version") + " $versionName", 10f, Color.rgb(150, 160, 175), false))
         drawer.addView(footer)
