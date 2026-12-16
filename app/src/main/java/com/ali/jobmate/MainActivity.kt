@@ -3997,22 +3997,10 @@ private fun showHome() {
 
     private fun showJobCirculars() {
         heading("Find Your Job 💼")
-        paragraph("চাকরি খুঁজুন, ক্যাটাগরি অনুযায়ী Filter করুন, যোগ্যতা যাচাই করুন এবং অফিসিয়াল লিংক থেকে আবেদন করুন.")
-
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
 
-        val search = editField("").apply {
-            hint = "পদের নাম বা প্রতিষ্ঠানের নাম লিখুন"
-            setSingleLine(true)
-            textSize = 15f
-        }
-        content.addView(search)
-
-        heading("Job Categories")
-        val categoryScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-        }
+        val categoryScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val categoryNames = listOf("সব", "সরকারি", "আধা সরকারি", "স্বায়ত্তশাসিত", "ব্যাংক", "বেসরকারি")
         var selectedCategory = "সব"
@@ -4020,14 +4008,6 @@ private fun showHome() {
         val categoryViews = linkedMapOf<String, TextView>()
         val quickViews = linkedMapOf<String, TextView>()
         val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val onlyEligible = CheckBox(this).apply {
-            text = "শুধু যেসব চাকরিতে আমি আবেদন করতে পারি"
-            textSize = 13f
-            setTextColor(ink)
-            isChecked = prefs.getBoolean("only_eligible_jobs", false)
-        }
-        content.addView(onlyEligible)
-        heading("Live Job Circulars")
         val status = label("সার্কুলার লোড হচ্ছে...", 12f, muted, false)
         content.addView(status)
 
@@ -4039,7 +4019,7 @@ private fun showHome() {
         fun renderFromCache() {
             listContainer.removeAllViews()
             val items = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
-            val query = search.text.toString().trim().lowercase(Locale.ROOT)
+            val query = ""
             val filtered = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
                 .filter { item ->
                     val deadline = item.optString("applyDeadline")
@@ -4047,11 +4027,7 @@ private fun showHome() {
                     val categoryMatch = selectedCategory == "সব" || JobCircularFilters.categoryOf(item) == selectedCategory
                     val searchable = (item.optString("title") + " " + item.optString("details") + " " + item.optString("source")).lowercase(Locale.ROOT)
                     val queryMatch = query.isBlank() || searchable.contains(query)
-                    val eligibleMatch = !onlyEligible.isChecked ||
-                        JobEligibility.check(item, profile(),
-                            prefs.getInt("general_age_limit", 30),
-                            prefs.getInt("quota_age_limit", 32),
-                            prefs.getBoolean("age_quota_eligible", false)) == JobEligibility.Result.ELIGIBLE
+                    val eligibleMatch = true
                     val quickMatch = when (selectedQuickFilter) {
                         "নতুন" -> isCircularRecent(item.optString("publishedDate"))
                         "শেষ সময় কাছাকাছি" -> {
@@ -4110,25 +4086,6 @@ private fun showHome() {
                     background = rounded(if (active) Color.rgb(225, 246, 235) else Color.rgb(255, 237, 237), 15)
                 })
                 card.addView(titleRow)
-                val eligibility = JobEligibility.check(item, profile(),
-                    prefs.getInt("general_age_limit", 30),
-                    prefs.getInt("quota_age_limit", 32),
-                    prefs.getBoolean("age_quota_eligible", false))
-                val eligibilityLabel = when (eligibility) {
-                    JobEligibility.Result.ELIGIBLE -> "যোগ্য"
-                    JobEligibility.Result.INELIGIBLE -> "অযোগ্য"
-                    JobEligibility.Result.UNKNOWN -> "তথ্য নেই"
-                }
-                val eligibilityColor = when (eligibility) {
-                    JobEligibility.Result.ELIGIBLE -> Color.rgb(28, 125, 82)
-                    JobEligibility.Result.INELIGIBLE -> Color.rgb(180, 62, 68)
-                    JobEligibility.Result.UNKNOWN -> muted
-                }
-                card.addView(label("যোগ্যতা: " + eligibilityLabel, 11f, eligibilityColor, true).apply {
-                    setPadding(dp(7), dp(4), dp(7), dp(4))
-                    background = rounded(Color.rgb(242, 246, 252), 9)
-                })
-                card.addView(label(source + " • " + category, 11f, muted, false))
                 card.addView(label("আবেদনের শেষ তারিখ: " + deadline, 11f, muted, false).apply {
                     setPadding(0, dp(4), 0, dp(7))
                 })
@@ -4203,10 +4160,6 @@ private fun showHome() {
             categoryRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
         }
         categoryViews.forEach { (key, view) -> styleChip(view, key == selectedCategory) }
-        onlyEligible.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("only_eligible_jobs", checked).apply()
-            renderFromCache()
-        }
         categoryScroll.addView(categoryRow)
         content.addView(categoryScroll)
 
@@ -4238,12 +4191,6 @@ private fun showHome() {
         content.addView(quickRow)
 
         content.addView(listContainer)
-
-        search.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(text: CharSequence?, before: Int, count: Int, after: Int) { renderFromCache() }
-            override fun afterTextChanged(editable: android.text.Editable?) {}
-        })
 
         renderFromCache()
         // Start local website collection immediately. Do not make the scraper wait
