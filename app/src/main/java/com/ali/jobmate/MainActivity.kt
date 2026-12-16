@@ -3158,46 +3158,38 @@ private fun showHome() {
         val completionPercent = (completedFields * 100 / totalProfileItems).coerceIn(0, 100)
 
         val profileSectionCard = verticalCard().apply {
-            setPadding(px(12), px(12), px(12), px(12))
+            setPadding(px(14), px(14), px(14), px(14))
             background = rounded(Color.WHITE, 20)
-            elevation = px(2).toFloat()
+            elevation = px(1).toFloat()
         }
         val profileHero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 0)
-            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-        }
-        val heroRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(px(2), px(2), px(2), px(8))
         }
         val avatarFrame = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(px(60), px(60))
-            background = rounded(Color.rgb(224, 239, 255), 100)
+            layoutParams = LinearLayout.LayoutParams(px(66), px(66))
+            background = rounded(Color.rgb(235, 241, 247), 100)
             clipToOutline = true
         }
         val avatarImage = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            clipToOutline = true
-            background = rounded(Color.rgb(224, 239, 255), 100)
+            background = rounded(Color.rgb(235, 241, 247), 100)
         }
-        val savedAvatar = profileImageBitmap(false)
-        if (savedAvatar != null) {
-            avatarImage.setImageBitmap(savedAvatar)
-        } else {
+        profileImageBitmap(false)?.let { avatarImage.setImageBitmap(it) } ?: run {
             avatarImage.setImageResource(android.R.drawable.ic_menu_myplaces)
-            avatarImage.setColorFilter(Color.rgb(35, 119, 210))
+            avatarImage.setColorFilter(Color.rgb(91, 113, 137))
+            avatarImage.setPadding(px(19), px(19), px(19), px(19))
             avatarImage.scaleType = ImageView.ScaleType.CENTER_INSIDE
-            avatarImage.setPadding(px(24), px(24), px(24), px(24))
         }
         avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
         val cameraButton = TextView(this).apply {
-            text = "📷"
+            text = "✎"
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(0, 104, 245), 50)
-            elevation = px(3).toFloat()
+            background = rounded(Color.rgb(83, 112, 143), 50)
+            elevation = px(2).toFloat()
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -3207,99 +3199,96 @@ private fun showHome() {
                 startActivityForResult(intent, 703)
             }
         }
-        avatarFrame.addView(cameraButton, FrameLayout.LayoutParams(px(24), px(24), Gravity.BOTTOM or Gravity.END))
-        heroRow.addView(avatarFrame)
-        val completionColumn = LinearLayout(this).apply {
+        avatarFrame.addView(cameraButton, FrameLayout.LayoutParams(px(23), px(23), Gravity.BOTTOM or Gravity.END))
+        profileHero.addView(avatarFrame)
+        val heroDetails = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(px(12), 0, 0, 0)
         }
-        completionColumn.addView(label("Your Profile", 15f, navy, true).apply {
-            gravity = Gravity.START
-            setPadding(0, 0, 0, px(3))
+        heroDetails.addView(label(p.optString("name").ifBlank { "Your Profile" }, 16f, ink, true))
+        heroDetails.addView(label(p.optString("email").ifBlank { "Complete your profile information" }, 11f, muted, false).apply {
+            setPadding(0, px(3), 0, px(5))
         })
-        completionColumn.addView(label("Profile completion progress", 11f, muted, false).apply {
-            gravity = Gravity.START
-            setPadding(0, 0, 0, px(7))
-        })
-        completionColumn.addView(TextView(this).apply {
+        heroDetails.addView(TextView(this).apply {
             text = "${completionPercent}% Complete"
-            textSize = 14f
+            textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(12, 126, 66))
-            gravity = Gravity.CENTER
-            setPadding(px(12), px(7), px(12), px(7))
-            background = rounded(Color.rgb(211, 247, 228), 24)
+            setTextColor(Color.rgb(36, 126, 91))
+            setPadding(px(9), px(5), px(9), px(5))
+            background = rounded(Color.rgb(232, 246, 239), 20)
         })
-        heroRow.addView(completionColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        profileHero.addView(heroRow)
+        profileHero.addView(heroDetails, LinearLayout.LayoutParams(0, -2, 1f))
         profileSectionCard.addView(profileHero)
-        // Education verification remains available inside the Experience popup,
-        // keeping the main profile page limited to the five confirmed section buttons.
 
-        fun profileShortcut(icon: String, title: String, subtitle: String, tint: Int, action: () -> Unit): LinearLayout {
+        val progressTrack = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = completionPercent
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(43, 145, 105))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(232, 237, 241))
+            minimumHeight = px(7)
+        }
+        profileSectionCard.addView(progressTrack, LinearLayout.LayoutParams(-1, px(7)).apply {
+            topMargin = px(5)
+            bottomMargin = px(8)
+        })
+        profileSectionCard.addView(label("Profile completion", 11f, muted, false))
+        content.addView(profileSectionCard, LinearLayout.LayoutParams(-1, -2))
+
+        content.addView(label("Profile Information", 17f, ink, true).apply {
+            setPadding(px(2), px(18), 0, px(4))
+        })
+        content.addView(label("Manage your personal and application details", 12f, muted, false).apply {
+            setPadding(px(2), 0, 0, px(10))
+        })
+
+        fun profileShortcut(icon: String, title: String, subtitle: String, status: String, action: () -> Unit): LinearLayout {
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(px(9), px(10), px(7), px(10))
-                background = rounded(Color.WHITE, 18).apply { setStroke(px(1), Color.rgb(222, 234, 255)) }
-                elevation = px(2).toFloat()
+                setPadding(px(13), px(13), px(12), px(13))
+                background = rounded(Color.WHITE, 16).apply {
+                    setStroke(px(1), Color.rgb(232, 236, 241))
+                }
+                isClickable = true
+                isFocusable = true
                 setOnClickListener { action() }
             }
             val iconBox = TextView(this).apply {
                 text = icon
-                textSize = 27f
+                textSize = 22f
                 gravity = Gravity.CENTER
-                setTextColor(tint)
-                background = rounded(Color.rgb(235, 243, 255), 18)
+                setTextColor(Color.rgb(83, 112, 143))
+                background = rounded(Color.rgb(241, 245, 248), 13)
             }
-            tile.addView(iconBox, LinearLayout.LayoutParams(px(54), px(54)))
+            tile.addView(iconBox, LinearLayout.LayoutParams(px(46), px(46)))
             val labels = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(px(9), 0, 0, 0)
+                setPadding(px(12), 0, px(6), 0)
             }
-            labels.addView(label(title, 13f, navy, true))
-            labels.addView(label(subtitle, 10f, muted, false).apply { setPadding(0, px(3), 0, 0) })
+            labels.addView(label(title, 14f, ink, true))
+            labels.addView(label(subtitle, 11f, muted, false).apply { setPadding(0, px(3), 0, 0) })
+            labels.addView(label(status, 10f, Color.rgb(47, 132, 96), false).apply { setPadding(0, px(5), 0, 0) })
             tile.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            tile.addView(label("›", 26f, navy, true))
+            tile.addView(label("›", 25f, muted, false))
             return tile
         }
-        val shortcutRows = listOf(
-            listOf(
-                Triple("👤", "Profile", "Personal & identity details") to Color.rgb(0, 105, 235),
-                Triple("☎", "Contact", "Mobile, email & emergency") to Color.rgb(0, 140, 75)
-            ),
-            listOf(
-                Triple("📍", "Address", "Present & permanent address") to Color.rgb(225, 50, 65),
-                Triple("🎓", "Education", "Academic qualifications") to Color.rgb(95, 85, 205)
-            ),
-            listOf(
-                Triple("💼", "Experience", "Employment & work history") to Color.rgb(225, 105, 0)
-            )
+
+        val profileSections = listOf(
+            Triple("👤", "Personal Information", "Name, date of birth, identity, photo & signature") to "Personal Info",
+            Triple("☎", "Contact Information", "Mobile number, email and emergency contact") to "Contact",
+            Triple("⌖", "Address Information", "Present and permanent address") to "Address",
+            Triple("🎓", "Education", "Academic qualifications and board results") to "Education",
+            Triple("▣", "Work Experience", "Employment, skills and professional details") to "Experience"
         )
-        shortcutRows.forEach { rowItems ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rowItems.forEachIndexed { index, item ->
-                val (info, tint) = item
-                val tile = profileShortcut(info.first, info.second, info.third, tint) {
-                    when (info.second) {
-                        "Profile" -> openProfileEditor("Personal Info")
-                        "Contact" -> openProfileEditor("Contact")
-                        "Address" -> openProfileEditor("Address")
-                        "Education" -> openProfileEditor("Education")
-                        "Experience" -> openProfileEditor("Experience")
-                    }
-                }
-                row.addView(tile, LinearLayout.LayoutParams(
-                    if (rowItems.size == 1) -1 else 0, -2,
-                    if (rowItems.size == 1) 0f else 1f
-                ).apply {
-                    if (index == 0) rightMargin = px(7) else leftMargin = px(7)
-                })
+        profileSections.forEach { (item, section) ->
+            val tile = profileShortcut(item.first, item.second, item.third, "View and edit details") {
+                openProfileEditor(section)
             }
-            profileSectionCard.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
+            content.addView(tile, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = px(9)
+            })
         }
-        content.addView(profileSectionCard, LinearLayout.LayoutParams(-1, -2))
         saveProfileButton = button("Save") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
@@ -3428,82 +3417,6 @@ private fun showHome() {
             textSize = 14f
             minHeight = (48 * resources.displayMetrics.density).toInt()
         }
-        content.addView(button("Delete Profile Details") {
-            val user = auth.currentUser
-            if (user == null || user.isAnonymous || user.email.isNullOrBlank()) {
-                toast("Please login with your email and password to delete profile details.")
-                return@button
-            }
-            val hasPasswordProvider = user.providerData.any {
-                it.providerId == "password"
-            }
-            if (!hasPasswordProvider) {
-                toast("This account has no email-password login. Password confirmation is unavailable.")
-                return@button
-            }
-
-            val passwordInput = EditText(this).apply {
-                hint = appText("Enter your account password")
-                inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-                setSingleLine(true)
-            }
-            val passwordBox = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(
-                    (22 * resources.displayMetrics.density).toInt(),
-                    (8 * resources.displayMetrics.density).toInt(),
-                    (22 * resources.displayMetrics.density).toInt(),
-                    0
-                )
-                addView(label("Only your Profile details will be deleted. Your account, applications and notifications will remain.", 13f, muted, false))
-                addView(passwordInput)
-            }
-            AlertDialog.Builder(this)
-                .setTitle("Delete Profile Details")
-                .setMessage(appText("This permanently clears your personal details, education/result verification, profile photo and signature. Your login account and job application data will not be deleted. Enter your password to continue."))
-                .setView(passwordBox)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(appText("Delete Profile")) { _, _ ->
-                    val passwordValue = passwordInput.text.toString()
-                    if (passwordValue.isBlank()) {
-                        toast("Enter your password to confirm.")
-                        return@setPositiveButton
-                    }
-                    val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(
-                        user.email!!, passwordValue
-                    )
-                    user.reauthenticate(credential)
-                        .addOnSuccessListener {
-                            val uid = user.uid
-                            // Clear only profile-specific local data; keep jobs, notices and account.
-                            prefs.edit()
-                                .putString("profiles", "[]")
-                                .remove("profile_picture_uri_local")
-                                .remove("signature_uri_local")
-                                .remove("profile_picture_cloud_b64")
-                                .remove("signature_cloud_b64")
-                                .apply()
-                            saveProfile(JSONObject())
-                            val privateRef = db.collection("users").document(uid).collection("private")
-                            privateRef.document("media_photo").delete()
-                            privateRef.document("media_signature").delete()
-                            showPage("Profile")
-                            toast("Profile details deleted successfully.")
-                        }
-                        .addOnFailureListener {
-                            toast("Password incorrect or confirmation failed. Profile was not deleted.")
-                        }
-                }
-                .show()
-        }.apply {
-            setTextColor(Color.rgb(175, 55, 55))
-            background = rounded(Color.rgb(255, 239, 239), 12)
-            textSize = 14f
-            minHeight = (48 * resources.displayMetrics.density).toInt()
-        })
-
-
     }
 
     private fun addEducationForm(container: LinearLayout, old: JSONObject) {
