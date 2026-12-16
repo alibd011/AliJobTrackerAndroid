@@ -4767,7 +4767,7 @@ private fun showHome() {
             val tables = doc.select("table")
             android.util.Log.i(
                 "AliJobTracker",
-                "Teletalk VAS response: title=\${doc.title()}, tables=\${tables.size}, url=\${doc.location()}"
+                "Teletalk VAS response: title=${doc.title()}, tables=${tables.size}, url=${doc.location()}"
             )
 
             for (table in tables) {
@@ -4838,7 +4838,7 @@ private fun showHome() {
                         rejectedRows++
                         android.util.Log.w(
                             "AliJobTracker",
-                            "Teletalk VAS row rejected: org='\${organization}', start='\${startDate}', end='\${endDate}', link='\${link}', cells=\${texts.joinToString(" | ")}"
+                            "Teletalk VAS row rejected: org='${organization}', start='${startDate}', end='${endDate}', link='${link}', cells=${texts.joinToString(" | ")}"
                         )
                         continue
                     }
@@ -4859,7 +4859,7 @@ private fun showHome() {
                         rejectedRows++
                         android.util.Log.w(
                             "AliJobTracker",
-                            "Teletalk VAS row not added after validation: title='\${title}', deadline='\${endDate}', link='\${link}'"
+                            "Teletalk VAS row not added after validation: title='${title}', deadline='${endDate}', link='${link}'"
                         )
                     }
                 }
@@ -4867,12 +4867,12 @@ private fun showHome() {
 
             android.util.Log.i(
                 "AliJobTracker",
-                "Teletalk VAS summary: tables=\${tables.size}, scannedRows=\${scannedRows}, liveRows=\${liveRows}, accepted=\${acceptedRows}, rejected=\${rejectedRows}"
+                "Teletalk VAS summary: tables=${tables.size}, scannedRows=${scannedRows}, liveRows=${liveRows}, accepted=${acceptedRows}, rejected=${rejectedRows}"
             )
             if (tables.isEmpty() || liveRows == 0) {
                 android.util.Log.w(
                     "AliJobTracker",
-                    "Teletalk VAS page returned no parseable Live rows. HTML length=\${doc.html().length}"
+                    "Teletalk VAS page returned no parseable Live rows. HTML length=${doc.html().length}"
                 )
             }
         } catch (e: Exception) {
