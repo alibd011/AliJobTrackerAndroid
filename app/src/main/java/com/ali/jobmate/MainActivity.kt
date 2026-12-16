@@ -4357,10 +4357,19 @@ private fun showHome() {
                         .lowercase(Locale.ROOT)
                     categoryMatch && (query.isBlank() || searchable.contains(query))
                 }.sortedWith(
-                    if (sortByDeadline) compareBy<JSONObject> {
-                        parseCircularDate(it.optString("applyDeadline"))?.time ?: Long.MAX_VALUE
-                    } else compareByDescending<JSONObject> {
-                        parseCircularDate(it.optString("publishedDate"))?.time ?: 0L
+                    compareBy<JSONObject> { item ->
+                        when {
+                            item.optString("source").contains("teletalk", ignoreCase = true) -> 0
+                            JobCircularFilters.categoryOf(item) == "ব্যাংক" -> 2
+                            JobCircularFilters.categoryOf(item) != "বেসরকারি" -> 1
+                            else -> 3
+                        }
+                    }.thenBy { item ->
+                        if (sortByDeadline) {
+                            parseCircularDate(item.optString("applyDeadline"))?.time ?: Long.MAX_VALUE
+                        } else {
+                            -(parseCircularDate(item.optString("publishedDate"))?.time ?: 0L)
+                        }
                     }
                 )
 
