@@ -1428,7 +1428,7 @@ header.addView(menuButton, LinearLayout.LayoutParams(
 // One-tap language switch stays at the far right of the top menu bar.
 // The button always shows the language the user can switch TO.
 val languageSwitch = TextView(this).apply {
-    text = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "English" else "বাংলা"
+    text = if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "English" else "বাংলা"
     textSize = 10f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(white)
