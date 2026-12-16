@@ -3145,6 +3145,7 @@ private fun showHome() {
                         view.textSize = 14f
                         view.setTextColor(Color.rgb(31, 41, 55))
                         view.setHintTextColor(Color.rgb(148, 163, 184))
+                        if (view.hint.isNullOrBlank()) view.hint = "তথ্য লিখুন"
                         view.background = rounded(Color.WHITE, 12).apply {
                             setStroke(px(1), Color.rgb(220, 227, 237))
                         }
