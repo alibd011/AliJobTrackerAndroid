@@ -807,7 +807,7 @@ private fun showEmailLogin() {
     card.addView(email)
     card.addView(password)
     val rememberMe = CheckBox(this).apply {
-        text = "আমাকে মনে রাখুন"
+        text = appText("আমাকে মনে রাখুন")
         textSize = 13f
         setTextColor(muted)
         isChecked = prefs.getBoolean("remember_me", true)
@@ -815,7 +815,7 @@ private fun showEmailLogin() {
     card.addView(rememberMe)
 
     val showPassword = CheckBox(this).apply {
-        text = "পাসওয়ার্ড দেখান"
+        text = appText("পাসওয়ার্ড দেখান")
         textSize = 13f
         setTextColor(muted)
         setOnCheckedChangeListener { _, checked ->
@@ -1538,7 +1538,7 @@ private fun showAgeCheck(preselectedDate: String? = null) {
         setText(prefs.getInt("quota_age_limit", 32).toString())
     }
     val quotaEligible = CheckBox(this).apply {
-        text = "আমি বয়স ছাড় সুবিধার কোটার অন্তর্ভুক্ত"
+        text = appText("আমি বয়স ছাড় সুবিধার কোটার অন্তর্ভুক্ত")
         setTextColor(ink)
         isChecked = prefs.getBoolean("age_quota_eligible", false)
         setOnCheckedChangeListener { _, checked ->
@@ -2895,7 +2895,7 @@ private fun showHome() {
             gravity = Gravity.TOP
         }
         val sameAddress = CheckBox(this).apply {
-            text = "Same as Present Address"
+            text = appText("Same as Present Address")
             textSize = 13f
             setTextColor(ink)
             isChecked = p.optString("presentAddress") == p.optString("permanentAddress") &&
@@ -4949,13 +4949,13 @@ private fun showHome() {
             setSelection(selectedIndex)
         }
         val vibration = CheckBox(this).apply {
-            text = "Vibration on new notice"
+            text = appText("Vibration on new notice")
             textSize = 14f
             setTextColor(ink)
             isChecked = prefs.getBoolean("notice_vibration_enabled", true)
         }
         val silentOverride = CheckBox(this).apply {
-            text = "Play sound in Silent / Do Not Disturb mode"
+            text = appText("Play sound in Silent / Do Not Disturb mode")
             textSize = 14f
             setTextColor(ink)
             isChecked = prefs.getBoolean("notice_silent_override", false)
@@ -4970,7 +4970,7 @@ private fun showHome() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(4))
             addView(TextView(this@MainActivity).apply {
-                text = "Choose notification sound"
+                text = appText("Choose notification sound")
                 textSize = 14f
                 setTextColor(ink)
                 setPadding(0, dp(4), 0, dp(4))
@@ -5696,7 +5696,7 @@ private fun showHome() {
         }
         editor.addView(cropView)
         editor.addView(TextView(this).apply {
-            text = "Drag to move • Pinch or use Zoom buttons"
+            text = appText("Drag to move • Pinch or use Zoom buttons")
             textSize = 12f
             setTextColor(muted)
             gravity = Gravity.CENTER
