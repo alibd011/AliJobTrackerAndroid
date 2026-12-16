@@ -6724,11 +6724,25 @@ private fun showHome() {
             "Job circular" to "চাকরির বিজ্ঞপ্তি",
             "Result:" to "ফলাফল:"
         )
-        return if ((prefs.getString("app_language", "bn") ?: "bn") == "en") {
-            translations[value] ?: value
-        } else {
-            banglaTranslations[value] ?: value
+        val language = prefs.getString("app_language", "bn") ?: "bn"
+        if (language == "en") {
+            when {
+                value.startsWith("শেষ চেক: ") -> return "Last checked: " + value.removePrefix("শেষ চেক: ")
+                value.startsWith("প্রকাশ: ") -> return "Published: " + value.removePrefix("প্রকাশ: ")
+                value.startsWith("আবেদনের শেষ তারিখ: ") -> return "Application deadline: " + value.removePrefix("আবেদনের শেষ তারিখ: ")
+                value.startsWith("অবস্থা: ") -> return "Status: " + value.removePrefix("অবস্থা: ")
+                value.startsWith("পরীক্ষা: ") -> return "Exam: " + value.removePrefix("পরীক্ষা: ")
+                value.startsWith("আবেদন ফি: ") -> return "Application fee: " + value.removePrefix("আবেদন ফি: ")
+                value.startsWith("পরিশোধের তারিখ: ") -> return "Payment date: " + value.removePrefix("পরিশোধের তারিখ: ")
+                value.startsWith("মোট ") && value.contains("টি • চলমান ") ->
+                    return value.replace(Regex("^মোট (\\d+)টি • চলমান (\\d+)টি$"), "Total $1 • Active $2")
+                value.startsWith("▣  ") -> return "Post: " + value.removePrefix("▣  ")
+                value.startsWith("＃  Roll: ") -> return "Roll: " + value.removePrefix("＃  Roll: ")
+                value.startsWith("▦  Exam: ") -> return "Exam: " + value.removePrefix("▦  Exam: ")
+            }
+            return translations[value] ?: value
         }
+        return banglaTranslations[value] ?: value
     }
 
 
