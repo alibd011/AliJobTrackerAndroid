@@ -2721,10 +2721,9 @@ private fun showHome() {
 
     private fun showProfile() {
         val p = profile()
-        if (!p.optBoolean("studentVerified", false)) {
-            showStudentVerification(p)
-            return
-        }
+
+        // Keep the profile usable without forcing an external Education Board WebView.
+        // Verification is optional and is opened only when the user explicitly requests it.
 
         // Backfill identity fields from the official result rows already captured by
         // earlier app builds. Replace old values only when the official page supplied one.
@@ -3218,6 +3217,13 @@ private fun showHome() {
         ).apply { gravity = Gravity.CENTER })
         heroRow.addView(completionColumn, LinearLayout.LayoutParams(0, -2, 1f))
         profileHero.addView(heroRow)
+        if (!p.optBoolean("studentVerified", false)) {
+            profileHero.addView(button("Verify Education Result") {
+                showStudentVerification(p)
+            }, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = px(10)
+            })
+        }
         profileHero.addView(editProfileButton, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = px(16)
         })
