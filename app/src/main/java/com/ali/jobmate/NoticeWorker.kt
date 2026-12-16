@@ -80,12 +80,13 @@ class NoticeWorker(
                 .setUsage(if (alarmMode) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
+            val english = prefs.getString("app_language", "bn") == "en"
             val channel = NotificationChannel(
                 currentChannelId(context),
-                "Ali Jobmate Alerts",
+                if (english) "Ali Jobmate Alerts" else "Ali Jobmate-এর সতর্কবার্তা",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Job exam, result and notice notifications"
+                description = if (english) "Job exam, result and notice notifications" else "চাকরির পরীক্ষা, ফলাফল ও নোটিশের নোটিফিকেশন"
                 setSound(soundUri, attributes)
                 enableVibration(vibration)
                 if (vibration) vibrationPattern = longArrayOf(0, 250, 120, 250)
