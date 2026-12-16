@@ -2720,10 +2720,6 @@ private fun showHome() {
         }
         if (profileChanged) saveProfile(p)
         heading("My Profile")
-        paragraph("Keep your personal details, photo and signature ready for job applications.")
-
-        heading("Photo & Signature")
-        paragraph("Keep your photo and signature ready for applications.")
 
         val uploadRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2824,7 +2820,7 @@ private fun showHome() {
             uploadCard("Signature", "signatureUri", 704, true),
             LinearLayout.LayoutParams(-1, -2)
         )
-        content.addView(uploadRow)
+        uploadRow.visibility = View.GONE
 
         val profileBox = verticalCard().apply {
             setPadding(16, 18, 16, 12)
@@ -3249,6 +3245,7 @@ private fun showHome() {
             reminder.addView(label(reminderText, 13f, navy, false).apply { setPadding(0, px(8), 0, 0) })
             content.addView(reminder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
         }
+        content.addView(uploadRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
 
         val hasProfileDetails = summaryFields.any { p.optString(it.second).isNotBlank() }
         if (!hasProfileDetails) {
