@@ -3515,6 +3515,12 @@ private fun showHome() {
         addTitle("Examination")
         val degree = styledSpinner(degreeOptions, record.optString("degree"), Color.rgb(237, 244, 255))
 
+        val qualificationTitle = addTitle("Degree / সমমান")
+        val qualificationOptions = listOf("Select Degree")
+        val qualification = styledSpinner(qualificationOptions, record.optString("qualificationTitle"), Color.rgb(241, 246, 255))
+        qualificationTitle.visibility = View.GONE
+        qualification.visibility = View.GONE
+
         addTitle("Institute")
         val institute = editField("School / College / University name").apply {
             setText(record.optString("institute"))
@@ -3539,12 +3545,29 @@ private fun showHome() {
         panel.addView(boardOther)
 
         fun isSchoolExam(value: String) = value.startsWith("JSC") || value.startsWith("SSC") || value.startsWith("HSC")
+        val honoursDegrees = listOf("Select Degree", "BA", "BSS", "BSc", "BBA", "BCom", "BSc Engineering", "LLB", "BFA", "Other")
+        val mastersDegrees = listOf("Select Degree", "MA", "MSS", "MSc", "MBA", "MCom", "MSc Engineering", "LLM", "M.Ed", "Other")
+        fun setQualificationOptions(options: List<String>) {
+            val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            qualification.adapter = adapter
+            val saved = record.optString("qualificationTitle")
+            qualification.setSelection(options.indexOf(saved).let { if (it >= 0) it else 0 })
+        }
         fun updateBoardInput(value: String) {
             val schoolExam = isSchoolExam(value)
+            val isHonours = value == "Honours"
+            val isMasters = value == "Masters"
             boardTitle.visibility = if (schoolExam) View.VISIBLE else View.GONE
             board.visibility = if (schoolExam) View.VISIBLE else View.GONE
+            boardOtherTitle.text = if (isHonours || isMasters) "University Name" else "Board / University"
+            boardOther.hint = if (isHonours || isMasters) "University name" else "Board / University"
             boardOtherTitle.visibility = if (schoolExam) View.GONE else View.VISIBLE
             boardOther.visibility = if (schoolExam) View.GONE else View.VISIBLE
+            qualificationTitle.visibility = if (isHonours || isMasters) View.VISIBLE else View.GONE
+            qualification.visibility = if (isHonours || isMasters) View.VISIBLE else View.GONE
+            if (isHonours) setQualificationOptions(honoursDegrees)
+            else if (isMasters) setQualificationOptions(mastersDegrees)
         }
 
         val groupOptions = listOf("Select Group", "Science", "Arts", "Commerce")
@@ -3623,6 +3646,8 @@ private fun showHome() {
                     board.selectedItem?.toString().orEmpty().takeIf { it != boardOptions.first() }.orEmpty()
                 } else boardOther.text.toString().trim()
                 val selectedGroup = group.selectedItem?.toString().orEmpty()
+                val selectedQualification = qualification.selectedItem?.toString().orEmpty()
+                val isHigherDegree = selectedDegree == "Honours" || selectedDegree == "Masters"
 
                 val requiredViews = mutableListOf<View>()
                 fun mark(view: View, invalid: Boolean) {
@@ -3637,6 +3662,7 @@ private fun showHome() {
                 val missingBoard = selectedBoardValue.isBlank()
                 val needsGroup = selectedDegree.startsWith("SSC") || selectedDegree.startsWith("HSC")
                 val missingGroup = needsGroup && selectedGroup == groupOptions.first()
+                val missingQualification = isHigherDegree && selectedQualification == "Select Degree"
                 val missingYear = selectedYear == years.first()
                 val missingResult = result.text.toString().trim().isBlank()
 
@@ -3645,12 +3671,13 @@ private fun showHome() {
                 if (isSchoolExam(selectedDegree)) mark(board, missingBoard)
                 else mark(boardOther, missingBoard)
                 if (needsGroup) mark(group, missingGroup)
+                if (isHigherDegree) mark(qualification, missingQualification)
                 mark(year, missingYear)
                 mark(result, missingResult)
                 mark(roll, false)
                 mark(registration, false)
 
-                if (missingDegree || missingInstitute || missingBoard || missingGroup || missingYear || missingResult) {
+                if (missingDegree || missingInstitute || missingBoard || missingGroup || missingQualification || missingYear || missingResult) {
                     toast("লাল চিহ্নিত ঘরগুলো পূরণ করুন")
                     return@setOnClickListener
                 }
@@ -3663,6 +3690,7 @@ private fun showHome() {
                 }
 
                 record.put("degree", selectedDegree)
+                record.put("qualificationTitle", if (isHigherDegree) selectedQualification else "")
                 record.put("institute", institute.text.toString().trim())
                 record.put("board", selectedBoardValue)
                 val savedSubjectOrGroup = when {
