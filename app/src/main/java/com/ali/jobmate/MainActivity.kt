@@ -3089,39 +3089,166 @@ private fun showHome() {
         val completionPercent = (completedFields * 100 / totalProfileItems).coerceIn(0, 100)
 
         val profileHero = verticalCard().apply {
-            setPadding(18, 18, 18, 18)
-            background = rounded(Color.WHITE, 20)
+            setPadding(px(16), px(16), px(16), px(16))
+            background = rounded(Color.WHITE, 24)
+            elevation = px(4).toFloat()
         }
-        profileHero.addView(label("My Profile", 19f, navy, true))
-        profileHero.addView(label("Profile Completion", 13f, muted, true).apply {
-            setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+        val heroRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val avatarFrame = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(px(112), px(112))
+            background = rounded(Color.rgb(224, 239, 255), 100)
+            clipToOutline = true
+        }
+        val avatarImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            background = rounded(Color.rgb(224, 239, 255), 100)
+        }
+        val savedAvatar = profileImageBitmap(false)
+        if (savedAvatar != null) {
+            avatarImage.setImageBitmap(savedAvatar)
+        } else {
+            avatarImage.setImageResource(android.R.drawable.ic_menu_myplaces)
+            avatarImage.setColorFilter(Color.rgb(35, 119, 210))
+            avatarImage.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            avatarImage.setPadding(px(24), px(24), px(24), px(24))
+        }
+        avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
+        val cameraButton = TextView(this).apply {
+            text = "📷"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(0, 104, 245), 50)
+            elevation = px(3).toFloat()
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, 703)
+            }
+        }
+        avatarFrame.addView(cameraButton, FrameLayout.LayoutParams(px(38), px(38), Gravity.BOTTOM or Gravity.END))
+        heroRow.addView(avatarFrame)
+        val heroDivider = View(this).apply { setBackgroundColor(Color.rgb(205, 222, 250)) }
+        heroRow.addView(heroDivider, LinearLayout.LayoutParams(px(2), px(112)).apply {
+            leftMargin = px(14); rightMargin = px(14)
         })
-        profileHero.addView(label("$completionPercent%", 38f, Color.rgb(35, 119, 210), true).apply {
-            setPadding(0, 0, 0, 0)
+        val completionColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        completionColumn.addView(TextView(this).apply {
+            text = if (missingProfileItems.isEmpty()) "✓  Profile Complete!" else "✓  Good Progress!"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(12, 126, 66))
+            gravity = Gravity.CENTER
+            setPadding(px(12), px(7), px(12), px(7))
+            background = rounded(Color.rgb(211, 247, 228), 24)
         })
-        profileHero.addView(label(
-            if (missingProfileItems.isEmpty()) "Your profile is complete" else "${missingProfileItems.size} items remaining",
-            13f, muted, false
-        ))
-        profileHero.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        completionColumn.addView(label("Complete your profile", 16f, navy, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, px(7), 0, 0)
+        })
+        completionColumn.addView(label("${completionPercent}%", 42f, Color.rgb(0, 101, 235), true).apply {
+            gravity = Gravity.CENTER
+        })
+        completionColumn.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = completionPercent
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(35, 137, 226))
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(229, 237, 246))
-        }, LinearLayout.LayoutParams(-1, (9 * resources.displayMetrics.density).toInt()).apply {
-            topMargin = (10 * resources.displayMetrics.density).toInt()
-            bottomMargin = (12 * resources.displayMetrics.density).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 133, 245))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(220, 232, 251))
+        }, LinearLayout.LayoutParams(-1, px(9)).apply {
+            topMargin = px(2); bottomMargin = px(7)
         })
-        if (missingProfileItems.isNotEmpty()) {
-            profileHero.addView(label("Missing Information", 13f, navy, true))
-            val missingText = missingProfileItems.take(5).joinToString("  •  ") { it } +
-                if (missingProfileItems.size > 5) "  •  +${missingProfileItems.size - 5}" else ""
-            profileHero.addView(label(missingText, 12f, muted, false).apply {
-                setPadding(0, (5 * resources.displayMetrics.density).toInt(), 0, (12 * resources.displayMetrics.density).toInt())
-            })
-        }
-        profileHero.addView(editProfileButton, LinearLayout.LayoutParams(-1, -2))
+        completionColumn.addView(label(
+            if (missingProfileItems.isEmpty()) "Your profile is complete" else "${missingProfileItems.size} items remaining",
+            13f, muted, false
+        ).apply { gravity = Gravity.CENTER })
+        heroRow.addView(completionColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        profileHero.addView(heroRow)
+        profileHero.addView(editProfileButton, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = px(16)
+        })
         content.addView(profileHero)
+
+        fun profileShortcut(icon: String, title: String, subtitle: String, tint: Int, action: () -> Unit): LinearLayout {
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(px(9), px(10), px(7), px(10))
+                background = rounded(Color.WHITE, 18).apply { setStroke(px(1), Color.rgb(222, 234, 255)) }
+                elevation = px(2).toFloat()
+                setOnClickListener { action() }
+            }
+            val iconBox = TextView(this).apply {
+                text = icon
+                textSize = 27f
+                gravity = Gravity.CENTER
+                setTextColor(tint)
+                background = rounded(Color.rgb(235, 243, 255), 18)
+            }
+            tile.addView(iconBox, LinearLayout.LayoutParams(px(54), px(54)))
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(9), 0, 0, 0)
+            }
+            labels.addView(label(title, 13f, navy, true))
+            labels.addView(label(subtitle, 10f, muted, false).apply { setPadding(0, px(3), 0, 0) })
+            tile.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            tile.addView(label("›", 26f, navy, true))
+            return tile
+        }
+        val shortcutRows = listOf(
+            listOf(
+                Triple("👤", "Personal Info", "Personal Info") to Color.rgb(0, 105, 235),
+                Triple("☎", "Contact", "Contact Details") to Color.rgb(0, 140, 75)
+            ),
+            listOf(
+                Triple("📍", "Address", "Address Details") to Color.rgb(225, 50, 65),
+                Triple("🎓", "Education", "Education Details") to Color.rgb(93, 42, 205)
+            ),
+            listOf(
+                Triple("💼", "Experience", "Work Experience") to Color.rgb(225, 105, 0),
+                Triple("🖼", "Photo & Signature", "Photo and Signature") to Color.rgb(0, 115, 160)
+            )
+        )
+        shortcutRows.forEach { rowItems ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            rowItems.forEachIndexed { index, item ->
+                val (info, tint) = item
+                val tile = profileShortcut(info.first, info.second, info.third, tint) {
+                    if (info.second == "Photo & Signature") {
+                        uploadRow.visibility = View.VISIBLE
+                        uploadRow.requestFocus()
+                    } else {
+                        editProfileButton.performClick()
+                    }
+                }
+                row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    if (index == 0) rightMargin = px(7) else leftMargin = px(7)
+                })
+            }
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
+        }
+        if (missingProfileItems.isNotEmpty()) {
+            val reminder = verticalCard().apply {
+                setPadding(px(16), px(14), px(16), px(14))
+                background = rounded(Color.rgb(255, 247, 218), 20).apply {
+                    setStroke(px(1), Color.rgb(255, 218, 80))
+                }
+            }
+            reminder.addView(label("⚠  Remaining Information", 16f, Color.rgb(211, 91, 0), true))
+            val reminderText = missingProfileItems.take(4).joinToString("     •     ") { it }
+            reminder.addView(label(reminderText, 13f, navy, false).apply { setPadding(0, px(8), 0, 0) })
+            content.addView(reminder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
+        }
 
         val hasProfileDetails = summaryFields.any { p.optString(it.second).isNotBlank() }
         if (!hasProfileDetails) {
