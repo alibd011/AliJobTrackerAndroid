@@ -3788,45 +3788,23 @@ private fun showHome() {
     }
 
     private fun showSaved() {
-        heading("Saved & Applications")
+        heading("সেভ")
+        paragraph("আপনার সংরক্ষিত চাকরি ও আবেদন")
+
         val saved = savedCirculars()
         val apps = applications()
-        val summary = verticalCard().apply {
-            setPadding(10, 10, 10, 10)
-            background = rounded(Color.WHITE, 16)
-        }
-        val summaryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun metric(value: String, title: String, icon: String): LinearLayout {
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(4, 7, 4, 7)
-                background = rounded(Color.rgb(250, 252, 255), 14).apply {
-                    setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(224, 233, 248))
-                }
-                addView(centerLabel(icon, 20f, Color.rgb(105, 145, 130), true))
-                addView(centerLabel(value, 20f, ink, true))
-                addView(centerLabel(title, 9f, muted, false))
+        val search = editField("").apply {
+            hint = appText("Search") + "..."
+            setSingleLine(true)
+            textSize = 14f
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.WHITE, 14).apply {
+                setStroke(dp(1), Color.rgb(225, 233, 230))
             }
         }
-        summaryRow.addView(metric(saved.length().toString(), "Saved Jobs", "▮"), LinearLayout.LayoutParams(0, -2, 1f))
-        summaryRow.addView(metric(apps.length().toString(), "Applications", "▤"), LinearLayout.LayoutParams(0, -2, 1f))
-        val examCount = (0 until apps.length()).count { i ->
-            val d = apps.optJSONObject(i)?.optString("examDate").orEmpty()
-            d.isNotBlank() && d != "Not announced"
-        }
-        summaryRow.addView(metric(examCount.toString(), "Exam Pending", "◷"), LinearLayout.LayoutParams(0, -2, 1f))
-        val paidTotal = (0 until apps.length()).sumOf { index ->
-            val job = apps.optJSONObject(index) ?: JSONObject()
-            if (job.optString("feeStatus") == "Paid") {
-                JobCircularFilters.normalizeCircularDate(job.optString("feeAmount"))
-                    .filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
-            } else 0.0
-        }
-        summaryRow.addView(metric("৳" + String.format(Locale.US, "%.0f", paidTotal), "ফি পরিশোধ", "৳"),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        summary.addView(summaryRow)
-        content.addView(summary)
+        content.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(12)
+        })
 
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -3855,6 +3833,14 @@ private fun showHome() {
             appliedTab.textSize = 12f
             styleTab(appliedTab, selected == "applied")
             addApplicationButton.visibility = if (selected == "applied") View.VISIBLE else View.GONE
+            val query = search.text.toString().trim().lowercase(Locale.getDefault())
+            listOf(savedList, appList).forEach { list ->
+                for (index in 0 until list.childCount) {
+                    val child = list.getChildAt(index)
+                    val searchable = child.tag?.toString().orEmpty()
+                    child.visibility = if (query.isBlank() || searchable.isBlank() || searchable.contains(query)) View.VISIBLE else View.GONE
+                }
+            }
         }
         savedTab.setOnClickListener { selected = "saved"; render() }
         appliedTab.setOnClickListener { selected = "applied"; render() }
@@ -3869,9 +3855,23 @@ private fun showHome() {
         } else {
             for (i in saved.length() - 1 downTo 0) {
                 val item = saved.optJSONObject(i) ?: continue
-                val card = verticalCard().apply { setPadding(11, 11, 11, 11); background = rounded(Color.WHITE, 15) }
+                val card = verticalCard().apply {
+                    setPadding(dp(14), dp(13), dp(14), dp(13))
+                    background = rounded(Color.WHITE, 16).apply {
+                        setStroke(dp(1), Color.rgb(235, 240, 237))
+                    }
+                    tag = listOf(item.optString("title"), item.optString("organization"), item.optString("source"), item.optString("applyDeadline"))
+                        .joinToString(" ").lowercase(Locale.getDefault())
+                }
+                val org = item.optString("organization").ifBlank { item.optString("source") }
                 card.addView(label(item.optString("title", "Job Circular"), 15f, ink, true))
-                card.addView(label("আবেদনের শেষ তারিখ: " + item.optString("applyDeadline", "উল্লেখ নেই"), 12f, muted, false))
+                if (org.isNotBlank()) card.addView(label(org, 12f, muted, false))
+                val deadline = item.optString("applyDeadline", "উল্লেখ নেই")
+                card.addView(label("শেষ তারিখ: " + deadline, 12f, muted, false))
+                card.addView(label("চলমান", 10f, Color.rgb(45, 125, 86), true).apply {
+                    setPadding(dp(8), dp(4), dp(8), dp(4))
+                    background = rounded(Color.rgb(232, 245, 237), 20)
+                })
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 actions.addView(button("Details & Apply ↗") {
                     val link = item.optString("url")
@@ -3898,7 +3898,14 @@ private fun showHome() {
         } else {
             for (i in apps.length() - 1 downTo 0) {
                 val job = apps.optJSONObject(i) ?: continue
-                val card = verticalCard().apply { setPadding(13, 13, 13, 13); background = rounded(Color.WHITE, 15) }
+                val card = verticalCard().apply {
+                    setPadding(dp(14), dp(13), dp(14), dp(13))
+                    background = rounded(Color.WHITE, 16).apply {
+                        setStroke(dp(1), Color.rgb(235, 240, 237))
+                    }
+                    tag = listOf(job.optString("post"), job.optString("organization"), job.optString("status"), job.optString("resultStatus"))
+                        .joinToString(" ").lowercase(Locale.getDefault())
+                }
                 card.addView(label(job.optString("post", "Job Application"), 15f, ink, true))
                 card.addView(label(job.optString("organization", "Organization"), 12f, muted, false))
                 val status = job.optString("resultStatus", "Awaiting").takeIf { it != "Awaiting" }
@@ -3960,6 +3967,11 @@ private fun showHome() {
             textSize = 13f
         }
         content.addView(addApplicationButton)
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render()
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
         render()
     }
 
