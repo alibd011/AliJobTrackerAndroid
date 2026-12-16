@@ -12,10 +12,20 @@ service cloud.firestore {
         (documentId == 'applications' && request.resource.data.keys().hasOnly(['applicationsJson', 'updatedAt']) &&
           request.resource.data.applicationsJson is string && request.resource.data.applicationsJson.size() <= 900000 &&
           request.resource.data.updatedAt is int) ||
-        (documentId in ['media_photo', 'media_signature'] &&
-          request.resource.data.keys().hasOnly(['imageBase64', 'updatedAt']) &&
-          request.resource.data.imageBase64 is string && request.resource.data.imageBase64.size() <= 420000 &&
-          request.resource.data.updatedAt is int)
+        (documentId == 'media_photo' &&
+          request.resource.data.keys().hasOnly(['imageBase64', 'width', 'height', 'sizeBytes', 'updatedAt']) &&
+          request.resource.data.keys().hasAll(['imageBase64', 'width', 'height', 'sizeBytes', 'updatedAt']) &&
+          request.resource.data.imageBase64 is string && request.resource.data.imageBase64.size() <= 140000 &&
+          request.resource.data.width == 300 && request.resource.data.height == 300 &&
+          request.resource.data.sizeBytes is int && request.resource.data.sizeBytes > 0 &&
+          request.resource.data.sizeBytes < 102400 && request.resource.data.updatedAt is int) ||
+        (documentId == 'media_signature' &&
+          request.resource.data.keys().hasOnly(['imageBase64', 'width', 'height', 'sizeBytes', 'updatedAt']) &&
+          request.resource.data.keys().hasAll(['imageBase64', 'width', 'height', 'sizeBytes', 'updatedAt']) &&
+          request.resource.data.imageBase64 is string && request.resource.data.imageBase64.size() <= 70000 &&
+          request.resource.data.width == 300 && request.resource.data.height == 80 &&
+          request.resource.data.sizeBytes is int && request.resource.data.sizeBytes > 0 &&
+          request.resource.data.sizeBytes < 51200 && request.resource.data.updatedAt is int)
       );
       allow delete: if isOwner(uid) && documentId in ['data', 'applications', 'media_photo', 'media_signature'];
     }
