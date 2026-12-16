@@ -1707,9 +1707,9 @@ private fun showHome() {
         gravity = Gravity.CENTER_VERTICAL
     }
     val welcomeText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    val greetingView = label("Welcome back 👋", 21f, white, true)
+    val greetingView = label("Welcome 👋", 21f, white, true)
     welcomeText.addView(greetingView)
-    welcomeText.addView(label("Welcome to Ali Jobsmate", 12f, Color.rgb(190, 205, 231), false))
+    welcomeText.addView(label("Find • Apply • Track", 12f, Color.rgb(190, 205, 231), false))
     Handler(Looper.getMainLooper()).postDelayed({
         if (currentPage == "Home" && greetingView.isAttachedToWindow) {
             greetingView.animate().alpha(0f).setDuration(250).withEndAction {
@@ -6432,7 +6432,7 @@ private fun showHome() {
             "JOB SEARCH OVERVIEW" to "চাকরি খোঁজার সারসংক্ষেপ",
             "Latest Job Circulars" to "সর্বশেষ চাকরির বিজ্ঞপ্তি",
             "See All  ›" to "সব দেখুন  ›",
-            "Welcome back 👋" to "আবারও স্বাগতম 👋",
+            "Welcome 👋" to "স্বাগতম 👋",
             "Welcome to Ali Jobmate" to "Ali Jobmate-এ স্বাগতম",
             "Find • Apply • Track" to "খুঁজুন • আবেদন • ট্র্যাক",
             "Forgot Password?" to "পাসওয়ার্ড ভুলে গেছেন?",
@@ -6659,7 +6659,7 @@ private fun showHome() {
             "🌐  Continue with Google" to "🌐  Google দিয়ে চালিয়ে যান",
             "Apps Update Now" to "অ্যাপ আপডেট",
             "‹ Back" to "‹ ফিরে যান",
-            "Welcome to Ali Jobsmate" to "Ali Jobmate-এ স্বাগতম",
+            "Find • Apply • Track" to "খুঁজুন • আবেদন • অগ্রগতি দেখুন",
             "YOUR JOB SEARCH OVERVIEW" to "আপনার চাকরি খোঁজার সারসংক্ষেপ",
             "Congratulations!" to "অভিনন্দন!",
             "Your SSC result has been saved to your profile successfully." to "আপনার SSC ফলাফল সফলভাবে প্রোফাইলে সংরক্ষণ হয়েছে।",
