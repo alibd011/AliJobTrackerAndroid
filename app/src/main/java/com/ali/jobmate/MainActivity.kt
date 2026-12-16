@@ -2363,7 +2363,7 @@ private fun showHome() {
                 isClickable = false
             }, LinearLayout.LayoutParams(-1, dp(27)))
             item.addView(TextView(this).apply {
-                text = entry.title
+                text = appText(entry.title)
                 textSize = 10f
                 maxLines = 1
                 includeFontPadding = false
