@@ -47,7 +47,7 @@ service cloud.firestore {
         request.resource.data.applicationStatus in ['live', 'upcoming'] &&
         request.resource.data.details is string && request.resource.data.details.size() <= 500 &&
         request.resource.data.url is string && request.resource.data.url.size() <= 2048 &&
-        request.resource.data.url.matches('https://([A-Za-z0-9-]+\\.)*(teletalk\\.com\\.bd|jobsbangladesh\\.gov\\.bd|bpsc\\.gov\\.bd|ntrca\\.gov\\.bd|dpe\\.gov\\.bd|bjsc\\.gov\\.bd|bb\\.org\\.bd|bcc\\.gov\\.bd|bankasia-bd\\.com|pubalibangla\\.com|citybankplc\\.com|bracbank\\.com|ucb\\.com\\.bd)/.*') &&
+        request.resource.data.url.matches('https://([A-Za-z0-9-]+\\.)*(teletalk\\.com\\.bd|jobsbangladesh\\.gov\\.bd|bpsc\\.gov\\.bd|ntrca\\.gov\\.bd|dpe\\.gov\\.bd|bjsc\\.gov\\.bd|bb\\.org\\.bd|bcc\\.gov\\.bd|bankasia-bd\\.com|pubalibangla\\.com|citybankplc\\.com|bracbank\\.com|ucb\\.com\\.bd|bdjobs\\.com|chakri\\.com|skill\\.jobs|jobs\\.com\\.bd)/.*') &&
         request.resource.data.collectedAt is int;
     }
 
