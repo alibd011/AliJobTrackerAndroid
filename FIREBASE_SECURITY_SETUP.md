@@ -36,6 +36,9 @@ is not supported and must not be simulated or stored in Firestore.
    photo/signature sync using two devices signed into the same account.
 5. Confirm that a signed-in user cannot read or write another user's private
    documents, and unauthenticated private access is denied.
+6. Photo/signature media documents must accept the five fields written by the app:
+   `imageBase64`, `width`, `height`, `sizeBytes`, and `updatedAt`. The rules enforce
+   300×300 / under 100 KB for photos and 300×80 / under 50 KB for signatures.
 
 The app stores local profile/application data in Android Keystore-backed
 EncryptedSharedPreferences. NID, passport, birth-registration identifiers,
