@@ -3996,9 +3996,13 @@ private fun showHome() {
     // --------------------------------------------------
 
     private fun showJobCirculars() {
+        heading("Find Your Job 💼")
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
 
+        val categoryScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val categoryNames = listOf("সব", "সরকারি", "আধা সরকারি", "স্বায়ত্তশাসিত", "ব্যাংক", "বেসরকারি")
         var selectedCategory = "সব"
         var selectedQuickFilter = "সব"
         val categoryViews = linkedMapOf<String, TextView>()
@@ -4082,7 +4086,6 @@ private fun showHome() {
                     background = rounded(if (active) Color.rgb(225, 246, 235) else Color.rgb(255, 237, 237), 15)
                 })
                 card.addView(titleRow)
-                card.addView(label(source + " • " + category, 11f, muted, false))
                 card.addView(label("আবেদনের শেষ তারিখ: " + deadline, 11f, muted, false).apply {
                     setPadding(0, dp(4), 0, dp(7))
                 })
