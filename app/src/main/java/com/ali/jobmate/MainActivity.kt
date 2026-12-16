@@ -3048,7 +3048,7 @@ private fun showHome() {
         addLabeledField(profileBox, "Post Office", permanentPostOffice)
         addLabeledField(profileBox, "Post Code", permanentPostCode)
         addLabeledField(profileBox, "Permanent Address (full, optional)", permanent)
-        profileBox.addView(label("5. OTHER INFORMATION & QUALIFICATIONS", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
+        profileBox.addView(label("4. EDUCATION & EXPERIENCE", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
         addLabeledField(profileBox, "Professional Qualification", professionalQualification)
         addLabeledField(profileBox, "Organization / Employer Name", organizationName)
         addLabeledField(profileBox, "Designation / Job Title", designation)
@@ -3059,9 +3059,6 @@ private fun showHome() {
         addLabeledField(profileBox, "Training / Certifications", training)
         addLabeledField(profileBox, "Languages", languages)
         addLabeledField(profileBox, "Additional Experience Details", professionalExperience)
-        profileBox.addView(label("4. EDUCATION & EXPERIENCE", 16f, navy, true).apply {
-            setPadding(0, 14, 0, 8)
-        })
         profileBox.addView(label("EDUCATION INFORMATION", 14f, navy, true).apply {
             setPadding(0, 8, 0, 6)
         })
