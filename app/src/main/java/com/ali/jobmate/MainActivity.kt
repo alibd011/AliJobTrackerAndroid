@@ -6430,7 +6430,27 @@ private fun showHome() {
             "Reminder settings" to "রিমাইন্ডার সেটিংস",
             "Default: follow your phone's sound mode. If enabled, alerts use the phone's alarm volume. Android may still restrict sound; Do Not Disturb access may be needed." to "ডিফল্টভাবে ফোনের সাউন্ড মোড অনুসরণ করবে। চালু করলে অ্যালার্ট ফোনের অ্যালার্ম ভলিউম ব্যবহার করবে। Android সাউন্ড সীমিত করতে পারে; Do Not Disturb অনুমতি প্রয়োজন হতে পারে।",
             "Browser ↗" to "ব্রাউজার ↗",
-            "Preview" to "প্রিভিউ"
+            "Preview" to "প্রিভিউ",
+            "🔎  JOBS  💻" to "🔎  চাকরি  💻",
+            "👤  Create Account" to "👤  অ্যাকাউন্ট তৈরি করুন",
+            "➜  Login" to "➜  লগইন",
+            "🌐  Continue with Google" to "🌐  Google দিয়ে চালিয়ে যান",
+            "Apps Update Now" to "অ্যাপ আপডেট",
+            "‹ Back" to "‹ ফিরে যান",
+            "Welcome to Ali Jobsmate" to "Ali Jobmate-এ স্বাগতম",
+            "YOUR JOB SEARCH OVERVIEW" to "আপনার চাকরি খোঁজার সারসংক্ষেপ",
+            "Congratulations!" to "অভিনন্দন!",
+            "Your SSC result has been saved to your profile successfully." to "আপনার SSC ফলাফল সফলভাবে প্রোফাইলে সংরক্ষণ হয়েছে।",
+            "Opening your Profile…" to "আপনার প্রোফাইল খোলা হচ্ছে…",
+            "✎ Edit" to "✎ সম্পাদনা",
+            "↗ Website" to "↗ ওয়েবসাইট",
+            "🔄  Check New Notices" to "🔄  নতুন নোটিশ দেখুন",
+            "⚙ Sound" to "⚙ শব্দ",
+            "Exam date:" to "পরীক্ষার তারিখ:",
+            "Results updated:" to "ফলাফল আপডেট হয়েছে:",
+            "Post:" to "পদ:",
+            "Roll:" to "রোল:",
+            "Result:" to "ফলাফল:"
         )
         return if ((prefs.getString("app_language", "bn") ?: "bn") == "en") {
             translations[value] ?: value
