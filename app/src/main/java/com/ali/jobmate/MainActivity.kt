@@ -4650,12 +4650,12 @@ private fun showHome() {
         val allJobsDeadlineLabel = Regex("""(?i)(?:application\s+end\s+date|শেষ\s+তারিখ|আবেদনের\s+শেষ\s+তারিখ)\s*:?\s*(\d{1,2}[./ -](?:\d{1,2}|[A-Za-z]{3,9})[./ ,-]\d{2,4}|\d{4}-\d{2}-\d{2})""")
         try {
             val base = "https://alljobs.teletalk.com.bd/jobs?orgid=1&keyword=&posted=YES"
-            val maxPages = 50
+            val maxPages = 12
             for (page in 1..maxPages) {
                 val pageUrl = if (page == 1) base else "$base&page=$page"
                 val doc = org.jsoup.Jsoup.connect(pageUrl)
                     .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                    .timeout(12000)
+                    .timeout(6500)
                     .maxBodySize(4 * 1024 * 1024)
                     .get()
 
@@ -4837,7 +4837,7 @@ private fun showHome() {
             try {
                 val doc = org.jsoup.Jsoup.connect(pageUrl)
                     .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                    .timeout(9000)
+                    .timeout(6500)
                     .maxBodySize(3 * 1024 * 1024)
                     .get()
 
@@ -4931,14 +4931,14 @@ private fun showHome() {
                                     .containsMatchIn(target))
                     }
                     .distinctBy { it.first.substringBefore("#").trimEnd('/') }
-                    .take(3)
+                    .take(12)
 
                 for ((detailUrl, anchorText, _) in detailCandidates) {
                     if (detailUrl == pageUrl) continue
                     try {
                         val detailDoc = org.jsoup.Jsoup.connect(detailUrl)
                             .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                            .timeout(5000)
+                            .timeout(4000)
                             .maxBodySize(2 * 1024 * 1024)
                             .get()
                         val detailText = detailDoc.text().replace(Regex("\\s+"), " ").trim().take(5000)
@@ -5090,7 +5090,8 @@ private fun showHome() {
             "teletalk.com.bd", "jobsbangladesh.gov.bd", "bpsc.gov.bd",
             "ntrca.gov.bd", "dpe.gov.bd", "bjsc.gov.bd", "bb.org.bd",
             "bcc.gov.bd", "bankasia-bd.com", "pubalibangla.com",
-            "citybankplc.com", "bracbank.com", "ucb.com.bd"
+            "citybankplc.com", "bracbank.com", "ucb.com.bd",
+            "bdjobs.com", "chakri.com", "skill.jobs", "jobs.com.bd"
         )
         val trustedUrl = try {
             val parsed = URL(url)
