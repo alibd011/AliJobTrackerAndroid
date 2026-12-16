@@ -4119,7 +4119,7 @@ private fun showHome() {
             val activeCount = (0 until items.length()).count {
                 items.optJSONObject(it)?.let { item -> isApplicationDeadlineActive(item.optString("applyDeadline")) } == true
             }
-            status.text = "মোট " + items.length() + "টি • চলমান " + activeCount + "টি"
+            status.text = appText("মোট " + items.length() + "টি • চলমান " + activeCount + "টি")
 
             if (filtered.isEmpty()) {
                 listContainer.addView(label(
@@ -4248,7 +4248,7 @@ private fun showHome() {
         }
         listOf("সব", "নতুন", "শেষ সময় কাছাকাছি").forEach { name ->
             val chip = TextView(this).apply {
-                text = name
+                text = appText(name)
                 gravity = Gravity.CENTER
                 textSize = 11f
                 setPadding(dp(10), dp(6), dp(10), dp(6))
@@ -6261,6 +6261,8 @@ private fun showHome() {
             "চাকরির বিজ্ঞপ্তি" to "Job circular",
             "অফিসিয়াল উৎস" to "Official source",
             "চলমান" to "Active",
+            "☆ Save" to "☆ Save",
+            "✓ Saved" to "✓ Saved",
             "মেয়াদ শেষ" to "Expired",
             "বিজ্ঞপ্তির বিস্তারিত" to "Circular details",
             "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗" to "Open official circular ↗",
@@ -6511,6 +6513,8 @@ private fun showHome() {
             "Google Login failed." to "Google লগইন ব্যর্থ হয়েছে।",
             "Auto Fill" to "স্বয়ংক্রিয়ভাবে পূরণ",
             "Save" to "সংরক্ষণ",
+            "☆ Save" to "☆ সংরক্ষণ",
+            "✓ Saved" to "✓ সংরক্ষিত",
             "Edit" to "সম্পাদনা",
             "Delete" to "মুছুন",
             "Remove" to "সরান",
@@ -6724,8 +6728,9 @@ private fun showHome() {
         if (language == "en") {
             if (value == "Details & Apply ↗" || value == "Details & Apply") return value
             if (value == "বিস্তারিত ও আবেদন ↗") return "Details & Apply ↗"
-            if (value.startsWith("অবস্থা: চলমান") && value.contains(circularDeadlineMarker)) {
-                return "Status: Ongoing • Last Date: " + value.substringAfter(circularDeadlineMarker)
+            if (value.startsWith("অবস্থা: চলমান") && value.contains("•")) {
+                val deadline = value.substringAfter("•").substringAfter("শেষ তারিখ:").trim()
+                return "Status: Ongoing • Last Date: " + deadline
             }
             if (value.startsWith("Status: Ongoing • Last Date: ")) return value
         } else {
@@ -6734,6 +6739,8 @@ private fun showHome() {
             if (value.startsWith("Status: Ongoing • Last Date: ")) {
                 return "অবস্থা: চলমান • শেষ তারিখ: " + value.removePrefix("Status: Ongoing • Last Date: ")
             }
+            val englishCount = Regex("^Total: (\\d+) • Active: (\\d+)$").matchEntire(value)
+            if (englishCount != null) return "মোট: ${englishCount.groupValues[1]} • চলমান: ${englishCount.groupValues[2]}"
         }
 
         if (language == "en") {
