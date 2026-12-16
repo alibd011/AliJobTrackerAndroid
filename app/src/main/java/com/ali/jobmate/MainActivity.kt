@@ -1068,7 +1068,7 @@ private fun authField(icon: String, hintText: String): EditText {
     val density = resources.displayMetrics.density
     fun dp(value: Int) = (value * density).toInt()
     return EditText(this).apply {
-        hint = "$icon  $hintText"
+        hint = appText("$icon  $hintText")
         textSize = 16f
         setTextColor(ink)
         setHintTextColor(muted)
@@ -1521,19 +1521,19 @@ private fun showAgeCheck(preselectedDate: String? = null) {
     }
 
     val referenceDate = editField("").apply {
-        hint = "বয়স গণনার তারিখ (dd-MM-yyyy)"
+        hint = appText("বয়স গণনার তারিখ (dd-MM-yyyy)")
         setSingleLine(true)
         val chosenDate = preselectedDate?.let { JobCircularFilters.parseCircularDate(it) }
         setText(chosenDate?.let { java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(it) }
             ?: java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(java.util.Date()))
     }
     val generalLimitField = editField("").apply {
-        hint = "সাধারণ বয়সসীমা (ডিফল্ট ৩০)"
+        hint = appText("সাধারণ বয়সসীমা (ডিফল্ট ৩০)")
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setText(prefs.getInt("general_age_limit", 30).toString())
     }
     val quotaLimitField = editField("").apply {
-        hint = "কোটা বয়সসীমা (ডিফল্ট ৩২)"
+        hint = appText("কোটা বয়সসীমা (ডিফল্ট ৩২)")
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setText(prefs.getInt("quota_age_limit", 32).toString())
     }
@@ -1546,21 +1546,21 @@ private fun showAgeCheck(preselectedDate: String? = null) {
         }
     }
     val minimumAge = editField("").apply {
-        hint = "সর্বনিম্ন বয়স (ঐচ্ছিক)"
+        hint = appText("সর্বনিম্ন বয়স (ঐচ্ছিক)")
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setSingleLine(true)
     }
     val maximumAge = editField("").apply {
-        hint = "সর্বোচ্চ বয়স (ঐচ্ছিক)"
+        hint = appText("সর্বোচ্চ বয়স (ঐচ্ছিক)")
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setSingleLine(true)
     }
     val requiredEducation = editField("").apply {
-        hint = "এসএসসি / এইচএসসি / স্নাতক / স্নাতকোত্তর (ঐচ্ছিক)"
+        hint = appText("এসএসসি / এইচএসসি / স্নাতক / স্নাতকোত্তর (ঐচ্ছিক)")
         setSingleLine(true)
     }
     val requiredSubject = editField("").apply {
-        hint = "বিভাগ / বিষয় (ঐচ্ছিক)"
+        hint = appText("বিভাগ / বিষয় (ঐচ্ছিক)")
         setSingleLine(true)
     }
     fun addField(title: String, field: EditText) {
@@ -2823,7 +2823,7 @@ private fun showHome() {
         val dob = field("dob").apply {
             isFocusable = false
             isClickable = true
-            hint = "Select date of birth"
+            hint = appText("Select date of birth")
             setOnClickListener {
                 val target = this
                 val cal = java.util.Calendar.getInstance()
@@ -3224,7 +3224,7 @@ private fun showHome() {
             }
 
             val passwordInput = EditText(this).apply {
-                hint = "Enter your account password"
+                hint = appText("Enter your account password")
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or
                     android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 setSingleLine(true)
@@ -3788,7 +3788,7 @@ private fun showHome() {
 
         // Compact search field with only the search icon; no duplicate Search heading.
         val search = editField("").apply {
-            hint = "Search by job"
+            hint = appText("Search by job")
             setSingleLine(true)
             textSize = 18f
             background = null
@@ -5167,7 +5167,7 @@ private fun showHome() {
             card.addView(button("Update Exam Date") {
                 val input = EditText(this).apply {
                     setSingleLine(true)
-                    hint = "e.g. 25-12-2026, 10:00 AM"
+                    hint = appText("e.g. 25-12-2026, 10:00 AM")
                     setText(examDate)
                     setSelection(text.length)
                 }
@@ -6100,6 +6100,54 @@ private fun showHome() {
     private fun appText(value: String): String {
         if ((prefs.getString("app_language", "bn") ?: "bn") != "en") return value
         val translations = mapOf(
+            "চাকরি খুঁজুন • আবেদন করুন • আপডেট পান" to "Find jobs • Apply • Get updates",
+            "প্রোফাইলে জন্মতারিখ যোগ করুন" to "Add your date of birth to your profile",
+            "প্রোফাইলে জন্মতারিখ দেওয়া নেই" to "Date of birth is not set in your profile",
+            "বয়স গণনার তারিখ (dd-MM-yyyy)" to "Age cutoff date (dd-MM-yyyy)",
+            "সাধারণ বয়সসীমা (ডিফল্ট ৩০)" to "General age limit (default 30)",
+            "কোটা বয়সসীমা (ডিফল্ট ৩২)" to "Quota age limit (default 32)",
+            "সর্বনিম্ন বয়স (ঐচ্ছিক)" to "Minimum age (optional)",
+            "সর্বোচ্চ বয়স (ঐচ্ছিক)" to "Maximum age (optional)",
+            "এসএসসি / এইচএসসি / স্নাতক / স্নাতকোত্তর (ঐচ্ছিক)" to "SSC / HSC / Bachelor's / Master's (optional)",
+            "বিভাগ / বিষয় (ঐচ্ছিক)" to "Department / Subject (optional)",
+            "তারিখ ও বয়সের সীমা দিয়ে হিসাব করুন।" to "Calculate using the cutoff date and age limits.",
+            "প্রোফাইলে সঠিক জন্মতারিখ যোগ করুন।" to "Add a valid date of birth to your profile.",
+            "বয়স গণনার তারিখ dd-MM-yyyy ফরম্যাটে লিখুন।" to "Enter the cutoff date in dd-MM-yyyy format.",
+            "বয়স গণনার তারিখ জন্মতারিখের আগে হতে পারবে না।" to "The cutoff date cannot be earlier than the date of birth.",
+            "সাধারণ ও কোটা বয়সসীমা সঠিকভাবে দিন।" to "Enter valid general and quota age limits.",
+            "সর্বনিম্ন ও সর্বোচ্চ বয়সের সীমা সঠিকভাবে দিন।" to "Enter valid minimum and maximum age limits.",
+            "সর্বনিম্ন শিক্ষাগত যোগ্যতা" to "Minimum education requirement",
+            "এখনো কোনো রিমাইন্ডার সেট করা হয়নি।" to "No reminders have been set yet.",
+            "সব রিমাইন্ডার দেখতে ট্যাপ করুন" to "Tap to view all reminders",
+            "কম আলোতে আরামদায়ক গাঢ় রঙের থিম ব্যবহার করুন।" to "Use a comfortable dark theme in low light.",
+            "ডিফল্টে বন্ধ। চালু করলে অ্যাপ খুলতে PIN লাগবে। PIN এনক্রিপ্টেড স্টোরেজে hash আকারে থাকে।" to "Off by default. When enabled, a PIN is required to open the app. The PIN hash is stored encrypted.",
+            "এখনো কোনো সার্কুলার Save করা হয়নি। Jobs থেকে ☆ Save Circular চাপুন।" to "No circulars saved yet. Go to Jobs and tap ☆ Save Circular.",
+            "এখনো কোনো আবেদন যোগ করা হয়নি। My Applications থেকে Add Application করুন।" to "No applications added yet. Add an application from My Applications.",
+            "তারিখ ঘোষণা হয়নি" to "Date not announced",
+            "ফি ও পেমেন্ট পরিচালনা" to "Manage fees & payments",
+            "আবেদন ফি (টাকা)" to "Application fee (BDT)",
+            "পেমেন্টের অবস্থা" to "Payment status",
+            "ট্রানজেকশন আইডি (ঐচ্ছিক)" to "Transaction ID (optional)",
+            "পেমেন্টের তারিখ" to "Payment date",
+            "সার্কুলার লোড হচ্ছে..." to "Loading circulars...",
+            "সার্কুলার সাজান:" to "Sort circulars:",
+            "সেভ করা সার্কুলার দেখানো হচ্ছে • নতুন সার্কুলার খোঁজা হচ্ছে..." to "Showing saved circulars • Checking for new circulars...",
+            "প্রতিষ্ঠান: $organization" to "Organization: $organization",
+            "অবস্থা: চলমান" to "Status: Active",
+            "অবস্থা: মেয়াদ শেষ" to "Status: Expired",
+            "ধরন: " to "Category: ",
+            "প্রকাশের তারিখ: " to "Published: ",
+            "আবেদনের শেষ তারিখ: " to "Application deadline: ",
+            "অফিসিয়াল বিজ্ঞপ্তিতে বিস্তারিত দেখুন।" to "See the official circular for details.",
+            "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗" to "Open official circular ↗",
+            "ফিরে যান" to "Go back",
+            "শেষ চেক: $lastCheckText" to "Last checked: $lastCheckText",
+            "কোন আবেদনের নোটিশ দেখতে চান?" to "Which application's notices would you like to see?",
+            "প্রকাশ: " to "Published: ",
+            "নোটিশ দেখুন ↗" to "View notice ↗",
+            "পড়া হয়েছে" to "Read",
+            "এখনো কোনো আসন্ন রিমাইন্ডার নেই। আমার আবেদনসমূহ থেকে রিমাইন্ডার সেট করুন।" to "No upcoming reminders. Set reminders from My Applications.",
+            "আবেদনসমূহ দেখুন" to "View applications",
             "ইমেইল ঠিকানা" to "Email address",
             "পাসওয়ার্ড" to "Password",
             "পাসওয়ার্ড দেখান" to "Show password",
