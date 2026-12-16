@@ -1810,6 +1810,8 @@ private fun showHome() {
         val item = circulars.optJSONObject(i) ?: continue
         val deadline = item.optString("applyDeadline").trim()
         if (!isApplicationDeadlineActive(item.optString("applyDeadline"))) continue
+        val openingDate = item.optString("applyStartDate")
+        val notStarted = openingDate.isNotBlank() && (parseCircularDate(openingDate)?.after(Date()) == true)
         val title = listOf("title", "jobTitle", "postTitle", "designation", "post", "position", "name")
             .map { item.optString(it).trim() }
             .firstOrNull { it.isNotBlank() }
@@ -1829,7 +1831,7 @@ private fun showHome() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        meta.addView(label("চলমান", 11f, Color.rgb(35, 133, 87), true), LinearLayout.LayoutParams(0, -2, 1f))
+        meta.addView(label(if (notStarted) "আবেদন শুরুর অপেক্ষায়" else "চলমান", 11f, Color.rgb(35, 133, 87), true), LinearLayout.LayoutParams(0, -2, 1f))
         meta.addView(label((if (notStarted) "শুরু: $openingDate • " else "") + "শেষ: $deadline", 10f, muted, false).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
