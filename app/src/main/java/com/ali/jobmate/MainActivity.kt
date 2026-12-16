@@ -1421,6 +1421,31 @@ header.addView(
     LinearLayout.LayoutParams(0, -2, 1f)
 )
 
+// One-tap language switch stays at the far right of the top menu bar.
+// The button always shows the language the user can switch TO.
+val languageSwitch = TextView(this).apply {
+    text = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "বাংলা" else "English"
+    textSize = 14f
+    typeface = Typeface.DEFAULT_BOLD
+    setTextColor(white)
+    gravity = Gravity.CENTER
+    setPadding(14, 9, 14, 9)
+    background = rounded(Color.rgb(104, 82, 207), 18)
+    isClickable = true
+    isFocusable = true
+    contentDescription = if ((prefs.getString("app_language", "bn") ?: "bn") == "en")
+        "Switch language to Bangla" else "Switch language to English"
+    setOnClickListener {
+        val nextLanguage = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "bn" else "en"
+        prefs.edit().putString("app_language", nextLanguage).putString("language_restore_page", currentPage).apply()
+        menuDialog?.dismiss()
+        showPage(currentPage)
+    }
+}
+header.addView(languageSwitch, LinearLayout.LayoutParams(-2, -2).apply {
+    marginStart = (8 * resources.displayMetrics.density).toInt()
+})
+
 root.addView(header)
 
         val scroll = ScrollView(this).apply {
