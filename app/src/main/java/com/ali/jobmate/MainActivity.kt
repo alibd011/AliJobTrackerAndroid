@@ -1874,7 +1874,7 @@ private fun showHome() {
                     }
                 }
                 addView(centerLabel(item.first, 25f, ink, false))
-                addView(centerLabel(appText(item.second), 10f, ink, true))
+                addView(centerLabel(appText(if (item.second == "Job Circulars") "Job Circular" else item.second), 10f, ink, true))
             }
             row.addView(tile, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
                 if (item != group.first()) marginStart = dp(5)
@@ -6595,7 +6595,7 @@ private fun showHome() {
             "আবেদনসমূহ দেখুন" to "View applications",
             "কোনো Browser পাওয়া যায়নি।" to "No browser app found.",
             "হোম" to "Home", "চাকরি" to "Jobs", "সেভড" to "Saved", "নোটিশ" to "Notices", "প্রোফাইল" to "Profile",
-            "Job Circulars" to "Job Circulars", "Circular Details" to "Circular Details", "My Jobs" to "My Jobs",
+            "Job Circulars" to "Job Circulars", "Job Circular" to "Job Circular", "চাকরির সার্কুলার" to "Job Circular", "Circular Details" to "Circular Details", "My Jobs" to "My Jobs",
             "Login" to "Login", "Create Account" to "Create Account", "Logout" to "Log out", "Settings" to "Settings",
             "About" to "About", "About Ali Jobmate" to "About Ali Jobmate", "Cancel" to "Cancel", "বাতিল" to "Cancel",
             "Save" to "Save", "Edit" to "Edit", "Delete" to "Delete", "Update" to "Update", "Search" to "Search",
@@ -6732,6 +6732,7 @@ private fun showHome() {
 
             "JOB SEARCH OVERVIEW" to "চাকরি খোঁজার সারসংক্ষেপ",
             "Latest Job Circulars" to "সর্বশেষ চাকরির বিজ্ঞপ্তি",
+            "Job Circular" to "চাকরির সার্কুলার",
             "See All  ›" to "সব দেখুন  ›",
             "Welcome 👋" to "স্বাগতম 👋",
             "Welcome to Ali Jobmate" to "Ali Jobmate-এ স্বাগতম",
