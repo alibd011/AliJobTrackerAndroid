@@ -4854,7 +4854,7 @@ private fun showHome() {
                 val typeLabel = when (obj.optString("type")) {
                     "EXAM" -> "পরীক্ষা / প্রবেশপত্র"
                     "RESULT" -> "ফলাফল / মেধাতালিকা"
-                    "APPLICATION" -> "আবেদন সংক্রান্ত"
+                    "APPLICATION" -> "অন্যান্য গুরুত্বপূর্ণ নোটিশ"
                     else -> "অন্যান্য গুরুত্বপূর্ণ নোটিশ"
                 }
                 card.addView(label(typeLabel, 11f, navyLight, true))
