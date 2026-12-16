@@ -4879,6 +4879,17 @@ private fun showHome() {
             android.util.Log.w("AliJobTracker", "AllJobs live jobs listing unavailable", e)
         }
 
+        // Temporary Teletalk-only mode: keep the direct VAS live register and
+        // AllJobs by Teletalk, but do not crawl any other government, bank or job source.
+        val teletalkOnly = collected.filter { isTeletalkCircular(it) }
+            .sortedByDescending { parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L }
+            .take(100)
+        android.util.Log.i(
+            "AliJobTracker",
+            "Teletalk-only feed: accepted=${teletalkOnly.size}; other sources skipped"
+        )
+        return JSONArray().also { result -> teletalkOnly.forEach { result.put(it) } }
+
         // Verified official portals. Each is isolated: one failed website cannot stop
         // the remaining sources or erase the last successful cache.
         val officialSources = listOf(
@@ -5082,11 +5093,22 @@ private fun showHome() {
             android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
     }
 
+    private fun isTeletalkCircular(item: JSONObject): Boolean {
+        val source = item.optString("source").trim()
+        val url = item.optString("url").trim()
+        if (!source.contains("teletalk", ignoreCase = true)) return false
+        return try {
+            val host = URL(url).host.lowercase(Locale.ROOT)
+            host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd")
+        } catch (_: Exception) { false }
+    }
+
     private fun mergeCircularArrays(first: JSONArray, second: JSONArray): JSONArray {
         val unique = linkedMapOf<String, JSONObject>()
         fun collect(array: JSONArray) {
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
+                if (!isTeletalkCircular(item)) continue
                 unique[circularDocumentId(item)] = JSONObject(item.toString())
             }
         }
@@ -5164,9 +5186,7 @@ private fun showHome() {
                     shared.put(item)
                 }
                 val local = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
-                if (shared.length() > 0) {
-                    prefs.edit().putString("job_circulars_cache", mergeCircularArrays(shared, local).toString()).apply()
-                }
+                prefs.edit().putString("job_circulars_cache", mergeCircularArrays(shared, local).toString()).apply()
                 onComplete?.invoke()
             }.addOnFailureListener {
                 android.util.Log.w("AliJobTracker", "Shared circular download failed", it)
@@ -5181,9 +5201,8 @@ private fun showHome() {
         val status = item.optString("applicationStatus", "live")
         val deadline = item.optString("applyDeadline")
         val startDate = item.optString("applyStartDate")
-        val allowedCategories = setOf("সরকারি", "স্বায়ত্তশাসিত", "আধা সরকারি", "ব্যাংক")
         if (title.length !in 4..300 || url.length !in 1..2048 ||
-            category !in allowedCategories || status !in setOf("live", "upcoming")) return false
+            !isTeletalkCircular(item) || status !in setOf("live", "upcoming")) return false
         val trustedDomains = setOf(
             "teletalk.com.bd", "jobsbangladesh.gov.bd", "bpsc.gov.bd",
             "ntrca.gov.bd", "dpe.gov.bd", "bjsc.gov.bd", "bb.org.bd",
@@ -5246,18 +5265,17 @@ private fun showHome() {
         if (!force && System.currentTimeMillis() - last < 30 * 60 * 1000L) return
         Thread {
             val fresh = fetchLatestJobCirculars()
+            val previous = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+            // Sanitize old cache entries too: only direct Teletalk live circulars remain visible.
+            val merged = mergeCircularArrays(previous, fresh)
+            prefs.edit().putString("job_circulars_cache", merged.toString()).apply()
             if (fresh.length() > 0) {
-                // Every signed-in user who discovers an eligible official circular contributes it.
+                // Only direct Teletalk records are contributed in temporary Teletalk-only mode.
                 publishCircularsToFirebase(fresh)
-                val previous = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
-                val merged = mergeCircularArrays(previous, fresh)
-                prefs.edit().putString("job_circulars_cache", merged.toString())
-                    .putLong("last_circular_sync_time", System.currentTimeMillis())
-                    .apply()
+                prefs.edit().putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
             } else {
-                // Keep the last known-good circular list; an empty scrape is not proof
-                // that every active vacancy has closed.
-                android.util.Log.w("AliJobTracker", "Circular refresh returned 0 items; keeping saved cache")
+                // Retain previously known Teletalk records, but never show cached non-Teletalk jobs.
+                android.util.Log.w("AliJobTracker", "Teletalk refresh returned 0 items; retained only cached Teletalk circulars")
             }
             runOnUiThread {
                 if (currentPage == "Job Circulars" || currentPage == "Home") showPage(currentPage)
