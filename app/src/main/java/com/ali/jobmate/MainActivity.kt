@@ -2046,7 +2046,7 @@ private fun showHome() {
             content.addView(button("লগআউট") {
                 AlertDialog.Builder(this).setTitle("লগআউট")
                     .setMessage("আপনি কি এই অ্যাকাউন্ট থেকে লগআউট করতে চান?")
-                    .setNegativeButton("বাতিল", null)
+                    .setNegativeButton(appText("বাতিল"), null)
                     .setPositiveButton("লগআউট") { _, _ ->
                         auth.signOut()
                         prefs.edit().putString("profiles", "[]").putString("applications", "[]")
@@ -3721,7 +3721,7 @@ private fun showHome() {
                     panel.addView(label("পেমেন্টের তারিখ", 13f, ink, true)); panel.addView(paymentDate)
                     AlertDialog.Builder(this).setTitle("ফি ট্র্যাকার").setView(panel)
                         .setNegativeButton("বাতিল", null)
-                        .setPositiveButton("সংরক্ষণ") { _, _ ->
+                        .setPositiveButton(appText("সংরক্ষণ")) { _, _ ->
                             job.put("feeAmount", amount.text.toString().trim())
                             job.put("feeStatus", statuses.getOrNull(spinner.selectedItemPosition) ?: "Not set")
                             job.put("transactionId", transaction.text.toString().trim())
@@ -5013,13 +5013,13 @@ private fun showHome() {
         val id = job.optString("applicationId").ifBlank { return }
         val title = job.optString("organization") + " • " + job.optString("post")
         LocalReminderScheduler.schedule(this, id, "deadline", "আবেদনের শেষ তারিখ: " + title,
-            job.optString("applicationDeadline"), job.optBoolean("reminderDeadlineEnabled", false))
+            job.optString("applicationDeadline"), job.optBoolean("reminderDeadlineEnabled", false), prefs.getString("app_language", "bn") ?: "bn")
         LocalReminderScheduler.schedule(this, id, "fee", "ফি জমার শেষ তারিখ: " + title,
-            job.optString("paymentDeadline"), job.optBoolean("reminderFeeEnabled", false))
+            job.optString("paymentDeadline"), job.optBoolean("reminderFeeEnabled", false), prefs.getString("app_language", "bn") ?: "bn")
         LocalReminderScheduler.schedule(this, id, "admit", "প্রবেশপত্র ডাউনলোড: " + title,
-            job.optString("admitCardDate"), job.optBoolean("reminderAdmitEnabled", false))
+            job.optString("admitCardDate"), job.optBoolean("reminderAdmitEnabled", false), prefs.getString("app_language", "bn") ?: "bn")
         LocalReminderScheduler.schedule(this, id, "exam", "পরীক্ষার তারিখ: " + title,
-            job.optString("examDate"), job.optBoolean("reminderExamEnabled", false))
+            job.optString("examDate"), job.optBoolean("reminderExamEnabled", false), prefs.getString("app_language", "bn") ?: "bn")
     }
 
     private fun rescheduleSavedReminders() {
@@ -5037,34 +5037,34 @@ private fun showHome() {
             setTextColor(ink)
             isChecked = job.optBoolean(key, false)
         }
-        val deadline = reminderCheck("আবেদনের শেষ তারিখ", "reminderDeadlineEnabled")
-        val fee = reminderCheck("ফি জমার শেষ তারিখ", "reminderFeeEnabled")
-        val admit = reminderCheck("প্রবেশপত্র ডাউনলোড", "reminderAdmitEnabled")
-        val exam = reminderCheck("পরীক্ষার তারিখ", "reminderExamEnabled")
+        val deadline = reminderCheck(appText("আবেদনের শেষ তারিখ"), "reminderDeadlineEnabled")
+        val fee = reminderCheck(appText("ফি জমার শেষ তারিখ"), "reminderFeeEnabled")
+        val admit = reminderCheck(appText("প্রবেশপত্র ডাউনলোড"), "reminderAdmitEnabled")
+        val exam = reminderCheck(appText("পরীক্ষার তারিখ"), "reminderExamEnabled")
         listOf(deadline, fee, admit, exam).forEach { panel.addView(it) }
         AlertDialog.Builder(this)
-            .setTitle("রিমাইন্ডার সেটিংস")
-            .setMessage("তারিখের দিন সকাল ৯টায় ফোনে নোটিফিকেশন আসবে।")
+            .setTitle(appText("রিমাইন্ডার সেটিংস"))
+            .setMessage(appText("তারিখের দিন সকাল ৯টায় ফোনে নোটিফিকেশন আসবে।"))
             .setView(panel)
             .setNegativeButton("বাতিল", null)
             .setPositiveButton("সংরক্ষণ") { _, _ ->
                 if (deadline.isChecked && JobCircularFilters.parseCircularDate(job.optString("applicationDeadline")) == null) {
-                    toast("আবেদনের শেষ তারিখ আগে যোগ করুন।")
+                    toast(appText("আবেদনের শেষ তারিখ আগে যোগ করুন।"))
                     showAddJob(index)
                     return@setPositiveButton
                 }
                 if (fee.isChecked && JobCircularFilters.parseCircularDate(job.optString("paymentDeadline")) == null) {
-                    toast("ফি জমার শেষ তারিখ আগে যোগ করুন।")
+                    toast(appText("ফি জমার শেষ তারিখ আগে যোগ করুন।"))
                     showAddJob(index)
                     return@setPositiveButton
                 }
                 if (admit.isChecked && JobCircularFilters.parseCircularDate(job.optString("admitCardDate")) == null) {
-                    toast("প্রবেশপত্রের তারিখ আগে যোগ করুন।")
+                    toast(appText("প্রবেশপত্রের তারিখ আগে যোগ করুন।"))
                     showAddJob(index)
                     return@setPositiveButton
                 }
                 if (exam.isChecked && JobCircularFilters.parseCircularDate(job.optString("examDate")) == null) {
-                    toast("পরীক্ষার তারিখ আগে যোগ করুন।")
+                    toast(appText("পরীক্ষার তারিখ আগে যোগ করুন。"))
                     showAddJob(index)
                     return@setPositiveButton
                 }
@@ -5079,7 +5079,7 @@ private fun showHome() {
                 all.put(index, job)
                 saveApplications(all)
                 scheduleRemindersForJob(job)
-                toast("রিমাইন্ডার সংরক্ষণ হয়েছে")
+                toast(appText("রিমাইন্ডার সংরক্ষণ হয়েছে"))
                 showPage("Saved")
             }.show()
     }
@@ -6145,6 +6145,13 @@ private fun showHome() {
             "নোটিশ দেখুন ↗" to "View notice ↗",
             "পড়া হয়েছে" to "Read",
             "এখনো কোনো আসন্ন রিমাইন্ডার নেই। আমার আবেদনসমূহ থেকে রিমাইন্ডার সেট করুন।" to "No upcoming reminders. Set reminders from My Applications.",
+            "রিমাইন্ডার সেটিংস" to "Reminder settings",
+            "তারিখের দিন সকাল ৯টায় ফোনে নোটিফিকেশন আসবে।" to "A phone notification will arrive at 9:00 AM on the selected date.",
+            "আবেদনের শেষ তারিখ আগে যোগ করুন।" to "Add the application deadline first.",
+            "ফি জমার শেষ তারিখ আগে যোগ করুন।" to "Add the fee payment deadline first.",
+            "প্রবেশপত্রের তারিখ আগে যোগ করুন।" to "Add the admit card date first.",
+            "পরীক্ষার তারিখ আগে যোগ করুন।" to "Add the exam date first.",
+            "রিমাইন্ডার সংরক্ষণ হয়েছে" to "Reminder settings saved.",
             "আবেদনসমূহ দেখুন" to "View applications",
             "ইমেইল ঠিকানা" to "Email address",
             "পাসওয়ার্ড" to "Password",
@@ -6447,6 +6454,13 @@ private fun showHome() {
             "🔄  Check New Notices" to "🔄  নতুন নোটিশ দেখুন",
             "⚙ Sound" to "⚙ শব্দ",
             "Exam date:" to "পরীক্ষার তারিখ:",
+            "Reminder settings" to "রিমাইন্ডার সেটিংস",
+            "A phone notification will arrive at 9:00 AM on the selected date." to "নির্বাচিত তারিখে সকাল ৯টায় ফোনে নোটিফিকেশন আসবে।",
+            "Add the application deadline first." to "আগে আবেদনের শেষ তারিখ যোগ করুন।",
+            "Add the fee payment deadline first." to "আগে ফি জমার শেষ তারিখ যোগ করুন।",
+            "Add the admit card date first." to "আগে প্রবেশপত্রের তারিখ যোগ করুন।",
+            "Add the exam date first." to "আগে পরীক্ষার তারিখ যোগ করুন।",
+            "Reminder settings saved." to "রিমাইন্ডার সেটিংস সংরক্ষণ হয়েছে।",
             "Results updated:" to "ফলাফল আপডেট হয়েছে:",
             "Post:" to "পদ:",
             "Roll:" to "রোল:",
