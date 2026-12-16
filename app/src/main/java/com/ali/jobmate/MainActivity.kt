@@ -6401,6 +6401,8 @@ private fun showHome() {
             "আমার আবেদন" to "My Applications",
             "আবেদনসমূহ" to "Applications",
             "পরীক্ষা বাকি" to "Exam Pending",
+            "আমাদের আবেদন" to "My Applications",
+            "আমার আবেদনসমূহ" to "My Applications",
         val banglaTranslations = mapOf(
             "JOB SEARCH OVERVIEW" to "চাকরি খোঁজার সারসংক্ষেপ",
             "Latest Job Circulars" to "সর্বশেষ চাকরির বিজ্ঞপ্তি",
