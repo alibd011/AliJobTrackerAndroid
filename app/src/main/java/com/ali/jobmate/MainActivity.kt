@@ -1146,43 +1146,38 @@ val menuButton = TextView(this).apply {
         val loggedIn = user != null && user.isEmailVerified
         val drawerDensity = resources.displayMetrics.density
         fun drawerDp(value: Int) = (value * drawerDensity).toInt()
-        // The drawer is reserved for account and app management; main destinations
-        // already live in the dashboard and bottom navigation.
+        // Sidebar matches the approved Ali Jobmate preview: keep this menu compact and consistent.
         val menuItems = if (loggedIn) {
             listOf(
-                Triple("home", "Home", ""),
-                Triple("jobs", "Jobs", ""),
-                Triple("bell", "Notification", ""),
-                Triple("builder", "Job Builder", ""),
-                Triple("profile", "Profile", ""),
                 Triple("sync", "Data Sync", ""),
                 Triple("storage", "Storage Management", ""),
-                Triple("bell", "Notification Settings", ""),
+                Triple("bell", "Notification", ""),
+                Triple("settings", "Settings", ""),
                 Triple("appearance", "Appearance & Dark Mode", ""),
                 Triple("language", "Language / ভাষা", ""),
                 Triple("privacy", "Privacy & Security", ""),
                 Triple("help", "Help & Support", ""),
                 Triple("feedback", "Send Feedback", ""),
                 Triple("rate", "Rate App", ""),
-                Triple("info", "About", ""),
+                Triple("info", "About Ali Jobmate", ""),
                 Triple("logout", "Logout", "")
             )
         } else {
             listOf(
-                Triple("home", "Home", ""),
                 Triple("login", "Login", ""),
                 Triple("user-plus", "Create Account", ""),
-                Triple("bell", "Notification Settings", ""),
+                Triple("bell", "Notification", ""),
+                Triple("settings", "Settings", ""),
                 Triple("appearance", "Appearance & Dark Mode", ""),
                 Triple("language", "Language / ভাষা", ""),
                 Triple("help", "Help & Support", ""),
-                Triple("info", "About", "")
+                Triple("info", "About Ali Jobmate", "")
             )
         }
 
         val drawer = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(this@MainActivity.background)
+            setBackgroundColor(Color.rgb(247, 248, 252))
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
@@ -1243,7 +1238,7 @@ val menuButton = TextView(this).apply {
         }
         drawerTop.addView(closeButton, LinearLayout.LayoutParams(drawerDp(36), drawerDp(42)))
         drawerHeader.addView(drawerTop)
-        drawerHeader.addView(label("ALI JOBMATE — Your Smart Career Companion", 11f, Color.rgb(239, 231, 255), true).apply {
+        drawerHeader.addView(label("Your Career Companion", 11f, Color.rgb(239, 231, 255), true).apply {
             setPadding(drawerDp(76), drawerDp(8), 0, 0)
         })
         drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
@@ -1251,7 +1246,7 @@ val menuButton = TextView(this).apply {
         val menuScroll = ScrollView(this@MainActivity)
         val menuList = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(10, 14, 10, 12)
+            setPadding(drawerDp(12), drawerDp(14), drawerDp(12), drawerDp(12))
         }
         menuItems.forEach { item ->
             val menuRow = LinearLayout(this@MainActivity).apply {
@@ -1286,11 +1281,8 @@ val menuButton = TextView(this).apply {
             val selectMenuItem = {
                 menuDialog?.dismiss()
                 when (item.second) {
-                    "Home" -> showPage("Home")
-                    "Jobs" -> showPage("Jobs")
                     "Notification" -> showPage("Notices")
-                    "Job Builder" -> showPage("Job Builder")
-                    "Profile" -> showPage("Profile")
+                    "Settings", "Appearance & Dark Mode", "Privacy & Security" -> showPage("Settings")
                     "Login" -> showEmailLogin()
                     "Create Account" -> showCreateAccount()
                     "Data Sync" -> syncCloudData { toast("Data sync completed") }
@@ -1302,7 +1294,6 @@ val menuButton = TextView(this).apply {
                         else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
                         startActivity(intent)
                     }
-                    "Appearance & Dark Mode", "Privacy & Security" -> showPage("Settings")
                     "Language / ভাষা" -> showLanguageDialog()
                     "Help & Support" -> {
                         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
@@ -1322,7 +1313,6 @@ val menuButton = TextView(this).apply {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
                         }
                     }
-                    "About" -> showPage("About")
                     "Logout" -> {
                         // Clear the previous account's cached data, but retain local photo/signature URI permissions.
                         prefs.edit()
@@ -6623,6 +6613,7 @@ private fun showHome() {
                 fun arc(l: Float, t: Float, r: Float, btm: Float, start: Float, sweep: Float) =
                     canvas.drawArc(l, t, r, btm, start, sweep, false, paint)
                 when (name) {
+                    "settings" -> { line(4f, 6f, 20f, 6f); line(4f, 12f, 20f, 12f); line(4f, 18f, 20f, 18f); circle(8f, 6f, 2f); circle(15f, 12f, 2f); circle(10f, 18f, 2f) }
                     "home" -> { path.reset(); path.moveTo(3f, 10f); path.lineTo(12f, 3f); path.lineTo(21f, 10f)
                         path.lineTo(19f, 10f); path.lineTo(19f, 21f); path.lineTo(14f, 21f); path.lineTo(14f, 15f)
                         path.lineTo(10f, 15f); path.lineTo(10f, 21f); path.lineTo(5f, 21f); path.lineTo(5f, 10f)
