@@ -1363,7 +1363,7 @@ val menuButton = TextView(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(14, 8, 14, 12)
         }
-        footer.addView(label("Version $versionName", 10f, Color.rgb(150, 160, 175), false))
+        footer.addView(label(appText("Version") + " $versionName", 10f, Color.rgb(150, 160, 175), false))
         drawer.addView(footer)
 
         menuDialog = Dialog(this@MainActivity)
@@ -3042,7 +3042,7 @@ private fun showHome() {
             background = rounded(Color.WHITE, 16)
         }
         completionCard.addView(label("Profile Completion", 14f, ink, true))
-        completionCard.addView(label("$completionPercent% complete", 20f, navy, true))
+        completionCard.addView(label("$completionPercent% " + appText("complete"), 20f, navy, true))
         completionCard.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = completionPercent
@@ -3626,11 +3626,11 @@ private fun showHome() {
             v.background = rounded(if (active) Color.rgb(222, 239, 230) else Color.rgb(242, 245, 247), 14)
             v.elevation = if (active) 1.5f else 0f
         }
-        val savedTab = button("Saved Jobs  (" + saved.length() + ")") {}.apply {
+        val savedTab = button(appText("Saved Jobs") + "  (" + saved.length() + ")") {}.apply {
             setTextColor(Color.rgb(43, 91, 72)); background = rounded(Color.rgb(222, 239, 230), 14)
             minHeight = (48 * resources.displayMetrics.density).toInt()
         }
-        val appliedTab = button("My Applications  (" + apps.length() + ")") {}.apply {
+        val appliedTab = button(appText("My Applications") + "  (" + apps.length() + ")") {}.apply {
             setTextColor(Color.rgb(76, 91, 105)); background = rounded(Color.rgb(242, 245, 247), 14)
             minHeight = (48 * resources.displayMetrics.density).toInt()
         }
@@ -5161,9 +5161,9 @@ private fun showHome() {
 
             val card = verticalCard()
             card.addView(label(job.optString("organization", "Organization"), 17f, ink, true))
-            card.addView(label("Post: ${job.optString("post")}", 14f, muted, false))
-            card.addView(label("Exam date: $examDate", 15f, navy, true))
-            card.addView(label("Roll: ${job.optString("roll", "Not added")}", 13f, muted, false))
+            card.addView(label(appText("Post:") + " ${job.optString("post")}", 14f, muted, false))
+            card.addView(label(appText("Exam date:") + " $examDate", 15f, navy, true))
+            card.addView(label(appText("Roll:") + " ${job.optString("roll", "Not added")}", 13f, muted, false))
             card.addView(button("Update Exam Date") {
                 val input = EditText(this).apply {
                     setSingleLine(true)
@@ -5210,7 +5210,7 @@ private fun showHome() {
             val resultStatus = job.optString("resultStatus", "Awaiting")
             if (resultStatus.isNotBlank() && resultStatus != "Awaiting") publishedCount++
         }
-        content.addView(label("Results updated: $publishedCount", 15f, navy, true))
+        content.addView(label(appText("Results updated:") + " $publishedCount", 15f, navy, true))
 
         if (array.length() == 0) {
             paragraph("No job applications yet. Add an application first.")
@@ -5226,7 +5226,7 @@ private fun showHome() {
             card.addView(label(job.optString("organization", "Organization"), 17f, ink, true))
             card.addView(label("Post: ${job.optString("post")}", 14f, muted, false))
             card.addView(label("Roll: ${job.optString("roll", "Not added")}", 13f, muted, false))
-            card.addView(label("Result: $currentStatus", 15f, teal, true))
+            card.addView(label(appText("Result:") + " $currentStatus", 15f, teal, true))
             card.addView(button("Update Result Status") {
                 val selected = resultOptions.indexOf(currentStatus).coerceAtLeast(0)
                 AlertDialog.Builder(this)
