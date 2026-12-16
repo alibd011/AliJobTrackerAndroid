@@ -3274,20 +3274,7 @@ private fun showHome() {
             minHeight = (48 * resources.displayMetrics.density).toInt()
         })
 
-        content.addView(button("Logout") {
-            AlertDialog.Builder(this)
-                .setTitle(appText("Logout"))
-                .setMessage(appText("Are you sure you want to logout?"))
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(appText("Logout")) { _, _ ->
-                    auth.signOut()
-                    showLogin()
-                }
-                .show()
-        }.apply {
-            setTextColor(Color.rgb(160, 85, 85))
-            background = rounded(Color.rgb(255, 239, 239), 12)
-        })
+
     }
 
     private fun addEducationForm(container: LinearLayout, old: JSONObject) {
