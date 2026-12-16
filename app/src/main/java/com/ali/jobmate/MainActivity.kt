@@ -1181,11 +1181,8 @@ val menuButton = TextView(this).apply {
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(drawerDp(18), drawerDp(24), drawerDp(14), drawerDp(18))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(112, 65, 245), Color.rgb(83, 45, 205))
-            ).apply { cornerRadii = floatArrayOf(0f,0f,0f,0f,drawerDp(28).toFloat(),drawerDp(28).toFloat(),drawerDp(28).toFloat(),drawerDp(28).toFloat()) }
+            setPadding(drawerDp(12), drawerDp(12), drawerDp(12), drawerDp(12))
+            setBackgroundColor(Color.rgb(73, 54, 165))
         }
         val drawerTop = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1239,7 +1236,7 @@ val menuButton = TextView(this).apply {
         drawerTop.addView(closeButton, LinearLayout.LayoutParams(drawerDp(36), drawerDp(42)))
         drawerHeader.addView(drawerTop)
         drawerHeader.addView(label("Your Career Companion", 11f, Color.rgb(239, 231, 255), true).apply {
-            setPadding(drawerDp(76), drawerDp(8), 0, 0)
+            setPadding(drawerDp(64), drawerDp(8), 0, 0)
         })
         drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
 
@@ -1255,11 +1252,11 @@ val menuButton = TextView(this).apply {
             val menuRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(drawerDp(12), drawerDp(6), drawerDp(12), drawerDp(6))
-                minimumHeight = drawerDp(48)
+                setPadding(drawerDp(8), drawerDp(8), drawerDp(8), drawerDp(8))
+                minimumHeight = drawerDp(40)
                 background = rounded(
                     if (item.second == "Logout") Color.rgb(255, 245, 245)
-                    else Color.WHITE, 10
+                    else Color.WHITE, 12
                 )
                 isClickable = true
                 isFocusable = true
@@ -1272,7 +1269,7 @@ val menuButton = TextView(this).apply {
                 isClickable = false
                 isFocusable = false
             }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(22), drawerDp(22)))
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(20), drawerDp(20)))
             menuRow.addView(label(
                 item.second, 14f,
                 if (item.second == "Logout") Color.rgb(185, 82, 82) else Color.rgb(35, 55, 82), true
