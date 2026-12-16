@@ -3453,7 +3453,8 @@ private fun showHome() {
         }, LinearLayout.LayoutParams(-2, (34 * resources.displayMetrics.density).toInt()))
         box.addView(titleRow)
         val details = listOf(
-            "Institute" to "institute", "Board / University" to "board",
+            "Degree / সমমান" to "qualificationTitle",
+            "Institute / University" to "institute", "Board / University" to "board",
             "Group / Subject" to "subject", "Passing Year" to "year",
             "GPA / Result" to "result", "Roll Number" to "roll",
             "Registration Number" to "registration"
