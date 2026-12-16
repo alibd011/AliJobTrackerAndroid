@@ -115,6 +115,7 @@ class MainActivity : Activity() {
     private var menuDialog: Dialog? = null
     private val dashboardNoticeHandler = Handler(Looper.getMainLooper())
     private var dashboardNoticeRunnable: Runnable? = null
+    private var noticePageRefreshRunnable: Runnable? = null
     private var updateDialogShowing = false
     private var webView: WebView? = null
     private var pendingResizeWidth = 0
@@ -1107,6 +1108,8 @@ private fun authField(icon: String, hintText: String): EditText {
     private fun showPage(page: String) {
         dashboardNoticeRunnable?.let { dashboardNoticeHandler.removeCallbacks(it) }
         dashboardNoticeRunnable = null
+        noticePageRefreshRunnable?.let { dashboardNoticeHandler.removeCallbacks(it) }
+        noticePageRefreshRunnable = null
         if (page != "Home" && page != "About" && page != "Job Circulars" && page != "Circular Details" && page != "Settings") {
             val user = auth.currentUser
             if (user == null || !user.isEmailVerified) {
@@ -1440,6 +1443,12 @@ root.addView(header)
                 if (page == "Job Circulars") {
                     loadJobCirculars(true)
                     isRefreshing = false
+                } else if (page == "Notices") {
+                    NoticeWorker.checkNow(this@MainActivity)
+                    dashboardNoticeHandler.postDelayed({
+                        isRefreshing = false
+                        if (currentPage == "Notices") showPage("Notices")
+                    }, 3000L)
                 } else if (auth.currentUser != null && auth.currentUser?.isEmailVerified == true) {
                     syncCloudData {
                         isRefreshing = false
@@ -2052,6 +2061,18 @@ private fun showHome() {
         security.addView(lockRow)
         security.addView(label("ডিফল্টে বন্ধ। চালু করলে অ্যাপ খুলতে PIN লাগবে। PIN এনক্রিপ্টেড স্টোরেজে hash আকারে থাকে।", 11f, muted, false))
         content.addView(security)
+
+        val soundSettings = verticalCard().apply {
+            setPadding(16, 14, 16, 14)
+            background = rounded(white, 18)
+        }
+        soundSettings.addView(label(appText("Sound & Vibration Settings"), 15f, ink, true))
+        soundSettings.addView(label(appText("Choose notice alert sound and vibration preferences."), 12f, muted, false))
+        soundSettings.addView(button(appText("Sound & Vibration Settings")) {
+            showNotificationSettings()
+        })
+        content.addView(soundSettings)
+
         val user = auth.currentUser
         if (user == null || user.isAnonymous) {
             content.addView(button("লগইন / অ্যাকাউন্ট তৈরি") { showLogin() })
@@ -4724,18 +4745,6 @@ private fun showHome() {
             SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(lastCheckMillis))
         } else "এখনো চেক করা হয়নি"
 
-        val trackedApps = mutableListOf<JSONObject>()
-        val appLabels = mutableListOf<String>()
-        appLabels.add("সব আবেদন")
-        for (i in 0 until apps.length()) {
-            val job = apps.optJSONObject(i) ?: continue
-            val post = job.optString("post").trim()
-            val org = job.optString("organization").trim()
-            if (post.isBlank()) continue
-            trackedApps.add(job)
-            appLabels.add(post + if (org.isNotBlank()) " • $org" else "")
-        }
-
         val summary = verticalCard().apply {
             setPadding(14, 12, 14, 12)
             background = rounded(Color.rgb(242, 247, 255), 16)
@@ -4755,33 +4764,6 @@ private fun showHome() {
         summary.addView(stats)
         summary.addView(label("শেষ চেক: $lastCheckText", 11f, muted, false))
         content.addView(summary)
-
-        val appPicker = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, appLabels)
-        }
-        content.addView(label("কোন আবেদনের নোটিশ দেখতে চান?", 13f, ink, true))
-        content.addView(appPicker)
-
-        val noticeActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        noticeActions.addView(button("🔄  Check New Notices") {
-            NoticeWorker.checkNow(this)
-            toast("নতুন নোটিশ খোঁজা শুরু হয়েছে। কাজ শেষ হলে Last Check আপডেট হবে।")
-        }.apply {
-            setTextColor(Color.rgb(28, 115, 76))
-            background = rounded(Color.rgb(230, 247, 237), 12)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            minHeight = (50 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
-        noticeActions.addView(button("⚙ Sound") {
-            showNotificationSettings()
-        }.apply {
-            setTextColor(Color.rgb(15, 91, 220))
-            background = rounded(Color.rgb(235, 243, 255), 12)
-            textSize = 13f
-            minHeight = (50 * resources.displayMetrics.density).toInt()
-        }, LinearLayout.LayoutParams(0, -2, 0.7f))
-        content.addView(noticeActions)
 
         val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val noticeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -4807,11 +4789,6 @@ private fun showHome() {
         content.addView(filters)
         content.addView(noticeList)
 
-        fun applicationKey(job: JSONObject): String {
-            val existing = job.optString("applicationId").trim()
-            if (existing.isNotBlank()) return existing
-            return listOf(job.optString("createdAt"), job.optString("organization"), job.optString("post"), job.optString("url")).joinToString("|")
-        }
         renderNotices = render@ {
             filterViews.forEach { (name, view) ->
                 val active = name == selectedFilter
@@ -4819,12 +4796,9 @@ private fun showHome() {
                 view.background = rounded(if (active) Color.rgb(20, 105, 220) else Color.rgb(233, 241, 252), 16)
             }
             noticeList.removeAllViews()
-            val selectedPosition = appPicker.selectedItemPosition
-            val selectedApp = if (selectedPosition > 0) trackedApps.getOrNull(selectedPosition - 1) else null
-            val selectedId = selectedApp?.let { applicationKey(it) }.orEmpty()
             val matching = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
                 .filter { item ->
-                    val appMatches = selectedId.isBlank() || item.optString("applicationId") == selectedId
+                    val appMatches = true
                     val typeMatches = when (selectedFilter) {
                         "পরীক্ষা" -> item.optString("type") == "EXAM"
                         "ফলাফল" -> item.optString("type") == "RESULT"
@@ -4839,7 +4813,7 @@ private fun showHome() {
             if (matching.isEmpty()) {
                 noticeList.addView(label(
                     if (apps.length() == 0) "প্রথমে My Jobs থেকে আবেদন যোগ করুন এবং Notice / Result Link দিন।"
-                    else "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। Check New Notices চাপ দিয়ে আবার চেষ্টা করুন।",
+                    else "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। নতুন নোটিশ এলে এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।",
                     13f, muted, false
                 ).apply { setPadding(8, 22, 8, 22) })
                 return@render
@@ -4884,13 +4858,23 @@ private fun showHome() {
                 noticeList.addView(card)
             }
         }
-        appPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                renderNotices()
+        renderNotices.invoke()
+
+        // Fetch immediately and repeat while Notice Center remains open.
+        NoticeWorker.checkNow(this)
+        val refreshRunnable = object : Runnable {
+            override fun run() {
+                if (currentPage != "Notices") return
+                NoticeWorker.checkNow(this@MainActivity)
+                noticePageRefreshRunnable = this
+                dashboardNoticeHandler.postDelayed(this, 5 * 60 * 1000L)
+                dashboardNoticeHandler.postDelayed({
+                    if (currentPage == "Notices") showPage("Notices")
+                }, 45 * 1000L)
             }
         }
-        renderNotices.invoke()
+        noticePageRefreshRunnable = refreshRunnable
+        dashboardNoticeHandler.postDelayed(refreshRunnable, 5 * 60 * 1000L)
 
     }
 
@@ -4961,7 +4945,7 @@ private fun showHome() {
             addView(note)
         }
         AlertDialog.Builder(this)
-            .setTitle(appText("Notification Settings"))
+            .setTitle(appText("Sound & Vibration Settings"))
             .setView(layout)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
@@ -6277,6 +6261,8 @@ private fun showHome() {
             "Details & Apply ↗" to "Details & Apply ↗", "Applied" to "Applied", "Saved Jobs" to "Saved Jobs",
             "সব" to "All", "Active" to "Active", "Expired" to "Expired", "New" to "New",
             "Notifications" to "Notifications", "Notification Settings" to "Notification Settings",
+            "Sound & Vibration Settings" to "Sound & Vibration Settings",
+            "Choose notice alert sound and vibration preferences." to "Choose notice alert sound and vibration preferences.",
             "Data Sync" to "Data Sync", "Storage Management" to "Storage Management",
             "Appearance & Dark Mode" to "Appearance & Dark Mode", "Language / ভাষা" to "Language",
             "Privacy & Security" to "Privacy & Security", "Help & Support" to "Help & Support",
@@ -6362,6 +6348,8 @@ private fun showHome() {
             "Please enter a secure HTTPS website" to "নিরাপদ HTTPS ওয়েবসাইট লিখুন",
             "Notice website must use HTTPS" to "নোটিশের ওয়েবসাইটে HTTPS থাকতে হবে",
             "Notification Settings" to "নোটিফিকেশন সেটিংস",
+            "Sound & Vibration Settings" to "শব্দ ও ভাইব্রেশন সেটিংস",
+            "Choose notice alert sound and vibration preferences." to "নোটিশের অ্যালার্টের শব্দ ও ভাইব্রেশন পছন্দ নির্ধারণ করুন।",
             "Allow Ali Jobmate on the next screen if you want DND bypass." to "DND bypass চাইলে পরের স্ক্রিনে Ali Jobmate-কে অনুমতি দিন।",
             "Open phone Settings and allow Do Not Disturb access for Ali Jobmate." to "ফোনের Settings খুলে Ali Jobmate-এর Do Not Disturb অনুমতি চালু করুন।",
             "Notification settings saved." to "নোটিফিকেশন সেটিংস সংরক্ষণ হয়েছে।",
