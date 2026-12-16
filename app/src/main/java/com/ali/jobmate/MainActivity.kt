@@ -6422,6 +6422,13 @@ private fun showHome() {
             "আমার আবেদনসমূহ" to "My Applications"
         )
         val banglaTranslations = mapOf(
+            "Good Morning 👋" to "শুভ সকাল 👋",
+            "Good Afternoon 👋" to "শুভ বিকেল 👋",
+            "Good Evening 👋" to "শুভ সন্ধ্যা 👋",
+            "Good Night 👋" to "শুভ রাত্রি 👋",
+            "Live Circulars" to "চলমান সার্কুলার",
+            "Age Check" to "বয়স যাচাই",
+
             "JOB SEARCH OVERVIEW" to "চাকরি খোঁজার সারসংক্ষেপ",
             "Latest Job Circulars" to "সর্বশেষ চাকরির বিজ্ঞপ্তি",
             "See All  ›" to "সব দেখুন  ›",
