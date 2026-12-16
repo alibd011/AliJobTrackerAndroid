@@ -1146,7 +1146,7 @@ val menuButton = TextView(this).apply {
         val loggedIn = user != null && user.isEmailVerified
         val drawerDensity = resources.displayMetrics.density
         fun drawerDp(value: Int) = (value * drawerDensity).toInt()
-        // Sidebar matches the approved Ali Jobmate preview: keep this menu compact and consistent.
+        // Sidebar content follows the approved full-screen Ali Jobmate preview.
         val menuItems = if (loggedIn) {
             listOf(
                 Triple("sync", "Data Sync", ""),
@@ -1377,8 +1377,9 @@ val menuButton = TextView(this).apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setGravity(Gravity.LEFT or Gravity.TOP)
+            // The approved preview is a true full-screen sidebar, not a 240dp drawer.
             setLayout(
-                (resources.displayMetrics.density * 240).toInt(),
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
                 android.view.WindowManager.LayoutParams.MATCH_PARENT
             )
             attributes = attributes.apply {
