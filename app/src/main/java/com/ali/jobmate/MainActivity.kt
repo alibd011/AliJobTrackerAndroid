@@ -4910,6 +4910,62 @@ private fun showHome() {
                         .map { it.value }.firstOrNull { it != deadline }.orEmpty()
                     add(sourceName, title, published, deadline, context, link, applyStart)
                 }
+
+                // Fallback for official portals whose listing page links to a
+                // detail page where the vacancy dates and designation are shown.
+                // The previous pass only inspected listing-card text, so these
+                // vacancies were silently skipped when dates lived on the detail page.
+                val sourceCountBeforeDetailScan = collected.size
+                val detailCandidates = doc.select("a[href]")
+                    .map { link ->
+                        val target = link.absUrl("href").trim()
+                        val anchor = link.text().trim()
+                        val host = try { URL(target).host.lowercase(Locale.ROOT) } catch (_: Exception) { "" }
+                        Triple(target, anchor, host)
+                    }
+                    .filter { (target, anchor, host) ->
+                        target.startsWith("https://") &&
+                            (sourceDomains.any { host == it || host.endsWith(".$it") } || isOfficialUrl(target)) &&
+                            (jobWords.containsMatchIn(anchor) ||
+                                Regex("""(?i)(job|career|recruit|vacan|circular|notice|opportun|position|apply)""")
+                                    .containsMatchIn(target))
+                    }
+                    .distinctBy { it.first.substringBefore("#").trimEnd('/') }
+                    .take(3)
+
+                for ((detailUrl, anchorText, _) in detailCandidates) {
+                    if (collected.size > sourceCountBeforeDetailScan || detailUrl == pageUrl) break
+                    try {
+                        val detailDoc = org.jsoup.Jsoup.connect(detailUrl)
+                            .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                            .timeout(5000)
+                            .maxBodySize(2 * 1024 * 1024)
+                            .get()
+                        val detailText = detailDoc.text().replace(Regex("\\s+"), " ").trim().take(5000)
+                        if (!jobWords.containsMatchIn(anchorText + " " + detailText)) continue
+
+                        val deadline = deadlineLabel.find(detailText)?.groupValues?.getOrNull(1).orEmpty()
+                        val applyStart = startDateLabel.find(detailText)?.groupValues?.getOrNull(1).orEmpty()
+                        val futureOpening = parseCircularDate(applyStart)?.after(Date()) == true
+                        if (deadline.isBlank() || (!isApplicationDeadlineActive(deadline) && !futureOpening)) continue
+
+                        val pageTitle = detailDoc.select("h1,h2,h3").firstOrNull()?.text()?.trim().orEmpty()
+                        val documentTitle = detailDoc.title().trim()
+                        val title = sequenceOf(pageTitle, anchorText, documentTitle)
+                            .firstOrNull { candidate ->
+                                candidate.length in 4..180 && jobWords.containsMatchIn(candidate)
+                            } ?: continue
+                        val published = Regex(datePattern).findAll(detailText)
+                            .map { it.value }.firstOrNull { it != deadline && it != applyStart }.orEmpty()
+                        add(sourceName, title, published, deadline, detailText, detailUrl, applyStart)
+                    } catch (detailError: Exception) {
+                        android.util.Log.w("AliJobTracker", "Official vacancy detail page unavailable: $detailUrl", detailError)
+                    }
+                }
+                android.util.Log.i(
+                    "AliJobTracker",
+                    "$sourceName: listing/detail scan added ${collected.size - sourceCountBeforeDetailScan} detail-page circulars"
+                )
             } catch (e: Exception) {
                 android.util.Log.w("AliJobTracker", "Official source unavailable: $sourceName", e)
             }
