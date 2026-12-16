@@ -4766,6 +4766,8 @@ private fun showHome() {
     }
 
     private fun showNotices() {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         heading("Notice Center")
         val apps = applications()
         val array = notices()
