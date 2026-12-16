@@ -2765,7 +2765,7 @@ private fun showHome() {
             profileChanged = true
         }
         if (profileChanged) saveProfile(p)
-        heading("My Profile")
+        heading("Profile Information")
 
         val uploadRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3134,23 +3134,6 @@ private fun showHome() {
             profileDetailsDialog?.show()
             profileDetailsDialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(90, 105, 125))
         }
-        val profileSummary = verticalCard().apply {
-            setPadding(16, 16, 16, 16)
-            background = rounded(Color.WHITE, 20)
-        }
-        val summaryFields = listOf(
-            "Full Name (English)" to "name",
-            "Full Name (Bangla)" to "banglaName",
-            "Gender" to "gender",
-            "Father's Name" to "father",
-            "Mother's Name" to "mother",
-            "Date of Birth" to "dob",
-            "Mobile Number" to "mobile",
-            "Email" to "email",
-            "NID Number" to "nid",
-            "Present Address" to "presentAddress",
-            "Permanent Address" to "permanentAddress"
-        )
         // Required profile fields only; optional identity and work details do not lower completion.
         val completionKeys = listOf(
             "name", "banglaName", "father", "mother", "dob", "gender", "mobile",
@@ -3336,34 +3319,6 @@ private fun showHome() {
             }
             content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
         }
-        if (missingProfileItems.isNotEmpty()) {
-            val reminder = verticalCard().apply {
-                setPadding(px(16), px(14), px(16), px(14))
-                background = rounded(Color.rgb(255, 247, 218), 20).apply {
-                    setStroke(px(1), Color.rgb(255, 218, 80))
-                }
-            }
-            reminder.addView(label("⚠  Remaining Information", 16f, Color.rgb(211, 91, 0), true))
-            val reminderText = missingProfileItems.take(4).joinToString("     •     ") { it }
-            reminder.addView(label(reminderText, 13f, navy, false).apply { setPadding(0, px(8), 0, 0) })
-            content.addView(reminder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
-        }
-        val hasProfileDetails = summaryFields.any { p.optString(it.second).isNotBlank() }
-        if (!hasProfileDetails) {
-            profileSummary.addView(label("Add your details using the four sections above.", 13f, muted, false))
-        } else {
-            summaryFields.forEach { (caption, key) ->
-                val value = p.optString(key)
-                if (value.isNotBlank()) {
-                    profileSummary.addView(label(caption, 11f, muted, true))
-                    profileSummary.addView(label(value, 14f, ink, false).apply {
-                        setPadding(0, 0, 0, 10)
-                    })
-                }
-            }
-        }
-        content.addView(profileSummary)
-
         val saveProfileButton = button("Save") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
