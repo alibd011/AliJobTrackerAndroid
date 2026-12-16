@@ -13,8 +13,8 @@ internal object JobCircularFilters {
         val text = (item.optString("title") + " " + item.optString("details") + " " + source)
             .lowercase(Locale.ROOT)
         return when {
-            Regex("bank|ব্যাংক").containsMatchIn(text) -> "ব্যাংক"
-            Regex("private|বেসরকারি|limited|ltd\\.?|company|কোম্পানি").containsMatchIn(text) -> "বেসরকারি"
+            Regex("bank|ব্যাংক|\\bebl\\b|pubali|citybank|bracbank|\\bucb\\b").containsMatchIn(text) -> "ব্যাংক"
+            Regex("brac|\\baci\\b|grameenphone|\\brobi\\b|square\\s*group|bdjobs|chakri\\.com|skill\\.jobs|jobs\\.com\\.bd|private|বেসরকারি|limited|ltd\\.?|company|কোম্পানি").containsMatchIn(text) -> "বেসরকারি"
             Regex("autonomous|স্বায়ত্তশাসিত|স্বায়ত্তশাসিত|বিশ্ববিদ্যালয়|বিশ্ববিদ্যালয়|বোর্ড|কর্তৃপক্ষ").containsMatchIn(text) -> "স্বায়ত্তশাসিত"
             Regex("semi.?government|আধা সরকারি|আধাসরকারি").containsMatchIn(text) -> "আধা সরকারি"
             else -> "সরকারি"
