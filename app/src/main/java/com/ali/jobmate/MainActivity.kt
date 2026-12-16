@@ -346,7 +346,10 @@ class MainActivity : Activity() {
                     }
                     finished()
                 }
-                .addOnFailureListener { finished() }
+                .addOnFailureListener { error ->
+                    android.util.Log.w("AliJobTracker", "Could not download $docName from Firebase", error)
+                    finished()
+                }
         }
     }
 
@@ -4947,6 +4950,11 @@ private fun showHome() {
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     android.util.Log.w("AliJobTracker", "Live shared circular listener failed", error)
+                    runOnUiThread {
+                        if (currentPage == "Job Circulars") {
+                            toast("Firebase থেকে সার্কুলার লোড হয়নি। Firestore Rules প্রকাশিত আছে কি না যাচাই করুন।")
+                        }
+                    }
                     return@addSnapshotListener
                 }
                 if (snapshot == null) return@addSnapshotListener
