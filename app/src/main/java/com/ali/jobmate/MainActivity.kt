@@ -3661,6 +3661,7 @@ private fun showHome() {
         }
         var selected = savedInitialTab
         savedInitialTab = "saved"
+        lateinit var addApplicationButton: Button
         fun render() {
             savedList.visibility = if (selected == "saved") View.VISIBLE else View.GONE
             appList.visibility = if (selected == "applied") View.VISIBLE else View.GONE
@@ -3668,6 +3669,7 @@ private fun showHome() {
             savedTab.textSize = 12f
             appliedTab.textSize = 12f
             styleTab(appliedTab, selected == "applied")
+            addApplicationButton.visibility = if (selected == "applied") View.VISIBLE else View.GONE
         }
         savedTab.setOnClickListener { selected = "saved"; render() }
         appliedTab.setOnClickListener { selected = "applied"; render() }
@@ -3768,11 +3770,12 @@ private fun showHome() {
                 appList.addView(card)
             }
         }
-        render()
-        content.addView(button("+ Add Application") { showPage("Jobs"); showAddJob() }.apply {
+        addApplicationButton = button("+ Add Application") { showPage("Jobs"); showAddJob() }.apply {
             setTextColor(Color.rgb(54, 82, 100)); background = rounded(Color.rgb(232, 239, 242), 12)
             textSize = 13f
-        })
+        }
+        content.addView(addApplicationButton)
+        render()
     }
 
     private fun showJobs() {
