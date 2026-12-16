@@ -3114,7 +3114,7 @@ private fun showHome() {
         })
         if (missingProfileItems.isNotEmpty()) {
             profileHero.addView(label("Missing Information", 13f, navy, true))
-            val missingText = missingProfileItems.take(5).joinToString("  •  ") { appText(it) } +
+            val missingText = missingProfileItems.take(5).joinToString("  •  ") { it } +
                 if (missingProfileItems.size > 5) "  •  +${missingProfileItems.size - 5}" else ""
             profileHero.addView(label(missingText, 12f, muted, false).apply {
                 setPadding(0, (5 * resources.displayMetrics.density).toInt(), 0, (12 * resources.displayMetrics.density).toInt())
@@ -6484,6 +6484,27 @@ private fun showHome() {
             "Permanent Address Details" to "স্থায়ী ঠিকানার বিস্তারিত",
             "✎ Edit Profile Details" to "✎ প্রোফাইলের তথ্য সম্পাদনা",
             "Profile Completion" to "প্রোফাইল সম্পূর্ণতা",
+            "My Profile" to "আমার প্রোফাইল",
+            "Your profile is complete" to "আপনার প্রোফাইল সম্পূর্ণ",
+            "Missing Information" to "যে তথ্যগুলো বাকি",
+            "Full Name (English)" to "পূর্ণ নাম (ইংরেজি)",
+            "Full Name (Bangla)" to "পূর্ণ নাম (বাংলা)",
+            "Father's Name" to "পিতার নাম",
+            "Mother's Name" to "মাতার নাম",
+            "Date of Birth" to "জন্মতারিখ",
+            "Mobile Number" to "মোবাইল নম্বর",
+            "Email" to "ইমেইল",
+            "Nationality" to "জাতীয়তা",
+            "Religion" to "ধর্ম",
+            "Present District" to "বর্তমান জেলা",
+            "Present Upazila" to "বর্তমান উপজেলা",
+            "Present Post Office" to "বর্তমান ডাকঘর",
+            "Permanent District" to "স্থায়ী জেলা",
+            "Permanent Upazila" to "স্থায়ী উপজেলা",
+            "Permanent Post Office" to "স্থায়ী ডাকঘর",
+            "Profile Photo" to "প্রোফাইল ছবি",
+            "Signature" to "স্বাক্ষর",
+            "Education Information" to "শিক্ষাগত যোগ্যতা",
             "No profile details added yet. Tap Edit Profile Details to get started." to "এখনো প্রোফাইলের তথ্য যোগ করা হয়নি। শুরু করতে প্রোফাইলের তথ্য সম্পাদনা চাপুন।",
             "+ Add Education" to "+ শিক্ষাগত যোগ্যতা যোগ করুন",
             "Full Name (English) must contain English letters only" to "পূর্ণ নাম (ইংরেজি)-তে শুধু ইংরেজি অক্ষর থাকতে হবে",
