@@ -4886,7 +4886,7 @@ private fun showHome() {
 
     private fun refreshCircularCacheIfDue(force: Boolean = false) {
         val last = prefs.getLong("last_circular_sync_time", 0L)
-        if (!force && System.currentTimeMillis() - last < 6 * 60 * 60 * 1000L) return
+        if (!force && System.currentTimeMillis() - last < 30 * 60 * 1000L) return
         Thread {
             val fresh = fetchLatestJobCirculars()
             if (fresh.length() > 0) {
