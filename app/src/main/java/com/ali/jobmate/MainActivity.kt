@@ -1809,7 +1809,7 @@ private fun showHome() {
         if (shown >= 3) break
         val item = circulars.optJSONObject(i) ?: continue
         val deadline = item.optString("applyDeadline").trim()
-        if (!JobCircularFilters.isCircularVisible(item)) continue
+        if (!isApplicationDeadlineActive(item.optString("applyDeadline"))) continue
         val title = listOf("title", "jobTitle", "postTitle", "designation", "post", "position", "name")
             .map { item.optString(it).trim() }
             .firstOrNull { it.isNotBlank() }
@@ -1830,7 +1830,7 @@ private fun showHome() {
             gravity = Gravity.CENTER_VERTICAL
         }
         meta.addView(label("চলমান", 11f, Color.rgb(35, 133, 87), true), LinearLayout.LayoutParams(0, -2, 1f))
-        meta.addView(label("শেষ তারিখ: $deadline", 10f, muted, false).apply {
+        meta.addView(label((if (notStarted) "শুরু: $openingDate • " else "") + "শেষ: $deadline", 10f, muted, false).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.END
@@ -4318,7 +4318,9 @@ private fun showHome() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                meta.addView(label("চলমান", 11f, Color.rgb(38, 133, 91), true),
+                val openingDate = item.optString("applyStartDate")
+                val notStarted = openingDate.isNotBlank() && (parseCircularDate(openingDate)?.after(Date()) == true)
+                meta.addView(label(if (notStarted) "আবেদন শুরুর অপেক্ষায়" else "চলমান", 11f, Color.rgb(38, 133, 91), true),
                     LinearLayout.LayoutParams(0, -2, 1f))
                 meta.addView(label("শেষ তারিখ: $deadline", 10f, muted, false).apply {
                     maxLines = 1
@@ -4956,6 +4958,8 @@ private fun showHome() {
         val deadline = item.optString("applyDeadline").ifBlank { "উল্লেখ নেই" }
         val url = item.optString("url").trim()
         val active = isApplicationDeadlineActive(deadline)
+        val startDate = item.optString("applyStartDate")
+        val applicationStarted = startDate.isBlank() || (parseCircularDate(startDate)?.let { !it.after(Date()) } ?: true)
         heading("Circular Details")
         val card = verticalCard().apply {
             setPadding(16, 16, 16, 14)
@@ -4963,10 +4967,11 @@ private fun showHome() {
         }
         card.addView(label(title, 19f, ink, true))
         if (organization.isNotBlank()) card.addView(label("প্রতিষ্ঠান: $organization", 13f, muted, false))
-        card.addView(label(if (active) "অবস্থা: চলমান" else "অবস্থা: মেয়াদ শেষ", 12f,
+        card.addView(label(when { !active -> "অবস্থা: মেয়াদ শেষ"; !applicationStarted -> "অবস্থা: আবেদন শিগগির শুরু হবে"; else -> "অবস্থা: আবেদন চলছে" }, 12f,
             if (active) Color.rgb(25, 125, 83) else Color.rgb(175, 75, 75), true))
         card.addView(label("ধরন: " + JobCircularFilters.categoryOf(item), 12f, muted, false))
         card.addView(label("প্রকাশের তারিখ: " + item.optString("publishedDate").ifBlank { "উল্লেখ নেই" }, 12f, muted, false))
+        if (startDate.isNotBlank()) card.addView(label("আবেদন শুরুর তারিখ: $startDate", 12f, muted, false))
         card.addView(label("আবেদনের শেষ তারিখ: $deadline", 12f, muted, false))
         card.addView(label("বিজ্ঞপ্তির বিস্তারিত", 14f, navy, true).apply { setPadding(0, 12, 0, 4) })
         card.addView(label(item.optString("details").ifBlank { "অফিসিয়াল বিজ্ঞপ্তিতে বিস্তারিত দেখুন।" }, 13f, ink, false))
@@ -4974,11 +4979,12 @@ private fun showHome() {
         content.addView(button("বয়স ও যোগ্যতা যাচাই") {
             showAgeCheck(item.optString("ageCalculationDate").ifBlank { deadline })
         })
-        content.addView(button(if (active) "Apply Now ↗" else "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗") {
+        content.addView(button(if (active && applicationStarted) "Apply Now ↗" else if (active) "আবেদন শুরু হলে Apply করুন" else "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗") {
+            if (!applicationStarted && active) { toast("আবেদন শুরুর তারিখ এখনো আসেনি।"); return@button }
             if (url.startsWith("https://") || url.startsWith("http://")) {
                 openApplicationUrl(url)
             } else toast("অফিসিয়াল লিংক পাওয়া যায়নি।")
-        }.apply { isEnabled = url.startsWith("https://") || url.startsWith("http://") })
+        }.apply { isEnabled = (active && applicationStarted || !active) && (url.startsWith("https://") || url.startsWith("http://")) })
         content.addView(button("ফিরে যান") { showPage(previousPageForDetails) })
     }
 
