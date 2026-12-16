@@ -4961,7 +4961,7 @@ private fun showHome() {
             isChecked = prefs.getBoolean("notice_silent_override", false)
         }
         val note = TextView(this).apply {
-            text = "Default: follow your phone's sound mode. If enabled, alerts use the phone's alarm volume. Android may still restrict sound; Do Not Disturb access may be needed."
+            text = appText("Default: follow your phone's sound mode. If enabled, alerts use the phone's alarm volume. Android may still restrict sound; Do Not Disturb access may be needed.")
             textSize = 12f
             setTextColor(muted)
             setPadding(dp(4), dp(4), dp(4), dp(8))
@@ -5310,7 +5310,7 @@ private fun showHome() {
             LinearLayout.LayoutParams(0, -2, 1f)
         )
         val externalButton = TextView(this).apply {
-            text = "Browser ↗"; textSize = 12f; setTextColor(Color.rgb(49, 82, 68))
+            text = appText("Browser ↗"); textSize = 12f; setTextColor(Color.rgb(49, 82, 68))
             gravity = Gravity.CENTER; background = rounded(Color.rgb(226, 239, 231), 10)
             setPadding(10, 8, 10, 8)
             setOnClickListener { openInExternalBrowser(url) }
@@ -5739,7 +5739,7 @@ private fun showHome() {
                         setPadding(px(16), px(14), px(16), px(12))
                     }
                     previewBox.addView(TextView(this).apply {
-                        text = "Preview • ${targetWidth} × ${targetHeight} px"
+                        text = appText("Preview") + " • ${targetWidth} × ${targetHeight} px"
                         textSize = 14f
                         setTextColor(ink)
                         gravity = Gravity.CENTER
@@ -6427,7 +6427,10 @@ private fun showHome() {
             "Age Calculator" to "বয়স ক্যালকুলেটর",
             "Calendar" to "ক্যালেন্ডার",
             "Fee tracker" to "ফি ট্র্যাকার",
-            "Reminder settings" to "রিমাইন্ডার সেটিংস"
+            "Reminder settings" to "রিমাইন্ডার সেটিংস",
+            "Default: follow your phone's sound mode. If enabled, alerts use the phone's alarm volume. Android may still restrict sound; Do Not Disturb access may be needed." to "ডিফল্টভাবে ফোনের সাউন্ড মোড অনুসরণ করবে। চালু করলে অ্যালার্ট ফোনের অ্যালার্ম ভলিউম ব্যবহার করবে। Android সাউন্ড সীমিত করতে পারে; Do Not Disturb অনুমতি প্রয়োজন হতে পারে।",
+            "Browser ↗" to "ব্রাউজার ↗",
+            "Preview" to "প্রিভিউ"
         )
         return if ((prefs.getString("app_language", "bn") ?: "bn") == "en") {
             translations[value] ?: value
