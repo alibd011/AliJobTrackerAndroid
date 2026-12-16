@@ -1713,7 +1713,7 @@ private fun showHome() {
     Handler(Looper.getMainLooper()).postDelayed({
         if (currentPage == "Home" && greetingView.isAttachedToWindow) {
             greetingView.animate().alpha(0f).setDuration(250).withEndAction {
-                greetingView.text = greeting
+                greetingView.text = appText(greeting)
                 greetingView.animate().alpha(1f).setDuration(350).start()
             }.start()
         }
@@ -1766,7 +1766,7 @@ private fun showHome() {
         setPadding(dp(14), dp(14), dp(14), dp(8))
         background = rounded(Color.rgb(28, 44, 75), 18)
     }
-    overview.addView(label("YOUR JOB SEARCH OVERVIEW", 11f, Color.rgb(200, 215, 243), true))
+    overview.addView(label(appText("YOUR JOB SEARCH OVERVIEW"), 11f, Color.rgb(200, 215, 243), true))
     val metrics = listOf(
         Triple(activeCircularCount.toString(), "Live Circulars", Color.rgb(255,255,255)),
         Triple(savedCount.toString(), "Saved Jobs", Color.rgb(255,255,255)),
@@ -1781,7 +1781,7 @@ private fun showHome() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(8), dp(10), dp(6), dp(10))
                 addView(label(metric.first, 25f, metric.third, true))
-                addView(label(metric.second, 11f, Color.rgb(200, 215, 243), false))
+                addView(label(appText(metric.second), 11f, Color.rgb(200, 215, 243), false))
                 isClickable = true
                 setOnClickListener {
                     when (rowIndex * 2 + col) {
@@ -6583,6 +6583,9 @@ private fun showHome() {
             "Good Afternoon 👋" to "শুভ বিকেল 👋",
             "Good Evening 👋" to "শুভ সন্ধ্যা 👋",
             "Good Night 👋" to "শুভ রাত্রি 👋",
+            "Upcoming Exams" to "আসন্ন পরীক্ষা",
+            "Exam Prep" to "পরীক্ষার প্রস্তুতি",
+            "Exam Schedule" to "পরীক্ষার সময়সূচি",
             "Live Circulars" to "চলমান সার্কুলার",
             "Age Check" to "বয়স যাচাই",
 
