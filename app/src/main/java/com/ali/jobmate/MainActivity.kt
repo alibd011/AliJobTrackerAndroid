@@ -3512,7 +3512,7 @@ private fun showHome() {
             })
             return view
         }
-        val degreeOptions = listOf("Select Examination", "JSC/সমমান", "SSC/সমমান", "HSC/সমমান", "Honours", "Masters", "Other")
+        val degreeOptions = listOf("Select Examination", "JSC / সমমান", "SSC / সমমান", "HSC / সমমান", "Honours / সমমান", "Masters / সমমান", "Other")
         addTitle("Examination")
         val degree = styledSpinner(degreeOptions, record.optString("degree"), Color.rgb(237, 244, 255))
 
@@ -3557,8 +3557,8 @@ private fun showHome() {
         }
         fun updateBoardInput(value: String) {
             val schoolExam = isSchoolExam(value)
-            val isHonours = value == "Honours"
-            val isMasters = value == "Masters"
+            val isHonours = value.startsWith("Honours")
+            val isMasters = value.startsWith("Masters")
             boardTitle.visibility = if (schoolExam) View.VISIBLE else View.GONE
             board.visibility = if (schoolExam) View.VISIBLE else View.GONE
             boardOtherTitle.text = if (isHonours || isMasters) "University Name" else "Board / University"
@@ -3648,7 +3648,7 @@ private fun showHome() {
                 } else boardOther.text.toString().trim()
                 val selectedGroup = group.selectedItem?.toString().orEmpty()
                 val selectedQualification = qualification.selectedItem?.toString().orEmpty()
-                val isHigherDegree = selectedDegree == "Honours" || selectedDegree == "Masters"
+                val isHigherDegree = selectedDegree.startsWith("Honours") || selectedDegree.startsWith("Masters")
 
                 val requiredViews = mutableListOf<View>()
                 fun mark(view: View, invalid: Boolean) {
