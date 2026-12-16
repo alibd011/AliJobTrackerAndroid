@@ -6718,6 +6718,7 @@ private fun showHome() {
             "সংরক্ষিত চাকরি ও আবেদন" to "Saved & Applications",
             "সংরক্ষিত চাকরি" to "Saved Jobs",
             "আমার আবেদন" to "My Applications",
+            "আমার আবেদনসমূহ" to "My Applications",
             "আবেদনসমূহ" to "Applications",
             "পরীক্ষা বাকি" to "Exam Pending",
             "Fee Paid" to "ফি পরিশোধ",
