@@ -1135,12 +1135,14 @@ val header = LinearLayout(this).apply {
     setBackgroundColor(navy)
 }
 
-val menuButton = TextView(this).apply {
-    text = "☰"
-    textSize = 30f
-    setTextColor(white)
-    gravity = Gravity.CENTER
-    setPadding(8, 4, 18, 4)
+val menuButton = ImageView(this).apply {
+    setImageResource(R.drawable.ic_launcher)
+    scaleType = ImageView.ScaleType.FIT_CENTER
+    contentDescription = appText("Open menu")
+    layoutParams = LinearLayout.LayoutParams(
+        (40 * resources.displayMetrics.density).toInt(),
+        (40 * resources.displayMetrics.density).toInt()
+    )
 
     setOnClickListener {
         if (menuDialog?.isShowing == true) {
@@ -1424,26 +1426,54 @@ header.addView(
 // One-tap language switch stays at the far right of the top menu bar.
 // The button always shows the language the user can switch TO.
 val languageSwitch = TextView(this).apply {
-    text = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "বাংলা" else "English"
-    textSize = 14f
+    text = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "English  ⌄" else "বাংলা  ⌄"
+    textSize = 13f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(white)
     gravity = Gravity.CENTER
-    setPadding(14, 9, 14, 9)
+    setPadding(12, 9, 12, 9)
     background = rounded(Color.rgb(104, 82, 207), 18)
     isClickable = true
     isFocusable = true
-    contentDescription = if ((prefs.getString("app_language", "bn") ?: "bn") == "en")
-        "Switch language to Bangla" else "Switch language to English"
-    setOnClickListener {
-        val nextLanguage = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "bn" else "en"
-        prefs.edit().putString("app_language", nextLanguage).putString("language_restore_page", currentPage).apply()
-        menuDialog?.dismiss()
-        showPage(currentPage)
-    }
+    contentDescription = appText("Change language")
+    setOnClickListener { showLanguageDialog() }
 }
 header.addView(languageSwitch, LinearLayout.LayoutParams(-2, -2).apply {
-    marginStart = (8 * resources.displayMetrics.density).toInt()
+    marginStart = (6 * resources.displayMetrics.density).toInt()
+})
+
+val notificationButton = ImageView(this).apply {
+    setImageDrawable(drawerIconDrawable("bell", white))
+    scaleType = ImageView.ScaleType.FIT_CENTER
+    contentDescription = appText("Notifications")
+    setPadding(10, 10, 10, 10)
+    background = rounded(Color.rgb(104, 82, 207), 14)
+    isClickable = true
+    isFocusable = true
+    setOnClickListener { showPage("Notices") }
+}
+header.addView(notificationButton, LinearLayout.LayoutParams(
+    (40 * resources.displayMetrics.density).toInt(),
+    (40 * resources.displayMetrics.density).toInt()
+).apply {
+    marginStart = (6 * resources.displayMetrics.density).toInt()
+})
+
+val profileButton = ImageView(this).apply {
+    setImageDrawable(drawerIconDrawable("profile", white))
+    scaleType = ImageView.ScaleType.FIT_CENTER
+    contentDescription = appText("My Profile")
+    setPadding(10, 10, 10, 10)
+    background = rounded(Color.rgb(104, 82, 207), 14)
+    isClickable = true
+    isFocusable = true
+    setOnClickListener { showPage("Profile") }
+}
+header.addView(profileButton, LinearLayout.LayoutParams(
+    (40 * resources.displayMetrics.density).toInt(),
+    (40 * resources.displayMetrics.density).toInt()
+).apply {
+    marginStart = (6 * resources.displayMetrics.density).toInt()
 })
 
 root.addView(header)
