@@ -3090,7 +3090,7 @@ private fun showHome() {
             }
             val scroll = ScrollView(this@MainActivity).apply {
                 isFillViewport = true
-                addView(profileBox, ScrollView.LayoutParams(-1, -2))
+                addView(profileBox, ViewGroup.LayoutParams(-1, -2))
             }
             val dialogTitle = when (section) {
                 "Personal Info" -> "Personal Information"
@@ -3326,13 +3326,17 @@ private fun showHome() {
                             uploadRow.requestFocus()
                         }
                         "Education" -> {
-                            educationContainer.requestFocus()
-                            educationContainer.post {
-                                var parentView: android.view.ViewParent? = educationContainer.parent
+                            val educationHeading = (0 until content.childCount)
+                                .map { content.getChildAt(it) }
+                                .firstOrNull { child ->
+                                    child is TextView && child.text.toString().contains("Education Information", ignoreCase = true)
+                                }
+                            if (educationHeading != null) {
+                                var parentView: android.view.ViewParent? = content.parent
                                 while (parentView != null && parentView !is ScrollView) {
                                     parentView = parentView.parent
                                 }
-                                (parentView as? ScrollView)?.smoothScrollTo(0, educationContainer.top)
+                                (parentView as? ScrollView)?.smoothScrollTo(0, educationHeading.top)
                             }
                         }
                         else -> openProfileEditor(info.second)
