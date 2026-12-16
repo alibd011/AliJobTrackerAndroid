@@ -682,157 +682,122 @@ private fun finishGoogleSignIn(data: Intent?) {
 }
 
 private fun showLogin() {
-    currentPage = "Login"
-
-    root = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(24, 24, 24, 24)
-        setBackgroundColor(this@MainActivity.background)
-    }
-
-    val scroll = ScrollView(this)
-    val page = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-    }
-
-    val logo = ImageView(this).apply {
-        setImageResource(R.drawable.ic_launcher)
-        scaleType = ImageView.ScaleType.FIT_CENTER
-    }
-
-    page.addView(logo, LinearLayout.LayoutParams(125, 125))
-
-    page.addView(label("Ali Jobmate", 32f, navy, true))
-    page.addView(label(
-        "Track • Apply • Get Notified",
-        16f, ink, true
-    ))
-
-    val illustration = verticalCard().apply {
-        gravity = Gravity.CENTER
-        setPadding(18, 25, 18, 25)
-        background = rounded(Color.rgb(225, 238, 255), 22)
-    }
-
-    illustration.addView(label("🔎  JOBS  💻", 27f, navy, true))
-    illustration.addView(label(
-        "Your Smart Job Tracking Partner",
-        17f, ink, true
-    ))
-    illustration.addView(label(
-        "Save applications, get latest notices\nand never miss an opportunity!",
-        14f, muted, false
-    ))
-
-    page.addView(illustration)
-
-    page.addView(button("👤  Create Account") {
-        showCreateAccount()
-    })
-
-    val loginButton = button("➜  Login") {
-        showEmailLogin()
-    }
-    loginButton.setTextColor(navy)
-    loginButton.background = rounded(white, 18)
-    page.addView(loginButton)
-
-    page.addView(label("────────────  or  ────────────",
-        14f, muted, false))
-
-    if (FEATURE_GOOGLE_SIGN_IN) {
-        val googleButton = button("🌐  Continue with Google") { startGoogleSignIn() }
-        googleButton.setTextColor(ink)
-        googleButton.background = rounded(white, 16)
-        page.addView(googleButton)
-    }
-
-    page.addView(label(
-        "Made for a Better Career 💙",
-        14f, navy, true
-    ))
-
-    centerAllNonButtonText(page)
-    scroll.addView(page)
-    root.addView(scroll)
-    setContentView(root)
+    // The old welcome/choice screen is retired. Open the approved clean login layout directly.
+    showEmailLogin()
 }
 
 private fun showEmailLogin() {
     currentPage = "Login"
-    val authPrimary = Color.rgb(37, 99, 180)
+    val primary = Color.rgb(52, 120, 212)
+    val pageBg = Color.rgb(244, 247, 251)
+    val density = resources.displayMetrics.density
+    fun dp(value: Int) = (value * density).toInt()
 
     root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(this@MainActivity.background)
+        setBackgroundColor(pageBg)
     }
-
-    val scroll = ScrollView(this)
+    val scroll = ScrollView(this).apply { isFillViewport = true }
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(10, 12, 10, 18)
+        setPadding(dp(20), dp(24), dp(20), dp(24))
     }
 
-    val header = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        setPadding(16, 16, 16, 18)
-        background = rounded(authPrimary, 28)
+    val brand = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(4), dp(2), dp(4), dp(18))
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-    header.addView(logo, LinearLayout.LayoutParams(62, 62))
-    header.addView(label("Ali Jobmate", 25f, white, true))
-    header.addView(label("Find • Apply • Track", 14f, white, false))
-    val headerParams = LinearLayout.LayoutParams(-1, -2)
-    headerParams.bottomMargin = 18
-    page.addView(header, headerParams)
+    brand.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)))
+    brand.addView(label("Ali Jobmate", 19f, ink, true).apply {
+        setPadding(dp(10), 0, 0, 0)
+    }, LinearLayout.LayoutParams(0, -2, 1f))
+    brand.addView(label(if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "English" else "বাংলা",
+        12f, primary, true).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(10), dp(7), dp(10), dp(7))
+        background = rounded(Color.rgb(234, 242, 255), dp(16))
+        setOnClickListener {
+            val next = if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "en" else "bn"
+            prefs.edit().putString("app_language", next).apply()
+            showEmailLogin()
+        }
+    })
+    page.addView(brand)
 
     val card = verticalCard().apply {
-        setPadding(14, 16, 14, 16)
-        background = rounded(white, 24)
+        setPadding(dp(20), dp(22), dp(20), dp(20))
+        background = rounded(Color.WHITE, dp(24))
+        elevation = dp(2).toFloat()
     }
-    card.addView(centerLabel("Welcome Back!", 25f, ink, true))
-    card.addView(centerLabel("Login to continue to your account", 13f, muted, false))
+    val mark = ImageView(this).apply {
+        setImageResource(R.drawable.ic_launcher)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+    }
+    card.addView(mark, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        bottomMargin = dp(10)
+    })
+    card.addView(centerLabel("স্বাগতম!", 24f, Color.rgb(23, 43, 69), true))
+    card.addView(centerLabel("আপনার অ্যাকাউন্টে লগইন করুন", 13f, Color.rgb(104, 120, 140), false).apply {
+        setPadding(0, 0, 0, dp(18))
+    })
 
-    val email = authField("✉️", "ইমেইল ঠিকানা")
-    email.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
-        android.text.InputType.TYPE_CLASS_TEXT
-
+    val email = authField("✉", "ইমেইল ঠিকানা")
+    email.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
     val password = authField("🔒", "পাসওয়ার্ড")
-    password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-
+    password.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+    card.addView(label("ইমেইল ঠিকানা", 13f, Color.rgb(39, 56, 77), true))
     card.addView(email)
+    card.addView(label("পাসওয়ার্ড", 13f, Color.rgb(39, 56, 77), true))
     card.addView(password)
-    val rememberMe = CheckBox(this).apply {
-        text = appText("আমাকে মনে রাখুন")
-        textSize = 13f
-        setTextColor(muted)
-        isChecked = prefs.getBoolean("remember_me", true)
+
+    val options = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
     }
-    card.addView(rememberMe)
+    val rememberMe = CheckBox(this).apply {
+        text = appText("মনে রাখুন")
+        textSize = 12f
+        setTextColor(Color.rgb(83, 101, 122))
+        isChecked = prefs.getBoolean("remember_me", true)
+        buttonTintList = android.content.res.ColorStateList.valueOf(primary)
+    }
+    options.addView(rememberMe, LinearLayout.LayoutParams(0, -2, 1f))
+    val forgot = label("পাসওয়ার্ড ভুলে গেছেন?", 12f, primary, true).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setOnClickListener {
+            val e = email.text.toString().trim()
+            if (e.isBlank()) toast("পাসওয়ার্ড রিসেট লিংক পেতে ইমেইল ঠিকানা লিখুন।")
+            else auth.sendPasswordResetEmail(e)
+                .addOnSuccessListener { toast("পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।") }
+                .addOnFailureListener { toast("রিসেট লিংক পাঠানো যায়নি। ইমেইল ঠিকানা যাচাই করুন।") }
+        }
+    }
+    options.addView(forgot)
+    card.addView(options)
 
     val showPassword = CheckBox(this).apply {
         text = appText("পাসওয়ার্ড দেখান")
-        textSize = 13f
-        setTextColor(muted)
+        textSize = 12f
+        setTextColor(Color.rgb(83, 101, 122))
+        buttonTintList = android.content.res.ColorStateList.valueOf(primary)
         setOnCheckedChangeListener { _, checked ->
             val pos = password.selectionStart
-            password.transformationMethod =
-                if (checked) android.text.method.HideReturnsTransformationMethod.getInstance()
-                else android.text.method.PasswordTransformationMethod.getInstance()
+            password.transformationMethod = if (checked)
+                android.text.method.HideReturnsTransformationMethod.getInstance()
+            else android.text.method.PasswordTransformationMethod.getInstance()
             password.setSelection(pos.coerceAtLeast(0))
         }
     }
     card.addView(showPassword)
 
-    val loginAction = button("Login") {
+    val loginAction = button("লগইন") {
         val e = email.text.toString().trim()
         val p = password.text.toString()
         if (e.isBlank() || p.isBlank()) {
@@ -848,13 +813,9 @@ private fun showEmailLogin() {
                         if (auth.currentUser?.isEmailVerified == true) {
                             syncCloudData()
                             showPage("Home")
-                        } else {
-                            showEmailVerificationDialog()
-                        }
+                        } else showEmailVerificationDialog()
                     }
-                    ?.addOnFailureListener {
-                        showEmailVerificationDialog()
-                    }
+                    ?.addOnFailureListener { showEmailVerificationDialog() }
             }
             .addOnFailureListener { exception ->
                 toast(when ((exception as? com.google.firebase.auth.FirebaseAuthException)?.errorCode) {
@@ -864,50 +825,38 @@ private fun showEmailLogin() {
                     else -> "লগইন হয়নি। ইন্টারনেট ও তথ্য যাচাই করুন।"
                 })
             }
-    }.apply { setTextColor(Color.WHITE); background = rounded(authPrimary, 18) }
+    }.apply {
+        setTextColor(Color.WHITE)
+        background = rounded(primary, dp(12))
+        minHeight = dp(50)
+    }
     card.addView(loginAction)
 
     if (FEATURE_GOOGLE_SIGN_IN) {
-        card.addView(label("OR CONTINUE WITH", 12f, muted, true).apply {
-            gravity = Gravity.CENTER
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
-            setPadding(0, 8, 0, 8)
+        card.addView(centerLabel("অথবা", 12f, Color.rgb(137, 149, 165), false).apply {
+            setPadding(0, dp(12), 0, dp(8))
         })
-        val google = button("🌐  Continue with Google") { startGoogleSignIn() }
-        google.setTextColor(navy)
-        google.background = rounded(Color.rgb(239, 245, 255), 16)
+        val google = button("Google দিয়ে লগইন") { startGoogleSignIn() }
+        google.setTextColor(Color.rgb(52, 70, 92))
+        google.background = rounded(Color.rgb(247, 249, 252), dp(12))
+        google.minHeight = dp(48)
         card.addView(google)
     }
 
-    card.addView(label("Forgot Password?", 14f, authPrimary, true).apply {
-        gravity = Gravity.CENTER
-        setPadding(0, 12, 0, 12)
-        setOnClickListener {
-            val e = email.text.toString().trim()
-            if (e.isBlank()) toast("পাসওয়ার্ড রিসেট লিংক পেতে ইমেইল ঠিকানা লিখুন।")
-            else auth.sendPasswordResetEmail(e)
-                .addOnSuccessListener { toast("পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।") }
-                .addOnFailureListener { toast("রিসেট লিংক পাঠানো যায়নি। ইমেইল ঠিকানা যাচাই করুন।") }
-        }
+    card.addView(centerLabel("অ্যাকাউন্ট নেই?", 12f, Color.rgb(101, 117, 138), false).apply {
+        setPadding(0, dp(14), 0, dp(2))
     })
-
-    card.addView(label("Don't have an account?  Create Account", 14f, authPrimary, true).apply {
-        gravity = Gravity.CENTER
-        setPadding(0, 8, 0, 8)
+    card.addView(centerLabel("নতুন অ্যাকাউন্ট তৈরি করুন", 13f, primary, true).apply {
         setOnClickListener { showCreateAccount() }
     })
-    card.addView(label("✓ Verify your email for full access", 12f, muted, false).apply {
-        gravity = Gravity.CENTER
-        textAlignment = View.TEXT_ALIGNMENT_CENTER
-    })
+    card.addView(centerLabel("ইমেইল যাচাইয়ের মাধ্যমে পূর্ণ সুবিধা ব্যবহার করুন", 11f,
+        Color.rgb(137, 149, 165), false).apply { setPadding(0, dp(12), 0, 0) })
 
-    centerAllNonButtonText(page)
     page.addView(card)
     scroll.addView(page)
     root.addView(scroll)
     setContentView(root)
 }
-
 private fun showEmailVerificationDialog() {
     val user = auth.currentUser
     if (user == null) {
@@ -947,59 +896,81 @@ private fun showEmailVerificationDialog() {
 
 private fun showCreateAccount() {
     currentPage = "Create Account"
-    val authPrimary = Color.rgb(37, 99, 180)
+    val primary = Color.rgb(52, 120, 212)
+    val pageBg = Color.rgb(244, 247, 251)
+    val density = resources.displayMetrics.density
+    fun dp(value: Int) = (value * density).toInt()
 
     root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(this@MainActivity.background)
+        setBackgroundColor(pageBg)
     }
-
-    val scroll = ScrollView(this)
+    val scroll = ScrollView(this).apply { isFillViewport = true }
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(10, 12, 10, 18)
+        setPadding(dp(20), dp(24), dp(20), dp(24))
     }
 
-    val header = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        setPadding(16, 16, 16, 18)
-        background = rounded(authPrimary, 28)
+    val brand = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(4), dp(2), dp(4), dp(18))
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-    header.addView(logo, LinearLayout.LayoutParams(62, 62))
-    header.addView(label("Ali Jobmate", 25f, white, true))
-    header.addView(label("Find • Apply • Track", 14f, white, false))
-    centerAllNonButtonText(header)
-    val headerParams = LinearLayout.LayoutParams(-1, -2)
-    headerParams.bottomMargin = 14
-    page.addView(header, headerParams)
+    brand.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)))
+    brand.addView(label("Ali Jobmate", 19f, ink, true).apply {
+        setPadding(dp(10), 0, 0, 0)
+    }, LinearLayout.LayoutParams(0, -2, 1f))
+    brand.addView(label(if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "English" else "বাংলা",
+        12f, primary, true).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(10), dp(7), dp(10), dp(7))
+        background = rounded(Color.rgb(234, 242, 255), dp(16))
+        setOnClickListener {
+            val next = if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "en" else "bn"
+            prefs.edit().putString("app_language", next).apply()
+            showCreateAccount()
+        }
+    })
+    page.addView(brand)
 
     val card = verticalCard().apply {
-        setPadding(14, 16, 14, 16)
-        background = rounded(white, 24)
+        setPadding(dp(20), dp(22), dp(20), dp(20))
+        background = rounded(Color.WHITE, dp(24))
+        elevation = dp(2).toFloat()
     }
-    card.addView(centerLabel("Create Account", 25f, ink, true))
-    card.addView(centerLabel("Start your job tracking journey", 13f, muted, false))
+    val mark = ImageView(this).apply {
+        setImageResource(R.drawable.ic_launcher)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+    }
+    card.addView(mark, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        bottomMargin = dp(10)
+    })
+    card.addView(centerLabel("নতুন অ্যাকাউন্ট", 23f, Color.rgb(23, 43, 69), true))
+    card.addView(centerLabel("Ali Jobmate-এ যোগ দিন", 13f, Color.rgb(104, 120, 140), false).apply {
+        setPadding(0, 0, 0, dp(16))
+    })
 
     val fullName = authField("👤", "আপনার পূর্ণ নাম")
-    val email = authField("", "ইমেইল ঠিকানা")
-    email.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-        android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+    val email = authField("✉", "ইমেইল ঠিকানা")
+    email.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
     val password = authField("🔒", "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)")
-    password.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+    password.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
     val confirm = authField("🔒", "পাসওয়ার্ড নিশ্চিত করুন")
-    confirm.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+    confirm.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
+    card.addView(label("আপনার নাম", 13f, Color.rgb(39, 56, 77), true))
     card.addView(fullName)
+    card.addView(label("ইমেইল ঠিকানা", 13f, Color.rgb(39, 56, 77), true))
     card.addView(email)
+    card.addView(label("পাসওয়ার্ড", 13f, Color.rgb(39, 56, 77), true))
     card.addView(password)
+    card.addView(label("পাসওয়ার্ড নিশ্চিত করুন", 13f, Color.rgb(39, 56, 77), true))
     card.addView(confirm)
 
     val createAction = button("অ্যাকাউন্ট তৈরি করুন") {
@@ -1035,16 +1006,20 @@ private fun showCreateAccount() {
                     else -> "অ্যাকাউন্ট তৈরি হয়নি। ইন্টারনেট ও তথ্য যাচাই করুন।"
                 })
             }
-    }.apply { setTextColor(Color.WHITE); background = rounded(authPrimary, 18) }
+    }.apply {
+        setTextColor(Color.WHITE)
+        background = rounded(primary, dp(12))
+        minHeight = dp(50)
+    }
     card.addView(createAction)
-
-    card.addView(label("Already have an account?  Login", 14f, authPrimary, true).apply {
-        gravity = Gravity.CENTER
-        setPadding(0, 14, 0, 8)
+    card.addView(centerLabel("আগে থেকেই অ্যাকাউন্ট আছে?", 12f, Color.rgb(101, 117, 138), false).apply {
+        setPadding(0, dp(14), 0, dp(2))
+    })
+    card.addView(centerLabel("লগইন করুন", 13f, primary, true).apply {
         setOnClickListener { showEmailLogin() }
     })
-    card.addView(label("✓ Email verification required", 12f, muted, false).apply {
-        gravity = Gravity.CENTER
+    card.addView(centerLabel("ইমেইল যাচাই প্রয়োজন", 11f, Color.rgb(137, 149, 165), false).apply {
+        setPadding(0, dp(12), 0, 0)
     })
 
     page.addView(card)
