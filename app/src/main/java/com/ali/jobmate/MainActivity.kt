@@ -1099,6 +1099,7 @@ private fun authField(icon: String, hintText: String): EditText {
             }
         }
         currentPage = page
+        if (::auth.isInitialized && auth.currentUser != null) startSharedCircularListener()
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
