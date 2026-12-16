@@ -1128,22 +1128,25 @@ private fun authField(icon: String, hintText: String): EditText {
             orientation = LinearLayout.VERTICAL
 setBackgroundColor(this@MainActivity.background)        }
 
+val headerDensity = resources.displayMetrics.density
+fun headerDp(value: Int) = (value * headerDensity).toInt()
 val header = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
-    setPadding(16, 14, 16, 14)
+    setPadding(headerDp(18), headerDp(10), headerDp(14), headerDp(10))
     setBackgroundColor(navy)
+    clipChildren = false
+    clipToPadding = false
 }
 
 val menuButton = ImageView(this).apply {
     setImageDrawable(drawerIconDrawable("menu", white))
     scaleType = ImageView.ScaleType.FIT_CENTER
-    setPadding(9, 9, 9, 9)
-    background = rounded(Color.rgb(104, 82, 207), 14)
+    setPadding(headerDp(5), headerDp(5), headerDp(5), headerDp(5))
+    background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
     contentDescription = appText("Open menu")
     layoutParams = LinearLayout.LayoutParams(
-        (38 * resources.displayMetrics.density).toInt(),
-        (38 * resources.displayMetrics.density).toInt()
+        headerDp(34), headerDp(34)
     )
 
     setOnClickListener {
@@ -1409,57 +1412,64 @@ val brandLogo = ImageView(this).apply {
     scaleType = ImageView.ScaleType.FIT_CENTER
 }
 titleBox.addView(brandLogo, LinearLayout.LayoutParams(
-    (32 * resources.displayMetrics.density).toInt(),
-    (32 * resources.displayMetrics.density).toInt()
+    headerDp(30), headerDp(30)
 ))
 val brandText = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.CENTER_VERTICAL
-    setPadding((7 * resources.displayMetrics.density).toInt(), 0, 0, 0)
+    setPadding(headerDp(6), 0, 0, 0)
 }
-brandText.addView(label("Ali Jobmate", 18f, white, true))
-brandText.addView(label("Find • Apply • Track", 10f, Color.LTGRAY, false))
+brandText.addView(label("Ali Jobmate", 17f, white, true))
+brandText.addView(label("Find • Apply • Track", 9f, Color.LTGRAY, false))
 titleBox.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
 header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
 header.addView(menuButton, LinearLayout.LayoutParams(
-    (38 * resources.displayMetrics.density).toInt(),
-    (38 * resources.displayMetrics.density).toInt()
-).apply { marginStart = (5 * resources.displayMetrics.density).toInt() })
+    headerDp(34), headerDp(34)
+).apply { marginStart = headerDp(3) })
 
 // One-tap language switch stays at the far right of the top menu bar.
 // The button always shows the language the user can switch TO.
 val languageSwitch = TextView(this).apply {
-    text = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "English  ⌄" else "বাংলা  ⌄"
-    textSize = 11f
+    text = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "English" else "বাংলা"
+    textSize = 10f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(white)
     gravity = Gravity.CENTER
-    setPadding(7, 6, 7, 6)
-    background = rounded(Color.rgb(104, 82, 207), 12)
+    minWidth = headerDp(38)
+    setPadding(headerDp(6), headerDp(6), headerDp(6), headerDp(6))
+    background = rounded(Color.rgb(104, 82, 207), 10)
     isClickable = true
     isFocusable = true
     contentDescription = appText("Change language")
-    setOnClickListener { showLanguageDialog() }
+    setOnClickListener {
+        val currentLanguage = prefs.getString("app_language", "bn") ?: "bn"
+        val nextLanguage = if (currentLanguage == "en") "bn" else "en"
+        prefs.edit()
+            .putString("app_language", nextLanguage)
+            .putString("language_restore_page", currentPage)
+            .apply()
+        menuDialog?.dismiss()
+        recreate()
+    }
 }
-header.addView(languageSwitch, LinearLayout.LayoutParams(-2, -2).apply {
-    marginStart = (6 * resources.displayMetrics.density).toInt()
+header.addView(languageSwitch, LinearLayout.LayoutParams(-2, headerDp(32)).apply {
+    marginStart = headerDp(4)
 })
 
 val notificationButton = ImageView(this).apply {
     setImageDrawable(drawerIconDrawable("bell", white))
     scaleType = ImageView.ScaleType.FIT_CENTER
     contentDescription = appText("Notifications")
-    setPadding(10, 10, 10, 10)
-    background = rounded(Color.rgb(104, 82, 207), 14)
+    setPadding(headerDp(8), headerDp(8), headerDp(8), headerDp(8))
+    background = rounded(Color.rgb(104, 82, 207), 11)
     isClickable = true
     isFocusable = true
     setOnClickListener { showPage("Notices") }
 }
 header.addView(notificationButton, LinearLayout.LayoutParams(
-    (40 * resources.displayMetrics.density).toInt(),
-    (40 * resources.displayMetrics.density).toInt()
+    headerDp(34), headerDp(34)
 ).apply {
-    marginStart = (6 * resources.displayMetrics.density).toInt()
+    marginStart = headerDp(5)
 })
 
 root.addView(header)
@@ -7047,6 +7057,11 @@ private fun showHome() {
                 fun arc(l: Float, t: Float, r: Float, btm: Float, start: Float, sweep: Float) =
                     canvas.drawArc(l, t, r, btm, start, sweep, false, paint)
                 when (name) {
+                    "menu" -> {
+                        line(3f, 6f, 21f, 6f)
+                        line(3f, 12f, 21f, 12f)
+                        line(3f, 18f, 21f, 18f)
+                    }
                     "settings" -> { circle(12f, 12f, 8f); circle(12f, 12f, 3f); line(12f, 1.5f, 12f, 4f); line(12f, 20f, 12f, 22.5f); line(1.5f, 12f, 4f, 12f); line(20f, 12f, 22.5f, 12f); line(4.6f, 4.6f, 6.4f, 6.4f); line(17.6f, 17.6f, 19.4f, 19.4f); line(19.4f, 4.6f, 17.6f, 6.4f); line(6.4f, 17.6f, 4.6f, 19.4f) }
                     "home" -> { path.reset(); path.moveTo(3f, 10f); path.lineTo(12f, 3f); path.lineTo(21f, 10f)
                         path.lineTo(19f, 10f); path.lineTo(19f, 21f); path.lineTo(14f, 21f); path.lineTo(14f, 15f)
