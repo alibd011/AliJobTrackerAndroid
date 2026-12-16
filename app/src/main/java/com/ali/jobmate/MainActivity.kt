@@ -4859,11 +4859,20 @@ private fun showHome() {
             }
         }
         collect(first); collect(second)
-        val sorted = unique.values
-            .filter { isApplicationDeadlineActive(it.optString("applyDeadline")) }
-            .sortedByDescending { parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L }
-            .take(200)
-        return JSONArray().also { out -> sorted.forEach { out.put(it) } }
+
+        val active = unique.values.filter { isApplicationDeadlineActive(it.optString("applyDeadline")) }
+        val byDeadline: (JSONObject) -> Long = {
+            parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L
+        }
+        // Keep the shared government/bank catalogue separate from locally collected private posts.
+        // This prevents 200 local posts from pushing Firebase records out of the app cache.
+        val shared = active.filter { JobCircularFilters.categoryOf(it) != "বেসরকারি" }
+            .sortedByDescending(byDeadline).take(200)
+        val localPrivate = active.filter { JobCircularFilters.categoryOf(it) == "বেসরকারি" }
+            .sortedByDescending(byDeadline).take(200)
+        return JSONArray().also { out ->
+            (shared + localPrivate).forEach { out.put(it) }
+        }
     }
 
     private fun loadSharedCirculars(onComplete: (() -> Unit)? = null) {
