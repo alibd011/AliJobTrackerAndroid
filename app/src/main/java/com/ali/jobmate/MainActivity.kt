@@ -3059,15 +3059,60 @@ private fun showHome() {
         addLabeledField(profileBox, "Languages", languages)
         addLabeledField(profileBox, "Additional Experience Details", professionalExperience)
         var profileDetailsDialog: AlertDialog? = null
-        val editProfileButton = button("✎ Edit Profile Details") {
-            profileBox.visibility = View.VISIBLE
+        fun openProfileEditor(section: String? = null) {
+            // A View can have only one parent. Detach the shared form before placing it
+            // in a fresh dialog to prevent "child already has a parent" crashes.
+            (profileBox.parent as? android.view.ViewGroup)?.removeView(profileBox)
+            val children = (0 until profileBox.childCount).map { profileBox.getChildAt(it) }
+            val originalVisibility = children.map { it.visibility }
+            val headingIndex = { title: String ->
+                children.indexOfFirst { child ->
+                    child is TextView && child.text.toString().trim().equals(title, ignoreCase = true)
+                }
+            }
+            val personalStart = headingIndex("1. PERSONAL INFORMATION")
+            val contactStart = headingIndex("2. CONTACT INFORMATION")
+            val identityStart = headingIndex("3. IDENTITY INFORMATION")
+            val addressStart = headingIndex("Present Address Details")
+            val experienceStart = headingIndex("5. OTHER INFORMATION & QUALIFICATIONS")
+            val sectionRange = when (section) {
+                "Personal Info" -> (personalStart until (contactStart.takeIf { it >= 0 } ?: children.size))
+                "Contact" -> (contactStart until (identityStart.takeIf { it >= 0 } ?: children.size))
+                "Address" -> if (addressStart >= 0) addressStart until (experienceStart.takeIf { it >= 0 } ?: children.size) else 0 until children.size
+                "Experience" -> if (experienceStart >= 0) experienceStart until children.size else 0 until children.size
+                else -> 0 until children.size
+            }
+            children.forEachIndexed { index, child ->
+                child.visibility = if (
+                    section == null || index in sectionRange ||
+                    (child is Button && child.text.toString().trim() == "Save")
+                ) originalVisibility[index] else View.GONE
+            }
+            val scroll = ScrollView(this@MainActivity).apply {
+                isFillViewport = true
+                addView(profileBox, ViewGroup.LayoutParams(-1, -2))
+            }
+            val dialogTitle = when (section) {
+                "Personal Info" -> "Personal Information"
+                "Contact" -> "Contact Details"
+                "Address" -> "Address Details"
+                "Experience" -> "Work Experience"
+                else -> "Edit Profile Details"
+            }
             profileDetailsDialog = AlertDialog.Builder(this@MainActivity)
-                .setTitle(appText("Edit Profile Details"))
-                .setView(ScrollView(this@MainActivity).apply { addView(profileBox) })
+                .setTitle(appText(dialogTitle))
+                .setView(scroll)
                 .setNegativeButton(appText("Cancel"), null)
                 .create()
+            profileDetailsDialog?.setOnDismissListener {
+                (profileBox.parent as? android.view.ViewGroup)?.removeView(profileBox)
+                children.forEachIndexed { index, child -> child.visibility = originalVisibility[index] }
+            }
             profileDetailsDialog?.show()
             profileDetailsDialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(90, 105, 125))
+        }
+        val editProfileButton = button("✎ Edit Profile Details") {
+            openProfileEditor()
         }.apply {
             setTextColor(Color.WHITE)
             background = rounded(Color.rgb(35, 119, 210), 14)
@@ -3275,11 +3320,26 @@ private fun showHome() {
             rowItems.forEachIndexed { index, item ->
                 val (info, tint) = item
                 val tile = profileShortcut(info.first, info.second, info.third, tint) {
-                    if (info.second == "Photo & Signature") {
-                        uploadRow.visibility = View.VISIBLE
-                        uploadRow.requestFocus()
-                    } else {
-                        editProfileButton.performClick()
+                    when (info.second) {
+                        "Photo & Signature" -> {
+                            uploadRow.visibility = View.VISIBLE
+                            uploadRow.requestFocus()
+                        }
+                        "Education" -> {
+                            val educationHeading = (0 until content.childCount)
+                                .map { content.getChildAt(it) }
+                                .firstOrNull { child ->
+                                    child is TextView && child.text.toString().contains("Education Information", ignoreCase = true)
+                                }
+                            if (educationHeading != null) {
+                                var parentView: android.view.ViewParent? = content.parent
+                                while (parentView != null && parentView !is ScrollView) {
+                                    parentView = parentView.parent
+                                }
+                                (parentView as? ScrollView)?.smoothScrollTo(0, educationHeading.top)
+                            }
+                        }
+                        else -> openProfileEditor(info.second)
                     }
                 }
                 row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
@@ -3453,6 +3513,7 @@ private fun showHome() {
             updated.put("education", savedEducation)
             saveProfile(updated)
             toast("Profile saved successfully")
+            profileDetailsDialog?.dismiss()
             showPage("Profile")
         }.apply {
             setTextColor(Color.WHITE)
