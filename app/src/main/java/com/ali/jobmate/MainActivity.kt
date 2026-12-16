@@ -3083,7 +3083,10 @@ private fun showHome() {
                 else -> 0 until children.size
             }
             children.forEachIndexed { index, child ->
-                child.visibility = if (section == null || index in sectionRange) originalVisibility[index] else View.GONE
+                child.visibility = if (
+                    section == null || index in sectionRange ||
+                    (child is Button && child.text.toString().trim() == "Save")
+                ) originalVisibility[index] else View.GONE
             }
             val scroll = ScrollView(this@MainActivity).apply {
                 isFillViewport = true
@@ -3506,6 +3509,7 @@ private fun showHome() {
             updated.put("education", savedEducation)
             saveProfile(updated)
             toast("Profile saved successfully")
+            profileDetailsDialog?.dismiss()
             showPage("Profile")
         }.apply {
             setTextColor(Color.WHITE)
