@@ -6734,6 +6734,8 @@ private fun showHome() {
                 return "Status: Ongoing • Last Date: " + deadline
             }
             if (value.startsWith("Status: Ongoing • Last Date: ")) return value
+            val updatedCount = Regex("^আপডেট হয়েছে • চলমান (\\d+)টি সার্কুলার$").matchEntire(value)
+            if (updatedCount != null) return "Updated • ${updatedCount.groupValues[1]} active circulars"
         } else {
             if (value == "Details & Apply ↗" || value == "Details & Apply") return "বিস্তারিত ও আবেদন ↗"
             if (value == "বিস্তারিত ও আবেদন ↗") return value
@@ -6741,6 +6743,10 @@ private fun showHome() {
             if (value.startsWith("Status: Ongoing • Last Date: ")) {
                 return "অবস্থা: চলমান • শেষ তারিখ: " + value.removePrefix("Status: Ongoing • Last Date: ")
             }
+            val englishCount = Regex("^Total: (\\d+) • Active: (\\d+)$").matchEntire(value)
+            if (englishCount != null) return "মোট " + englishCount.groupValues[1] + "টি • চলমান " + englishCount.groupValues[2] + "টি
+            val updatedCount = Regex("^Updated • (\\d+) active circulars$").matchEntire(value)
+            if (updatedCount != null) return "আপডেট হয়েছে • চলমান " + updatedCount.groupValues[1] + "টি সার্কুলার"
             val englishCount = Regex("^Total: (\\d+) • Active: (\\d+)$").matchEntire(value)
             if (englishCount != null) return "মোট: ${englishCount.groupValues[1]} • চলমান: ${englishCount.groupValues[2]}"
         }
@@ -6755,7 +6761,7 @@ private fun showHome() {
                 value.startsWith("আবেদন ফি: ") -> return "Application fee: " + value.removePrefix("আবেদন ফি: ")
                 value.startsWith("পরিশোধের তারিখ: ") -> return "Payment date: " + value.removePrefix("পরিশোধের তারিখ: ")
                 value.startsWith("মোট ") && value.contains("টি • চলমান ") ->
-                    return value.replace(Regex("^মোট (\\d+)টি • চলমান (\\d+)টি$"), "Total $1 • Active $2")
+                    return value.replace(Regex("^মোট (\\d+)টি • চলমান (\\d+)টি$"), "Total: $1 • Active: $2")
                 value.startsWith("▣  ") -> return "Post: " + value.removePrefix("▣  ")
                 value.startsWith("＃  Roll: ") -> return "Roll: " + value.removePrefix("＃  Roll: ")
                 value.startsWith("▦  Exam: ") -> return "Exam: " + value.removePrefix("▦  Exam: ")
