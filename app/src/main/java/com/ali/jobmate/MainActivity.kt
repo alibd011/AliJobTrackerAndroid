@@ -5051,7 +5051,7 @@ private fun showHome() {
                 if (!existing.exists()) transaction.set(reference, data)
                 null
             }.addOnFailureListener {
-                android.util.Log.w("AliJobTracker", "Shared circular contribution failed: ${item.optString("url")}", it)
+                android.util.Log.w("AliJobTracker", "Shared circular contribution failed", it)
             }
         }
     }
