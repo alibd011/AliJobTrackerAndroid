@@ -52,7 +52,8 @@ internal class LocalReminderWorker(context: Context, params: WorkerParameters) :
     override fun doWork(): Result {
         val title = inputData.getString("reminder_title") ?: "Ali Jobmate"
         val kind = inputData.getString("reminder_kind") ?: "রিমাইন্ডার"
-        val language = inputData.getString("app_language") ?: "bn"
+        val language = AppSecurePreferences.get(applicationContext)
+            .getString("app_language", inputData.getString("app_language") ?: "bn") ?: "bn"
         val english = language == "en"
         val localizedKind = when (kind) {
             "deadline" -> if (english) "Application deadline" else "আবেদনের শেষ তারিখ"
