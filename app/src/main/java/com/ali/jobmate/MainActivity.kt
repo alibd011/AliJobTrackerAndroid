@@ -3175,17 +3175,22 @@ private fun showHome() {
         if (!hasCompleteEducation) missingProfileItems.add("Education Information")
         val completionPercent = (completedFields * 100 / totalProfileItems).coerceIn(0, 100)
 
-        val profileHero = verticalCard().apply {
-            setPadding(px(16), px(16), px(16), px(16))
-            background = rounded(Color.WHITE, 24)
-            elevation = px(4).toFloat()
+        val profileSectionCard = verticalCard().apply {
+            setPadding(px(12), px(12), px(12), px(12))
+            background = rounded(Color.WHITE, 20)
+            elevation = px(2).toFloat()
+        }
+        val profileHero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, 0)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         val heroRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val avatarFrame = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(px(112), px(112))
+            layoutParams = LinearLayout.LayoutParams(px(60), px(60))
             background = rounded(Color.rgb(224, 239, 255), 100)
             clipToOutline = true
         }
@@ -3206,7 +3211,7 @@ private fun showHome() {
         avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
         val cameraButton = TextView(this).apply {
             text = "📷"
-            textSize = 18f
+            textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = rounded(Color.rgb(0, 104, 245), 50)
@@ -3220,18 +3225,15 @@ private fun showHome() {
                 startActivityForResult(intent, 703)
             }
         }
-        avatarFrame.addView(cameraButton, FrameLayout.LayoutParams(px(38), px(38), Gravity.BOTTOM or Gravity.END))
+        avatarFrame.addView(cameraButton, FrameLayout.LayoutParams(px(24), px(24), Gravity.BOTTOM or Gravity.END))
         heroRow.addView(avatarFrame)
-        val heroDivider = View(this).apply { setBackgroundColor(Color.rgb(205, 222, 250)) }
-        heroRow.addView(heroDivider, LinearLayout.LayoutParams(px(2), px(112)).apply {
-            leftMargin = px(14); rightMargin = px(14)
-        })
         val completionColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(px(12), 0, 0, 0)
         }
         completionColumn.addView(TextView(this).apply {
-            text = if (missingProfileItems.isEmpty()) "✓  Profile Complete!" else "✓  Good Progress!"
+            text = "${completionPercent}% Complete"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(12, 126, 66))
@@ -3239,12 +3241,12 @@ private fun showHome() {
             setPadding(px(12), px(7), px(12), px(7))
             background = rounded(Color.rgb(211, 247, 228), 24)
         })
-        completionColumn.addView(label("Complete your profile", 16f, navy, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, px(7), 0, 0)
+        completionColumn.addView(label("Your Profile", 15f, navy, true).apply {
+            gravity = Gravity.START
+            setPadding(0, 0, 0, px(3))
         })
-        completionColumn.addView(label("${completionPercent}%", 42f, Color.rgb(0, 101, 235), true).apply {
-            gravity = Gravity.CENTER
+        completionColumn.addView(label("Profile completion progress", 11f, muted, false).apply {
+            gravity = Gravity.START
         })
         completionColumn.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -3260,9 +3262,9 @@ private fun showHome() {
         ).apply { gravity = Gravity.CENTER })
         heroRow.addView(completionColumn, LinearLayout.LayoutParams(0, -2, 1f))
         profileHero.addView(heroRow)
+        profileSectionCard.addView(profileHero)
         // Education verification remains available inside the Experience popup,
         // keeping the main profile page limited to the four confirmed section buttons.
-        content.addView(profileHero)
 
         fun profileShortcut(icon: String, title: String, subtitle: String, tint: Int, action: () -> Unit): LinearLayout {
             val tile = LinearLayout(this).apply {
@@ -3317,8 +3319,9 @@ private fun showHome() {
                     if (index == 0) rightMargin = px(7) else leftMargin = px(7)
                 })
             }
-            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
+            profileSectionCard.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
         }
+        content.addView(profileSectionCard, LinearLayout.LayoutParams(-1, -2))
         val saveProfileButton = button("Save") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
