@@ -807,7 +807,7 @@ private fun showEmailLogin() {
     card.addView(email)
     card.addView(password)
     val rememberMe = CheckBox(this).apply {
-        text = "আমাকে মনে রাখুন"
+        text = appText("আমাকে মনে রাখুন")
         textSize = 13f
         setTextColor(muted)
         isChecked = prefs.getBoolean("remember_me", true)
@@ -815,7 +815,7 @@ private fun showEmailLogin() {
     card.addView(rememberMe)
 
     val showPassword = CheckBox(this).apply {
-        text = "পাসওয়ার্ড দেখান"
+        text = appText("পাসওয়ার্ড দেখান")
         textSize = 13f
         setTextColor(muted)
         setOnCheckedChangeListener { _, checked ->
@@ -1068,7 +1068,7 @@ private fun authField(icon: String, hintText: String): EditText {
     val density = resources.displayMetrics.density
     fun dp(value: Int) = (value * density).toInt()
     return EditText(this).apply {
-        hint = "$icon  $hintText"
+        hint = appText("$icon  $hintText")
         textSize = 16f
         setTextColor(ink)
         setHintTextColor(muted)
@@ -1145,28 +1145,31 @@ val menuButton = TextView(this).apply {
         val loggedIn = user != null && user.isEmailVerified
         val drawerDensity = resources.displayMetrics.density
         fun drawerDp(value: Int) = (value * drawerDensity).toInt()
+        // The drawer is reserved for account and app management; main destinations
+        // already live in the dashboard and bottom navigation.
         val menuItems = if (loggedIn) {
             listOf(
-                Triple("home", "Home", ""),
-                Triple("jobs", "My Jobs", ""),
-                Triple("briefcase", "Job Circulars", ""),
-                Triple("bell", "Notifications", ""),
-                Triple("calendar", "Calendar", ""),
-                Triple("builder", "Job Builder", ""),
-                Triple("profile", "My Profile", ""),
-                Triple("settings", "Settings", ""),
-                Triple("globe", "Teletalk Auto Fill", ""),
-                Triple("info", "About", ""),
+                Triple("sync", "Data Sync", ""),
+                Triple("storage", "Storage Management", ""),
+                Triple("bell", "Notification Settings", ""),
+                Triple("appearance", "Appearance & Dark Mode", ""),
+                Triple("language", "Language / ভাষা", ""),
+                Triple("privacy", "Privacy & Security", ""),
+                Triple("help", "Help & Support", ""),
+                Triple("feedback", "Send Feedback", ""),
+                Triple("rate", "Rate App", ""),
+                Triple("info", "About Ali Jobmate", ""),
                 Triple("logout", "Logout", "")
             )
         } else {
             listOf(
-                Triple("home", "Home", ""),
-                Triple("briefcase", "Job Circulars", ""),
                 Triple("profile", "Login", ""),
                 Triple("profile", "Create Account", ""),
-                Triple("settings", "Settings", ""),
-                Triple("info", "About", "")
+                Triple("bell", "Notification Settings", ""),
+                Triple("appearance", "Appearance & Dark Mode", ""),
+                Triple("language", "Language / ভাষা", ""),
+                Triple("help", "Help & Support", ""),
+                Triple("info", "About Ali Jobmate", "")
             )
         }
 
@@ -1176,30 +1179,51 @@ val menuButton = TextView(this).apply {
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 26, 14, 18)
+            setPadding(drawerDp(18), drawerDp(24), drawerDp(14), drawerDp(18))
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(235, 244, 255), Color.rgb(218, 234, 255))
-            )
+                intArrayOf(Color.rgb(112, 65, 245), Color.rgb(83, 45, 205))
+            ).apply { cornerRadii = floatArrayOf(0f,0f,0f,0f,drawerDp(28).toFloat(),drawerDp(28).toFloat(),drawerDp(28).toFloat(),drawerDp(28).toFloat()) }
         }
         val drawerTop = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        drawerTop.addView(label("Ali Jobmate", 19f, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val avatar = ImageView(this@MainActivity).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            clipToOutline = true
+            val bitmap = profileImageBitmap(false)
+            if (bitmap != null) setImageBitmap(bitmap)
+            else setImageResource(android.R.drawable.ic_menu_myplaces)
+        }
+        drawerTop.addView(avatar, LinearLayout.LayoutParams(drawerDp(64), drawerDp(64)))
+        val accountInfo = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(drawerDp(12), 0, 0, 0)
+        }
+        val displayName = user?.displayName?.takeIf { it.isNotBlank() }
+            ?: profile().optString("name").takeIf { it.isNotBlank() }
+            ?: if (loggedIn) "Ali Jobmate User" else "Welcome to Ali Jobmate"
+        accountInfo.addView(label(displayName, 17f, Color.WHITE, true))
+        accountInfo.addView(label(user?.email ?: "Sign in to sync your account", 11f, Color.rgb(239, 231, 255), false))
+        drawerTop.addView(accountInfo, LinearLayout.LayoutParams(0, -2, 1f))
         val closeButton = TextView(this@MainActivity).apply {
             text = "×"
             textSize = 28f
             gravity = Gravity.CENTER
-            setTextColor(navy)
-            setPadding(8, 0, 4, 4)
-            setOnClickListener {
-                menuDialog?.dismiss()
-                showPage("Home")
-            }
+            setTextColor(Color.WHITE)
+            setOnClickListener { menuDialog?.dismiss() }
         }
-        drawerTop.addView(closeButton, LinearLayout.LayoutParams(42, 42))
+        drawerTop.addView(closeButton, LinearLayout.LayoutParams(drawerDp(36), drawerDp(42)))
         drawerHeader.addView(drawerTop)
+        drawerHeader.addView(label("Ali Jobmate • Find Your Job", 12f, Color.rgb(239, 231, 255), true).apply {
+            setPadding(drawerDp(76), drawerDp(8), 0, 0)
+        })
         drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
 
         val menuScroll = ScrollView(this@MainActivity)
@@ -1222,16 +1246,16 @@ val menuButton = TextView(this).apply {
                 descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             }
             val iconRes = when (item.first) {
-                "home" -> android.R.drawable.ic_menu_view
-                "jobs" -> android.R.drawable.ic_menu_agenda
-                "briefcase" -> android.R.drawable.ic_menu_search
-                "bell" -> android.R.drawable.ic_menu_recent_history
-                "calendar" -> android.R.drawable.ic_menu_my_calendar
-                "builder" -> android.R.drawable.ic_menu_edit
+                "sync" -> android.R.drawable.ic_popup_sync
+                "storage" -> android.R.drawable.ic_menu_save
+                "bell" -> android.R.drawable.ic_dialog_info
+                "appearance" -> android.R.drawable.ic_menu_view
+                "language" -> android.R.drawable.ic_menu_set_as
+                "privacy" -> android.R.drawable.ic_lock_lock
+                "help" -> android.R.drawable.ic_menu_help
+                "feedback" -> android.R.drawable.ic_menu_send
+                "rate" -> android.R.drawable.btn_star_big_on
                 "profile" -> android.R.drawable.ic_menu_myplaces
-                "globe" -> android.R.drawable.ic_menu_compass
-                "settings" -> android.R.drawable.ic_menu_preferences
-                "sparkles" -> android.R.drawable.ic_menu_search
                 "info" -> android.R.drawable.ic_menu_info_details
                 else -> android.R.drawable.ic_lock_power_off
             }
@@ -1255,17 +1279,37 @@ val menuButton = TextView(this).apply {
             val selectMenuItem = {
                 menuDialog?.dismiss()
                 when (item.second) {
-                    "Home" -> showPage("Home")
                     "Login" -> showEmailLogin()
                     "Create Account" -> showCreateAccount()
-                    "My Jobs" -> showPage("Jobs")
-                    "Job Circulars" -> showPage("Job Circulars")
-                    "Notifications" -> showPage("Notices")
-                    "Calendar" -> showPage("Calendar")
-                    "Job Builder" -> showPage("Job Builder")
-                    "My Profile" -> showPage("Profile")
-                    "Settings" -> showPage("Settings")
-                    "Teletalk Auto Fill" -> showTeletalk()
+                    "Data Sync" -> syncCloudData { toast("Data sync completed") }
+                    "Storage Management" -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")))
+                    "Notification Settings" -> {
+                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        startActivity(intent)
+                    }
+                    "Appearance & Dark Mode", "Privacy & Security" -> showPage("Settings")
+                    "Language / ভাষা" -> showLanguageDialog()
+                    "Help & Support" -> {
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+                            .putExtra(Intent.EXTRA_SUBJECT, "Ali Jobmate Help & Support")
+                        startActivity(Intent.createChooser(intent, "Contact support"))
+                    }
+                    "About Ali Jobmate" -> showPage("About")
+                    "Send Feedback" -> {
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+                            .putExtra(Intent.EXTRA_SUBJECT, "Ali Jobmate Feedback")
+                            .putExtra(Intent.EXTRA_TEXT, "App version: ${packageManager.getPackageInfo(packageName, 0).versionName}")
+                        startActivity(Intent.createChooser(intent, "Send feedback"))
+                    }
+                    "Rate App" -> {
+                        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
+                        try { startActivity(market) } catch (_: Exception) {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
+                        }
+                    }
                     "About" -> showPage("About")
                     "Logout" -> {
                         // Clear the previous account's cached data, but retain local photo/signature URI permissions.
@@ -1477,24 +1521,24 @@ private fun showAgeCheck(preselectedDate: String? = null) {
     }
 
     val referenceDate = editField("").apply {
-        hint = "বয়স গণনার তারিখ (dd-MM-yyyy)"
+        hint = appText("বয়স গণনার তারিখ (dd-MM-yyyy)")
         setSingleLine(true)
         val chosenDate = preselectedDate?.let { JobCircularFilters.parseCircularDate(it) }
         setText(chosenDate?.let { java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(it) }
             ?: java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).format(java.util.Date()))
     }
     val generalLimitField = editField("").apply {
-        hint = "সাধারণ বয়সসীমা (ডিফল্ট ৩০)"
+        hint = appText("সাধারণ বয়সসীমা (ডিফল্ট ৩০)")
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setText(prefs.getInt("general_age_limit", 30).toString())
     }
     val quotaLimitField = editField("").apply {
-        hint = "কোটা বয়সসীমা (ডিফল্ট ৩২)"
+        hint = appText("কোটা বয়সসীমা (ডিফল্ট ৩২)")
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setText(prefs.getInt("quota_age_limit", 32).toString())
     }
     val quotaEligible = CheckBox(this).apply {
-        text = "আমি বয়স ছাড় সুবিধার কোটার অন্তর্ভুক্ত"
+        text = appText("আমি বয়স ছাড় সুবিধার কোটার অন্তর্ভুক্ত")
         setTextColor(ink)
         isChecked = prefs.getBoolean("age_quota_eligible", false)
         setOnCheckedChangeListener { _, checked ->
@@ -1502,21 +1546,21 @@ private fun showAgeCheck(preselectedDate: String? = null) {
         }
     }
     val minimumAge = editField("").apply {
-        hint = "সর্বনিম্ন বয়স (ঐচ্ছিক)"
+        hint = appText("সর্বনিম্ন বয়স (ঐচ্ছিক)")
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setSingleLine(true)
     }
     val maximumAge = editField("").apply {
-        hint = "সর্বোচ্চ বয়স (ঐচ্ছিক)"
+        hint = appText("সর্বোচ্চ বয়স (ঐচ্ছিক)")
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
         setSingleLine(true)
     }
     val requiredEducation = editField("").apply {
-        hint = "এসএসসি / এইচএসসি / স্নাতক / স্নাতকোত্তর (ঐচ্ছিক)"
+        hint = appText("এসএসসি / এইচএসসি / স্নাতক / স্নাতকোত্তর (ঐচ্ছিক)")
         setSingleLine(true)
     }
     val requiredSubject = editField("").apply {
-        hint = "বিভাগ / বিষয় (ঐচ্ছিক)"
+        hint = appText("বিভাগ / বিষয় (ঐচ্ছিক)")
         setSingleLine(true)
     }
     fun addField(title: String, field: EditText) {
@@ -2779,7 +2823,7 @@ private fun showHome() {
         val dob = field("dob").apply {
             isFocusable = false
             isClickable = true
-            hint = "Select date of birth"
+            hint = appText("Select date of birth")
             setOnClickListener {
                 val target = this
                 val cal = java.util.Calendar.getInstance()
@@ -2851,7 +2895,7 @@ private fun showHome() {
             gravity = Gravity.TOP
         }
         val sameAddress = CheckBox(this).apply {
-            text = "Same as Present Address"
+            text = appText("Same as Present Address")
             textSize = 13f
             setTextColor(ink)
             isChecked = p.optString("presentAddress") == p.optString("permanentAddress") &&
@@ -3180,7 +3224,7 @@ private fun showHome() {
             }
 
             val passwordInput = EditText(this).apply {
-                hint = "Enter your account password"
+                hint = appText("Enter your account password")
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or
                     android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 setSingleLine(true)
@@ -3744,7 +3788,7 @@ private fun showHome() {
 
         // Compact search field with only the search icon; no duplicate Search heading.
         val search = editField("").apply {
-            hint = "Search by job"
+            hint = appText("Search by job")
             setSingleLine(true)
             textSize = 18f
             background = null
@@ -3848,7 +3892,7 @@ private fun showHome() {
         // Existing values must be placed in the editable text, not only used as hints.
         fun savedField(key: String, hintText: String, defaultValue: String = ""): EditText {
             return editField("").apply {
-                hint = hintText
+                hint = appText(hintText)
                 setText(existingJob?.optString(key, defaultValue) ?: defaultValue)
             }
         }
@@ -4905,13 +4949,13 @@ private fun showHome() {
             setSelection(selectedIndex)
         }
         val vibration = CheckBox(this).apply {
-            text = "Vibration on new notice"
+            text = appText("Vibration on new notice")
             textSize = 14f
             setTextColor(ink)
             isChecked = prefs.getBoolean("notice_vibration_enabled", true)
         }
         val silentOverride = CheckBox(this).apply {
-            text = "Play sound in Silent / Do Not Disturb mode"
+            text = appText("Play sound in Silent / Do Not Disturb mode")
             textSize = 14f
             setTextColor(ink)
             isChecked = prefs.getBoolean("notice_silent_override", false)
@@ -4926,7 +4970,7 @@ private fun showHome() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(4))
             addView(TextView(this@MainActivity).apply {
-                text = "Choose notification sound"
+                text = appText("Choose notification sound")
                 textSize = 14f
                 setTextColor(ink)
                 setPadding(0, dp(4), 0, dp(4))
@@ -5123,7 +5167,7 @@ private fun showHome() {
             card.addView(button("Update Exam Date") {
                 val input = EditText(this).apply {
                     setSingleLine(true)
-                    hint = "e.g. 25-12-2026, 10:00 AM"
+                    hint = appText("e.g. 25-12-2026, 10:00 AM")
                     setText(examDate)
                     setSelection(text.length)
                 }
@@ -5652,7 +5696,7 @@ private fun showHome() {
         }
         editor.addView(cropView)
         editor.addView(TextView(this).apply {
-            text = "Drag to move • Pinch or use Zoom buttons"
+            text = appText("Drag to move • Pinch or use Zoom buttons")
             textSize = 12f
             setTextColor(muted)
             gravity = Gravity.CENTER
@@ -6034,6 +6078,204 @@ private fun showHome() {
         content.addView(view)
     }
 
+    private fun showLanguageDialog() {
+        val current = prefs.getString("app_language", "bn") ?: "bn"
+        val options = arrayOf("বাংলা", "English")
+        val selected = if (current == "en") 1 else 0
+        AlertDialog.Builder(this)
+            .setTitle(appText("Language / ভাষা"))
+            .setSingleChoiceItems(options, selected) { dialog, which ->
+                val language = if (which == 1) "en" else "bn"
+                prefs.edit().putString("app_language", language).apply()
+                dialog.dismiss()
+                menuDialog?.dismiss()
+                recreate()
+            }
+            .setNegativeButton(appText(if (current == "en") "Cancel" else "বাতিল"), null)
+            .show()
+    }
+
+
+    // Presentation-only translations. Layout, colors, navigation, and stored data remain unchanged.
+    private fun appText(value: String): String {
+        if ((prefs.getString("app_language", "bn") ?: "bn") != "en") return value
+        val translations = mapOf(
+            "চাকরি খুঁজুন • আবেদন করুন • আপডেট পান" to "Find jobs • Apply • Get updates",
+            "প্রোফাইলে জন্মতারিখ যোগ করুন" to "Add your date of birth to your profile",
+            "প্রোফাইলে জন্মতারিখ দেওয়া নেই" to "Date of birth is not set in your profile",
+            "বয়স গণনার তারিখ (dd-MM-yyyy)" to "Age cutoff date (dd-MM-yyyy)",
+            "সাধারণ বয়সসীমা (ডিফল্ট ৩০)" to "General age limit (default 30)",
+            "কোটা বয়সসীমা (ডিফল্ট ৩২)" to "Quota age limit (default 32)",
+            "সর্বনিম্ন বয়স (ঐচ্ছিক)" to "Minimum age (optional)",
+            "সর্বোচ্চ বয়স (ঐচ্ছিক)" to "Maximum age (optional)",
+            "এসএসসি / এইচএসসি / স্নাতক / স্নাতকোত্তর (ঐচ্ছিক)" to "SSC / HSC / Bachelor's / Master's (optional)",
+            "বিভাগ / বিষয় (ঐচ্ছিক)" to "Department / Subject (optional)",
+            "তারিখ ও বয়সের সীমা দিয়ে হিসাব করুন।" to "Calculate using the cutoff date and age limits.",
+            "প্রোফাইলে সঠিক জন্মতারিখ যোগ করুন।" to "Add a valid date of birth to your profile.",
+            "বয়স গণনার তারিখ dd-MM-yyyy ফরম্যাটে লিখুন।" to "Enter the cutoff date in dd-MM-yyyy format.",
+            "বয়স গণনার তারিখ জন্মতারিখের আগে হতে পারবে না।" to "The cutoff date cannot be earlier than the date of birth.",
+            "সাধারণ ও কোটা বয়সসীমা সঠিকভাবে দিন।" to "Enter valid general and quota age limits.",
+            "সর্বনিম্ন ও সর্বোচ্চ বয়সের সীমা সঠিকভাবে দিন।" to "Enter valid minimum and maximum age limits.",
+            "সর্বনিম্ন শিক্ষাগত যোগ্যতা" to "Minimum education requirement",
+            "এখনো কোনো রিমাইন্ডার সেট করা হয়নি।" to "No reminders have been set yet.",
+            "সব রিমাইন্ডার দেখতে ট্যাপ করুন" to "Tap to view all reminders",
+            "কম আলোতে আরামদায়ক গাঢ় রঙের থিম ব্যবহার করুন।" to "Use a comfortable dark theme in low light.",
+            "ডিফল্টে বন্ধ। চালু করলে অ্যাপ খুলতে PIN লাগবে। PIN এনক্রিপ্টেড স্টোরেজে hash আকারে থাকে।" to "Off by default. When enabled, a PIN is required to open the app. The PIN hash is stored encrypted.",
+            "এখনো কোনো সার্কুলার Save করা হয়নি। Jobs থেকে ☆ Save Circular চাপুন।" to "No circulars saved yet. Go to Jobs and tap ☆ Save Circular.",
+            "এখনো কোনো আবেদন যোগ করা হয়নি। My Applications থেকে Add Application করুন।" to "No applications added yet. Add an application from My Applications.",
+            "তারিখ ঘোষণা হয়নি" to "Date not announced",
+            "ফি ও পেমেন্ট পরিচালনা" to "Manage fees & payments",
+            "আবেদন ফি (টাকা)" to "Application fee (BDT)",
+            "পেমেন্টের অবস্থা" to "Payment status",
+            "ট্রানজেকশন আইডি (ঐচ্ছিক)" to "Transaction ID (optional)",
+            "পেমেন্টের তারিখ" to "Payment date",
+            "সার্কুলার লোড হচ্ছে..." to "Loading circulars...",
+            "সার্কুলার সাজান:" to "Sort circulars:",
+            "সেভ করা সার্কুলার দেখানো হচ্ছে • নতুন সার্কুলার খোঁজা হচ্ছে..." to "Showing saved circulars • Checking for new circulars...",
+            "অবস্থা: চলমান" to "Status: Active",
+            "অবস্থা: মেয়াদ শেষ" to "Status: Expired",
+            "ধরন: " to "Category: ",
+            "প্রকাশের তারিখ: " to "Published: ",
+            "আবেদনের শেষ তারিখ: " to "Application deadline: ",
+            "অফিসিয়াল বিজ্ঞপ্তিতে বিস্তারিত দেখুন।" to "See the official circular for details.",
+            "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗" to "Open official circular ↗",
+            "ফিরে যান" to "Go back",
+            "কোন আবেদনের নোটিশ দেখতে চান?" to "Which application's notices would you like to see?",
+            "প্রকাশ: " to "Published: ",
+            "নোটিশ দেখুন ↗" to "View notice ↗",
+            "পড়া হয়েছে" to "Read",
+            "এখনো কোনো আসন্ন রিমাইন্ডার নেই। আমার আবেদনসমূহ থেকে রিমাইন্ডার সেট করুন।" to "No upcoming reminders. Set reminders from My Applications.",
+            "আবেদনসমূহ দেখুন" to "View applications",
+            "ইমেইল ঠিকানা" to "Email address",
+            "পাসওয়ার্ড" to "Password",
+            "পাসওয়ার্ড দেখান" to "Show password",
+            "ইমেইল ও পাসওয়ার্ড লিখুন।" to "Enter your email and password.",
+            "ইমেইল ঠিকানাটি সঠিক নয়।" to "The email address is invalid.",
+            "ইমেইল বা পাসওয়ার্ড ভুল।" to "Incorrect email or password.",
+            "আমাকে মনে রাখুন" to "Remember me",
+            "আপনার পূর্ণ নাম" to "Your full name",
+            "পাসওয়ার্ড নিশ্চিত করুন" to "Confirm password",
+            "অ্যাকাউন্ট তৈরি করুন" to "Create account",
+            "আপনার নাম লিখুন।" to "Enter your name.",
+            "সঠিক ইমেইল ঠিকানা লিখুন।" to "Enter a valid email address.",
+            "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।" to "Password must be at least 6 characters.",
+            "দুটি পাসওয়ার্ড এক হয়নি।" to "The passwords do not match.",
+            "অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলের লিংক দিয়ে যাচাই করুন।" to "Account created. Verify using the link sent to your email.",
+            "ইমেইল যাচাই প্রয়োজন" to "Email verification required",
+            "যাচাই করেছি" to "I've verified",
+            "বয়স ও যোগ্যতা যাচাই" to "Age & Eligibility Checker",
+            "জন্মতারিখ" to "Date of birth",
+            "প্রোফাইলে জন্মতারিখ দেওয়া নেই" to "Date of birth is not set in your profile",
+            "বয়স হিসাব করুন" to "Calculate age",
+            "যোগ্য" to "Eligible",
+            "অযোগ্য" to "Not eligible",
+            "আবেদনের শেষ তারিখ" to "Application deadline",
+            "ফি জমার শেষ তারিখ" to "Fee payment deadline",
+            "প্রবেশপত্র" to "Admit card",
+            "চাকরির আবেদন" to "Job application",
+            "সেটিংস" to "Settings",
+            "ডার্ক মোড" to "Dark mode",
+            "ডার্ক মোড চালু হয়েছে" to "Dark mode enabled",
+            "লাইট মোড চালু হয়েছে" to "Light mode enabled",
+            "অ্যাকাউন্ট ও নিরাপত্তা" to "Account & Security",
+            "লগআউট" to "Log out",
+            "বাতিল" to "Cancel",
+            "সফলভাবে লগআউট হয়েছে" to "Logged out successfully",
+            "আমার অ্যাকাউন্ট মুছে ফেলুন" to "Delete my account",
+            "অ্যাকাউন্ট স্থায়ীভাবে মুছবেন?" to "Permanently delete your account?",
+            "মুছে ফেলুন" to "Delete",
+            "যাচাই করুন" to "Verify",
+            "পাসওয়ার্ড লিখুন।" to "Enter your password.",
+            "পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।" to "Incorrect password. Try again.",
+            "অ্যাপ লক চালু করুন" to "Enable app lock",
+            "চালু করুন" to "Enable",
+            "PIN ৪ থেকে ৮ সংখ্যার হতে হবে।" to "PIN must contain 4 to 8 digits.",
+            "দুটি PIN এক হয়নি।" to "The PINs do not match.",
+            "অ্যাপ লক চালু হয়েছে।" to "App lock enabled.",
+            "অ্যাপ লক বন্ধ করুন" to "Disable app lock",
+            "বন্ধ করুন" to "Disable",
+            "PIN সঠিক নয়।" to "Incorrect PIN.",
+            "অ্যাপ লক বন্ধ হয়েছে।" to "App lock disabled.",
+            "আনলক" to "Unlock",
+            "অভিনন্দন!" to "Congratulations!",
+            "হোম" to "Home",
+            "চাকরি" to "Jobs",
+            "সেভড" to "Saved",
+            "নোটিশ" to "Notices",
+            "প্রোফাইল" to "Profile",
+            "পরিশোধিত" to "Paid",
+            "বাকি" to "Due",
+            "অপেক্ষমাণ" to "Pending",
+            "নির্ধারিত নয়" to "Not scheduled",
+            "ফি ট্র্যাকার" to "Fee tracker",
+            "সংরক্ষণ" to "Save",
+            "পেমেন্টের তথ্য সংরক্ষণ হয়েছে" to "Payment information saved",
+            "রিমাইন্ডার সেট করুন" to "Set reminders",
+            "পরীক্ষার তারিখ" to "Exam date",
+            "সব" to "All",
+            "সরকারি" to "Government",
+            "আধা সরকারি" to "Semi-government",
+            "স্বায়ত্তশাসিত" to "Autonomous",
+            "ব্যাংক" to "Bank",
+            "বেসরকারি" to "Private",
+            "সার্কুলার লোড হচ্ছে..." to "Loading circulars...",
+            "নতুন" to "New",
+            "শেষ সময় কাছাকাছি" to "Deadline approaching",
+            "চাকরির বিজ্ঞপ্তি" to "Job circular",
+            "অফিসিয়াল উৎস" to "Official source",
+            "চলমান" to "Active",
+            "মেয়াদ শেষ" to "Expired",
+            "বিজ্ঞপ্তির বিস্তারিত" to "Circular details",
+            "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗" to "Open official circular ↗",
+            "ফিরে যান" to "Go back",
+            "সব আবেদন" to "All applications",
+            "ফলাফল" to "Results",
+            "আবেদন" to "Application",
+            "অন্যান্য" to "Other",
+            "পরীক্ষা / Admit Card" to "Exam / Admit Card",
+            "ফলাফল / মেধাতালিকা" to "Results / Merit list",
+            "নোটিশ দেখুন ↗" to "View notice ↗",
+            "পড়া হয়েছে" to "Read",
+            "রিমাইন্ডার সেটিংস" to "Reminder settings",
+            "রিমাইন্ডার সংরক্ষণ হয়েছে" to "Reminder saved",
+            "ক্যালেন্ডার" to "Calendar",
+            "আবেদনসমূহ দেখুন" to "View applications",
+            "কোনো Browser পাওয়া যায়নি।" to "No browser app found.",
+            "হোম" to "Home", "চাকরি" to "Jobs", "সেভড" to "Saved", "নোটিশ" to "Notices", "প্রোফাইল" to "Profile",
+            "Job Circulars" to "Job Circulars", "Circular Details" to "Circular Details", "My Jobs" to "My Jobs",
+            "Login" to "Login", "Create Account" to "Create Account", "Logout" to "Log out", "Settings" to "Settings",
+            "About" to "About", "About Ali Jobmate" to "About Ali Jobmate", "Cancel" to "Cancel", "বাতিল" to "Cancel",
+            "Save" to "Save", "Edit" to "Edit", "Delete" to "Delete", "Update" to "Update", "Search" to "Search",
+            "Refresh" to "Refresh", "Retry" to "Retry", "Next" to "Next", "Back" to "Back", "Close" to "Close",
+            "Yes" to "Yes", "No" to "No", "OK" to "OK", "Done" to "Done", "Submit" to "Submit",
+            "Find Your Job" to "Find Your Job", "Find • Apply • Track" to "Find • Apply • Track",
+            "Details & Apply ↗" to "Details & Apply ↗", "Applied" to "Applied", "Saved Jobs" to "Saved Jobs",
+            "সব" to "All", "Active" to "Active", "Expired" to "Expired", "New" to "New",
+            "Notifications" to "Notifications", "Notification Settings" to "Notification Settings",
+            "Data Sync" to "Data Sync", "Storage Management" to "Storage Management",
+            "Appearance & Dark Mode" to "Appearance & Dark Mode", "Language / ভাষা" to "Language",
+            "Privacy & Security" to "Privacy & Security", "Help & Support" to "Help & Support",
+            "Send Feedback" to "Send Feedback", "Rate App" to "Rate App",
+            "Welcome to Ali Jobmate" to "Welcome to Ali Jobmate", "Ali Jobmate User" to "Ali Jobmate User",
+            "Sign in to sync your account" to "Sign in to sync your account",
+            "Email" to "Email", "Password" to "Password", "Confirm Password" to "Confirm Password",
+            "Remember me" to "Remember me", "Forgot password?" to "Forgot password?",
+            "Continue with Google" to "Continue with Google", "Create account" to "Create account",
+            "Personal Information" to "Personal Information", "Education" to "Education",
+            "Present Address" to "Present Address", "Permanent Address" to "Permanent Address",
+            "Date of Birth" to "Date of Birth", "Mobile" to "Mobile", "Name" to "Name",
+            "Father's Name" to "Father's Name", "Mother's Name" to "Mother's Name",
+            "Photo" to "Photo", "Signature" to "Signature", "Exam Schedule" to "Exam Schedule",
+            "Result" to "Result", "Results" to "Results", "Calendar" to "Calendar",
+            "Age Calculator" to "Age Calculator", "Job Builder" to "Job Builder",
+            "Data sync completed" to "Data sync completed",
+            "Login and verify your email first." to "Please log in and verify your email first.",
+            "Could not refresh account data. Check your internet connection." to "Could not refresh account data. Check your internet connection.",
+            "বাংলা" to "Bangla", "English" to "English"
+        )
+        return translations[value] ?: value
+    }
+
     private fun label(
         text: String,
         size: Float,
@@ -6041,7 +6283,7 @@ private fun showHome() {
         bold: Boolean
     ): TextView {
         return TextView(this).apply {
-            this.text = text
+            this.text = appText(text)
             textSize = size
             setTextColor(themeTextColor(color))
             if (bold) {
@@ -6074,7 +6316,7 @@ private fun showHome() {
 
     private fun editField(hintText: String): EditText {
         return EditText(this).apply {
-            hint = hintText
+            hint = appText(hintText)
             textSize = 14f
             setTextColor(ink)
             setHintTextColor(muted)
@@ -6097,7 +6339,7 @@ private fun showHome() {
         action: () -> Unit
     ): Button {
         return Button(this).apply {
-            this.text = text
+            this.text = appText(text)
             textSize = 13f
             isAllCaps = false
             setTextColor(white)
@@ -6142,7 +6384,7 @@ private fun showHome() {
         tileColor: Int
     ): TextView {
         return TextView(this).apply {
-            text = title
+            text = appText(title)
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ink)
@@ -6240,7 +6482,7 @@ private fun showHome() {
     private fun toast(message: String) {
         Toast.makeText(
             this,
-            message,
+            appText(message),
             Toast.LENGTH_LONG
         ).show()
     }
