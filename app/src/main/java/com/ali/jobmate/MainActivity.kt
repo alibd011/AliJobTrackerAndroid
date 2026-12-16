@@ -3523,7 +3523,9 @@ private fun showHome() {
         qualification.visibility = View.GONE
         val customQualificationTitle = addTitle("Other Degree Name")
         val customQualification = editField("Write your degree name").apply {
-            setText(record.optString("qualificationTitle").takeIf { it !in honoursDegrees && it !in mastersDegrees }.orEmpty())
+            setText(record.optString("qualificationTitle").takeIf {
+                it !in listOf("BA", "BSS", "BSc", "BBA", "BCom", "BSc Engineering", "LLB", "BFA", "MA", "MSS", "MSc", "MBA", "MCom", "MSc Engineering", "LLM", "M.Ed", "Other", "Select Degree")
+            }.orEmpty())
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
             if (Build.VERSION.SDK_INT >= 24) imeHintLocales = android.os.LocaleList(Locale.ENGLISH)
         }
