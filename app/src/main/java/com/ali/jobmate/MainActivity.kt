@@ -1150,6 +1150,11 @@ val menuButton = TextView(this).apply {
         // already live in the dashboard and bottom navigation.
         val menuItems = if (loggedIn) {
             listOf(
+                Triple("home", "Home", ""),
+                Triple("jobs", "Jobs", ""),
+                Triple("bell", "Notification", ""),
+                Triple("builder", "Job Builder", ""),
+                Triple("profile", "Profile", ""),
                 Triple("sync", "Data Sync", ""),
                 Triple("storage", "Storage Management", ""),
                 Triple("bell", "Notification Settings", ""),
@@ -1159,18 +1164,19 @@ val menuButton = TextView(this).apply {
                 Triple("help", "Help & Support", ""),
                 Triple("feedback", "Send Feedback", ""),
                 Triple("rate", "Rate App", ""),
-                Triple("info", "About Ali Jobmate", ""),
+                Triple("info", "About", ""),
                 Triple("logout", "Logout", "")
             )
         } else {
             listOf(
+                Triple("home", "Home", ""),
                 Triple("login", "Login", ""),
                 Triple("user-plus", "Create Account", ""),
                 Triple("bell", "Notification Settings", ""),
                 Triple("appearance", "Appearance & Dark Mode", ""),
                 Triple("language", "Language / ভাষা", ""),
                 Triple("help", "Help & Support", ""),
-                Triple("info", "About Ali Jobmate", "")
+                Triple("info", "About", "")
             )
         }
 
@@ -1237,7 +1243,7 @@ val menuButton = TextView(this).apply {
         }
         drawerTop.addView(closeButton, LinearLayout.LayoutParams(drawerDp(36), drawerDp(42)))
         drawerHeader.addView(drawerTop)
-        drawerHeader.addView(label("Ali Jobmate • Find Your Job", 12f, Color.rgb(239, 231, 255), true).apply {
+        drawerHeader.addView(label("ALI JOBMATE — Your Smart Career Companion", 11f, Color.rgb(239, 231, 255), true).apply {
             setPadding(drawerDp(76), drawerDp(8), 0, 0)
         })
         drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
@@ -1280,6 +1286,11 @@ val menuButton = TextView(this).apply {
             val selectMenuItem = {
                 menuDialog?.dismiss()
                 when (item.second) {
+                    "Home" -> showPage("Home")
+                    "Jobs" -> showPage("Jobs")
+                    "Notification" -> showPage("Notices")
+                    "Job Builder" -> showPage("Job Builder")
+                    "Profile" -> showPage("Profile")
                     "Login" -> showEmailLogin()
                     "Create Account" -> showCreateAccount()
                     "Data Sync" -> syncCloudData { toast("Data sync completed") }
@@ -1298,7 +1309,7 @@ val menuButton = TextView(this).apply {
                             .putExtra(Intent.EXTRA_SUBJECT, "Ali Jobmate Help & Support")
                         startActivity(Intent.createChooser(intent, "Contact support"))
                     }
-                    "About Ali Jobmate" -> showPage("About")
+                    "About Ali Jobmate", "About" -> showPage("About")
                     "Send Feedback" -> {
                         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
                             .putExtra(Intent.EXTRA_SUBJECT, "Ali Jobmate Feedback")
@@ -1376,7 +1387,7 @@ val menuButton = TextView(this).apply {
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setGravity(Gravity.LEFT or Gravity.TOP)
             setLayout(
-                (resources.displayMetrics.density * 224).toInt(),
+                (resources.displayMetrics.density * 240).toInt(),
                 android.view.WindowManager.LayoutParams.MATCH_PARENT
             )
             attributes = attributes.apply {
@@ -6612,6 +6623,16 @@ private fun showHome() {
                 fun arc(l: Float, t: Float, r: Float, btm: Float, start: Float, sweep: Float) =
                     canvas.drawArc(l, t, r, btm, start, sweep, false, paint)
                 when (name) {
+                    "home" -> { path.reset(); path.moveTo(3f, 10f); path.lineTo(12f, 3f); path.lineTo(21f, 10f)
+                        path.lineTo(19f, 10f); path.lineTo(19f, 21f); path.lineTo(14f, 21f); path.lineTo(14f, 15f)
+                        path.lineTo(10f, 15f); path.lineTo(10f, 21f); path.lineTo(5f, 21f); path.lineTo(5f, 10f)
+                        path.close(); canvas.drawPath(path, paint) }
+                    "jobs" -> { path.reset(); path.moveTo(3f, 8f); path.lineTo(21f, 8f); path.lineTo(21f, 20f)
+                        path.lineTo(3f, 20f); path.close(); canvas.drawPath(path, paint); arc(8f, 3f, 16f, 11f, 180f, 180f)
+                        line(3f, 12f, 21f, 12f); line(10f, 12f, 10f, 14f, 14f, 14f, 14f, 12f) }
+                    "builder" -> { path.reset(); path.moveTo(4f, 3f); path.lineTo(15f, 3f); path.lineTo(20f, 8f)
+                        path.lineTo(20f, 21f); path.lineTo(4f, 21f); path.close(); canvas.drawPath(path, paint)
+                        line(14f, 3f, 14f, 9f, 20f, 9f); line(8f, 13f, 16f, 13f); line(8f, 17f, 16f, 17f) }
                     "sync", "update" -> {
                         arc(4f, 4f, 20f, 20f, 205f, 135f); line(4f, 4f, 4f, 9f, 9f, 9f)
                         arc(4f, 4f, 20f, 20f, 25f, 135f); line(20f, 20f, 20f, 15f, 15f, 15f)
