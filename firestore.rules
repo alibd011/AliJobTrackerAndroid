@@ -27,8 +27,11 @@ service cloud.firestore {
     match /public_job_circulars/{circularId} {
       allow read: if request.auth != null;
       allow create, update: if isAdmin() &&
-        request.resource.data.keys().hasOnly(['source', 'title', 'publishedDate', 'applyDeadline', 'details', 'url', 'collectedAt']) &&
+        request.resource.data.keys().hasOnly(['source', 'category', 'title', 'publishedDate', 'applyStartDate', 'applyDeadline', 'applicationStatus', 'details', 'url', 'collectedAt']) &&
         request.resource.data.title is string && request.resource.data.title.size() <= 300 &&
+        request.resource.data.category is string && request.resource.data.category.size() <= 40 &&
+        request.resource.data.applyStartDate is string && request.resource.data.applyStartDate.size() <= 80 &&
+        request.resource.data.applicationStatus is string && request.resource.data.applicationStatus.size() <= 20 &&
         request.resource.data.url is string && request.resource.data.url.size() <= 2048 &&
         request.resource.data.collectedAt is int;
       allow delete: if isAdmin();

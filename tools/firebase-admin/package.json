@@ -4,7 +4,8 @@
   "private": true,
   "description": "Trusted local Firebase Admin SDK helper for Ali Jobmate",
   "scripts": {
-    "set-admin": "node set-admin-claim.cjs"
+    "set-admin": "node set-admin-claim.cjs",
+    "cleanup-circulars": "node cleanup-circulars.cjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0"

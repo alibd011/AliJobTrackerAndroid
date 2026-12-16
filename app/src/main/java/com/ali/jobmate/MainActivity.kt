@@ -4859,14 +4859,26 @@ private fun showHome() {
             }
         }
         collect(first); collect(second)
-        val sorted = unique.values.sortedByDescending { parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L }.take(100)
-        return JSONArray().also { out -> sorted.forEach { out.put(it) } }
+
+        val active = unique.values.filter { isApplicationDeadlineActive(it.optString("applyDeadline")) }
+        val byDeadline: (JSONObject) -> Long = {
+            parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L
+        }
+        // Keep the shared government/bank catalogue separate from locally collected private posts.
+        // This prevents 200 local posts from pushing Firebase records out of the app cache.
+        val shared = active.filter { JobCircularFilters.categoryOf(it) != "বেসরকারি" }
+            .sortedByDescending(byDeadline).take(200)
+        val localPrivate = active.filter { JobCircularFilters.categoryOf(it) == "বেসরকারি" }
+            .sortedByDescending(byDeadline).take(200)
+        return JSONArray().also { out ->
+            (shared + localPrivate).forEach { out.put(it) }
+        }
     }
 
     private fun loadSharedCirculars(onComplete: (() -> Unit)? = null) {
         db.collection("public_job_circulars")
             .orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-            .limit(100).get()
+            .limit(200).get()
             .addOnSuccessListener { snapshot ->
                 val shared = JSONArray()
                 snapshot.documents.forEach { doc ->
@@ -4893,28 +4905,43 @@ private fun showHome() {
                 android.util.Log.i("AliJobTracker", "Public circular publishing is restricted to Firebase admin accounts.")
                 return@tokenResult
             }
-        val collection = db.collection("public_job_circulars")
-        val batch = db.batch()
-        val now = System.currentTimeMillis()
-        for (i in 0 until minOf(circulars.length(), 100)) {
-            val item = circulars.optJSONObject(i) ?: continue
-            val data = hashMapOf<String, Any>(
-                "source" to item.optString("source"), "title" to item.optString("title"),
-                "publishedDate" to item.optString("publishedDate"), "applyDeadline" to item.optString("applyDeadline"),
-                "details" to item.optString("details"), "url" to item.optString("url"), "collectedAt" to now
-            )
-            batch.set(collection.document(circularDocumentId(item)), data, com.google.firebase.firestore.SetOptions.merge())
-        }
-        batch.commit().addOnSuccessListener {
-            collection.orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                .get().addOnSuccessListener { snapshot ->
-                    if (snapshot.documents.size > 100) {
-                        val prune = db.batch()
-                        snapshot.documents.drop(100).forEach { prune.delete(it.reference) }
-                        prune.commit()
+            val eligible = (0 until circulars.length()).mapNotNull { circulars.optJSONObject(it) }
+                .filter { JobCircularFilters.categoryOf(it) != "বেসরকারি" }
+            if (eligible.isEmpty()) return@tokenResult
+
+            val collection = db.collection("public_job_circulars")
+            val batch = db.batch()
+            val now = System.currentTimeMillis()
+            for (item in eligible.take(200)) {
+                val category = JobCircularFilters.categoryOf(item)
+                val data = hashMapOf<String, Any>(
+                    "source" to item.optString("source"),
+                    "category" to category,
+                    "title" to item.optString("title"),
+                    "publishedDate" to item.optString("publishedDate"),
+                    "applyStartDate" to item.optString("applyStartDate"),
+                    "applyDeadline" to item.optString("applyDeadline"),
+                    "applicationStatus" to item.optString("applicationStatus", "live"),
+                    "details" to item.optString("details"),
+                    "url" to item.optString("url"),
+                    "collectedAt" to now
+                )
+                batch.set(collection.document(circularDocumentId(item)), data, com.google.firebase.firestore.SetOptions.merge())
+            }
+            batch.commit().addOnSuccessListener {
+                collection.orderBy("collectedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                    .get().addOnSuccessListener { snapshot ->
+                        val keepIds = snapshot.documents
+                            .filter { isApplicationDeadlineActive(it.getString("applyDeadline").orEmpty()) }
+                            .take(200).map { it.id }.toSet()
+                        val remove = snapshot.documents.filter { it.id !in keepIds }
+                        remove.chunked(450).forEach { chunk ->
+                            val prune = db.batch()
+                            chunk.forEach { prune.delete(it.reference) }
+                            prune.commit()
+                        }
                     }
-                }
-        }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Firebase circular upload failed", it) }
+            }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Firebase circular upload failed", it) }
         }.addOnFailureListener { android.util.Log.w("AliJobTracker", "Could not verify circular publisher role", it) }
     }
 
