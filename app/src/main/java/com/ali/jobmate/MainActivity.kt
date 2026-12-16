@@ -6287,6 +6287,7 @@ private fun showHome() {
             "Yes" to "Yes", "No" to "No", "OK" to "OK", "Done" to "Done", "Submit" to "Submit",
             "Find Your Job" to "Find Your Job", "Find • Apply • Track" to "Find • Apply • Track",
             "Details & Apply ↗" to "Details & Apply ↗", "Applied" to "Applied", "Saved Jobs" to "Saved Jobs",
+            "সংরক্ষিত চাকরি" to "Saved Jobs", "আমাদের আবেদন" to "My Applications",
             "সব" to "All", "Active" to "Active", "Expired" to "Expired", "New" to "New",
             "Notifications" to "Notifications", "Notification Settings" to "Notification Settings",
             "Sound & Vibration Settings" to "Sound & Vibration Settings",
