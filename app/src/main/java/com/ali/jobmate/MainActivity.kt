@@ -1400,8 +1400,6 @@ val menuButton = ImageView(this).apply {
         }
     }
 }
-header.addView(menuButton)
-
 val titleBox = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
