@@ -3105,7 +3105,7 @@ private fun showHome() {
                     displayed == appText("Present Address Details") -> activePopupSection = "Address"
                     displayed == appText("4. EDUCATION INFORMATION") -> activePopupSection = "Education"
                     fieldTitle == "Organization / Employer Name" -> activePopupSection = "Experience"
-                    fieldTitle in setOf("Designation / Job Title", "Employment Period",
+                    fieldTitle != null && fieldTitle in setOf("Designation / Job Title", "Employment Period",
                         "Work Experience Description", "Computer Skills", "Driving License",
                         "Training / Certifications", "Languages", "Additional Experience Details") ->
                         activePopupSection = "Experience"
