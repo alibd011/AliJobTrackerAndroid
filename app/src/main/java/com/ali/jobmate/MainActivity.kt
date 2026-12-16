@@ -4881,9 +4881,9 @@ private fun showHome() {
 
         // Temporary Teletalk-only mode: keep the direct VAS live register and
         // AllJobs by Teletalk, but do not crawl any other government, bank or job source.
+        // No organization/category/title cap: show every active record collected
+        // from Teletalk-hosted application pages.
         val teletalkOnly = collected.filter { isTeletalkCircular(it) }
-            .sortedByDescending { parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L }
-            .take(100)
         android.util.Log.i(
             "AliJobTracker",
             "Teletalk-only feed: accepted=${teletalkOnly.size}; other sources skipped"
@@ -5094,9 +5094,10 @@ private fun showHome() {
     }
 
     private fun isTeletalkCircular(item: JSONObject): Boolean {
-        val source = item.optString("source").trim()
+        // Source labels can vary between portals; the official Teletalk-hosted
+        // application URL is the only source check. Do not filter by organization,
+        // designation, category, or source-label wording.
         val url = item.optString("url").trim()
-        if (!source.contains("teletalk", ignoreCase = true)) return false
         return try {
             val host = URL(url).host.lowercase(Locale.ROOT)
             host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd")
