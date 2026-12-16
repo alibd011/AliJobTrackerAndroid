@@ -1833,7 +1833,7 @@ private fun showHome() {
                     }
                 }
                 addView(centerLabel(item.first, 25f, ink, false))
-                addView(centerLabel(item.second, 10f, ink, true))
+                addView(centerLabel(appText(item.second), 10f, ink, true))
             }
             row.addView(tile, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
                 if (item != group.first()) marginStart = dp(5)
