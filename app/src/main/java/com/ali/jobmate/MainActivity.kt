@@ -3415,13 +3415,20 @@ private fun showHome() {
                 if (p.has(key)) updated.put(key, p.opt(key))
             }
 
+            // The profile dialog may be opened from a section that does not
+            // render education cards. Never replace existing education with an
+            // empty array merely because that section's container is empty.
             val savedEducation = JSONArray()
             for (i in 0 until educationContainer.childCount) {
                 val item = educationContainer.getChildAt(i) as? LinearLayout ?: continue
                 val edu = item.tag as? JSONObject ?: continue
                 if (edu.optString("degree").isNotBlank()) savedEducation.put(JSONObject(edu.toString()))
             }
-            updated.put("education", savedEducation)
+            val existingEducation = p.optJSONArray("education") ?: JSONArray()
+            updated.put(
+                "education",
+                if (savedEducation.length() > 0) savedEducation else JSONArray(existingEducation.toString())
+            )
             saveProfile(updated)
             toast("Profile saved successfully")
             profileDetailsDialog?.dismiss()
