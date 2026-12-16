@@ -2053,28 +2053,7 @@ private fun showHome() {
         security.addView(label("ডিফল্টে বন্ধ। চালু করলে অ্যাপ খুলতে PIN লাগবে। PIN এনক্রিপ্টেড স্টোরেজে hash আকারে থাকে।", 11f, muted, false))
         content.addView(security)
         val user = auth.currentUser
-        if (user != null && !user.isAnonymous) {
-            content.addView(button("লগআউট") {
-                AlertDialog.Builder(this).setTitle("লগআউট")
-                    .setMessage("আপনি কি এই অ্যাকাউন্ট থেকে লগআউট করতে চান?")
-                    .setNegativeButton(appText("বাতিল"), null)
-                    .setPositiveButton("লগআউট") { _, _ ->
-                        auth.signOut()
-                        prefs.edit().putString("profiles", "[]").putString("applications", "[]")
-                            .putString("notifications", "[]").remove("profile_sync_uid")
-                            .remove("profile_picture_uri_local").remove("signature_uri_local")
-                            .remove("profile_picture_cloud_b64").remove("signature_cloud_b64").apply()
-                        showPage("Home")
-                        toast("সফলভাবে লগআউট হয়েছে")
-                    }.show()
-            })
-            content.addView(button("আমার অ্যাকাউন্ট মুছে ফেলুন") {
-                AlertDialog.Builder(this).setTitle("অ্যাকাউন্ট স্থায়ীভাবে মুছবেন?")
-                    .setMessage("আপনার Firestore ডেটা ও Firebase অ্যাকাউন্ট মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না।")
-                    .setNegativeButton("বাতিল", null)
-                    .setPositiveButton("মুছে ফেলুন") { _, _ -> deleteMyAccount() }.show()
-            }.apply { setTextColor(Color.WHITE); background = rounded(red, 12) })
-        } else {
+        if (user == null || user.isAnonymous) {
             content.addView(button("লগইন / অ্যাকাউন্ট তৈরি") { showLogin() })
         }
     }
