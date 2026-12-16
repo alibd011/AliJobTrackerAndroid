@@ -3682,7 +3682,7 @@ private fun showHome() {
         content.addView(appList)
 
         if (saved.length() == 0) {
-            savedList.addView(label("এখনো কোনো সার্কুলার Save করা হয়নি। Jobs থেকে ☆ Save Circular চাপুন।", 13f, muted, false).apply { setPadding(8, 20, 8, 20) })
+            savedList.addView(label("এখনো কোনো সার্কুলার সংরক্ষিত নেই। চাকরি পেজে ☆ সংরক্ষণ চাপুন।", 13f, muted, false).apply { setPadding(8, 20, 8, 20) })
         } else {
             for (i in saved.length() - 1 downTo 0) {
                 val item = saved.optJSONObject(i) ?: continue
@@ -4772,7 +4772,7 @@ private fun showHome() {
         val lastCheckMillis = prefs.getLong("last_notice_check_time", 0L)
         val lastCheckText = if (lastCheckMillis > 0L) {
             SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(lastCheckMillis))
-        } else "এখনো চেক করা হয়নি"
+        } else appText("এখনো চেক করা হয়নি")
 
         val summary = verticalCard().apply {
             setPadding(14, 12, 14, 12)
@@ -4801,7 +4801,7 @@ private fun showHome() {
         lateinit var renderNotices: () -> Unit
         fun filterButton(name: String): TextView {
             return TextView(this).apply {
-                text = name
+                text = appText(name)
                 gravity = Gravity.CENTER
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
@@ -4841,7 +4841,7 @@ private fun showHome() {
 
             if (matching.isEmpty()) {
                 noticeList.addView(label(
-                    if (apps.length() == 0) "প্রথমে My Jobs থেকে আবেদন যোগ করুন এবং Notice / Result Link দিন।"
+                    if (apps.length() == 0) "প্রথমে আমার আবেদনসমূহে আবেদন যোগ করুন এবং নোটিশ / ফলাফলের লিংক দিন।"
                     else "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। নতুন নোটিশ এলে এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।",
                     13f, muted, false
                 ).apply { setPadding(8, 22, 8, 22) })
@@ -4850,7 +4850,7 @@ private fun showHome() {
             matching.forEach { obj ->
                 val card = verticalCard()
                 val typeLabel = when (obj.optString("type")) {
-                    "EXAM" -> "পরীক্ষা / Admit Card"
+                    "EXAM" -> "পরীক্ষা / প্রবেশপত্র"
                     "RESULT" -> "ফলাফল / মেধাতালিকা"
                     "APPLICATION" -> "আবেদন সংক্রান্ত"
                     else -> "অন্যান্য গুরুত্বপূর্ণ নোটিশ"
@@ -4870,7 +4870,7 @@ private fun showHome() {
                         catch (_: Exception) { toast("নোটিশ লিংক খোলা যাচ্ছে না।") }
                     } else toast("Notice link is unavailable")
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 6 })
-                actions.addView(button(if (obj.optString("read") == "true") "পড়া হয়েছে" else "Read") {
+                actions.addView(button(if (obj.optString("read") == "true") "পড়া হয়েছে" else "Mark as Read") {
                     for (i in 0 until array.length()) {
                         val current = array.optJSONObject(i) ?: continue
                         if (current.optString("url") == link && current.optString("applicationId") == obj.optString("applicationId")) {
@@ -6275,6 +6275,7 @@ private fun showHome() {
             "ফলাফল / মেধাতালিকা" to "Results / Merit list",
             "নোটিশ দেখুন ↗" to "View notice ↗",
             "পড়া হয়েছে" to "Read",
+            "পড়ুন" to "Mark as Read",
             "রিমাইন্ডার সেটিংস" to "Reminder settings",
             "রিমাইন্ডার সংরক্ষণ হয়েছে" to "Reminder saved",
             "ক্যালেন্ডার" to "Calendar",
@@ -6319,7 +6320,7 @@ private fun showHome() {
             "ফলাফল" to "Results",
             "আবেদন" to "Application",
             "অন্যান্য" to "Other",
-            "প্রথমে My Jobs থেকে আবেদন যোগ করুন এবং Notice / Result Link দিন।" to "First add an application in My Jobs and provide its Notice / Result link.",
+            "প্রথমে আমার আবেদনসমূহে আবেদন যোগ করুন এবং নোটিশ / ফলাফলের লিংক দিন।" to "First add an application in My Jobs and provide its Notice / Result link.",
             "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। নতুন নোটিশ এলে এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।" to "No notices found in this filter yet. New notices will appear here automatically.",
             "পরীক্ষা / Admit Card" to "Exam / Admit Card",
             "ফলাফল / মেধাতালিকা" to "Results / Merit list",
@@ -6341,7 +6342,7 @@ private fun showHome() {
             "নির্ধারিত নয়" to "Not set",
             "পরিশোধের তারিখ: " to "Payment date: ",
             "তারিখ ঘোষণা হয়নি" to "Not announced",
-            "এখনো কোনো সার্কুলার Save করা হয়নি। Jobs থেকে ☆ Save Circular চাপুন।" to "No circulars saved yet. Tap ☆ Save Circular in Jobs.",
+            "এখনো কোনো সার্কুলার সংরক্ষিত নেই। চাকরি পেজে ☆ সংরক্ষণ চাপুন।" to "No circulars saved yet. Tap ☆ Save in Jobs.",
             "এখনো কোনো আবেদন যোগ করা হয়নি। My Applications থেকে Add Application করুন।" to "No applications added yet. Select My Applications and tap Add Application.",
             "সব" to "All",
             "সরকারি" to "Government",
@@ -6586,6 +6587,8 @@ private fun showHome() {
             "Job Applications" to "চাকরির আবেদন",
             "Find Your Job 💼" to "আপনার চাকরি খুঁজুন 💼",
             "Notice Center" to "নোটিশ সেন্টার",
+            "No circulars saved yet. Tap ☆ Save in Jobs." to "এখনো কোনো সার্কুলার সংরক্ষিত নেই। চাকরি পেজে ☆ সংরক্ষণ চাপুন।",
+            "First add an application in My Jobs and provide its Notice / Result link." to "প্রথমে আমার আবেদনসমূহে আবেদন যোগ করুন এবং নোটিশ / ফলাফলের লিংক দিন।",
             "Teletalk Auto Fill" to "Teletalk স্বয়ংক্রিয় ফর্ম পূরণ",
             "CV Builder" to "CV তৈরি করুন",
             "AI Career Assistant" to "AI ক্যারিয়ার সহকারী",
@@ -6671,6 +6674,7 @@ private fun showHome() {
             "View Notice ↗" to "নোটিশ দেখুন ↗",
             "Could not open notice link." to "নোটিশ লিংক খোলা যাচ্ছে না।",
             "Read" to "পড়া হয়েছে",
+            "Mark as Read" to "পড়ুন",
             "Fee Paid" to "ফি পরিশোধ",
             "Application deadline: " to "আবেদনের শেষ তারিখ: ",
             "Status: " to "অবস্থা: ",
@@ -6751,7 +6755,10 @@ private fun showHome() {
 
         if (language == "en") {
             when {
-                value.startsWith("শেষ চেক: ") -> return "Last checked: " + value.removePrefix("শেষ চেক: ")
+                value.startsWith("শেষ চেক: ") -> {
+                    val checked = value.removePrefix("শেষ চেক: ")
+                    return "Last checked: " + if (checked == "এখনো চেক করা হয়নি") "Not checked yet" else checked
+                }
                 value.startsWith("প্রকাশ: ") -> return "Published: " + value.removePrefix("প্রকাশ: ")
                 value.startsWith("আবেদনের শেষ তারিখ: ") -> return "Application deadline: " + value.removePrefix("আবেদনের শেষ তারিখ: ")
                 value.startsWith("অবস্থা: ") -> return "Status: " + value.removePrefix("অবস্থা: ")
