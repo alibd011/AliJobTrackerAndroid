@@ -6744,11 +6744,9 @@ private fun showHome() {
                 return "অবস্থা: চলমান • শেষ তারিখ: " + value.removePrefix("Status: Ongoing • Last Date: ")
             }
             val englishCount = Regex("^Total: (\\d+) • Active: (\\d+)$").matchEntire(value)
-            if (englishCount != null) return "মোট " + englishCount.groupValues[1] + "টি • চলমান " + englishCount.groupValues[2] + "টি
+            if (englishCount != null) return "মোট " + englishCount.groupValues[1] + "টি • চলমান " + englishCount.groupValues[2] + "টি"
             val updatedCount = Regex("^Updated • (\\d+) active circulars$").matchEntire(value)
             if (updatedCount != null) return "আপডেট হয়েছে • চলমান " + updatedCount.groupValues[1] + "টি সার্কুলার"
-            val englishCount = Regex("^Total: (\\d+) • Active: (\\d+)$").matchEntire(value)
-            if (englishCount != null) return "মোট: ${englishCount.groupValues[1]} • চলমান: ${englishCount.groupValues[2]}"
         }
 
         if (language == "en") {
