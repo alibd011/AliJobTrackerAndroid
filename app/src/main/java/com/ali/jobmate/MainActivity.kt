@@ -4654,97 +4654,6 @@ private fun showHome() {
             })
         }
 
-        // AllJobs by Teletalk: collect the complete Government Jobs live listing,
-        // following pagination instead of scraping only the portal homepage.
-        val allJobsDeadlineLabel = Regex("""(?i)(?:application\s+end\s+date|শেষ\s+তারিখ|আবেদনের\s+শেষ\s+তারিখ)\s*:?\s*(\d{1,2}[./ -](?:\d{1,2}|[A-Za-z]{3,9})[./ ,-]\d{2,4}|\d{4}-\d{2}-\d{2})""")
-        try {
-            val base = "https://alljobs.teletalk.com.bd/jobs?orgid=1&keyword=&posted=YES"
-            val maxPages = 12
-            for (page in 1..maxPages) {
-                val pageUrl = if (page == 1) base else "$base&page=$page"
-                val doc = org.jsoup.Jsoup.connect(pageUrl)
-                    .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                    .timeout(6500)
-                    .maxBodySize(4 * 1024 * 1024)
-                    .get()
-
-                val jobLinks = doc.select("a[href*='/jobs/government/']")
-                    .map { it to it.absUrl("href").substringBefore("?") }
-                    .filter { (_, href) -> Regex("""/jobs/government/\d+/?$""").containsMatchIn(href) }
-                    .distinctBy { it.second }
-
-                if (jobLinks.isEmpty()) {
-                    if (page == 1) android.util.Log.w("AliJobTracker", "AllJobs live listing returned no job detail links")
-                    break
-                }
-
-                for ((anchor, detailUrl) in jobLinks) {
-                    try {
-                        var card: org.jsoup.nodes.Element? = anchor
-                        var cardText = anchor.text()
-                        repeat(6) {
-                            val parent = card?.parent() ?: return@repeat
-                            val candidate = parent.text().replace(Regex("\\s+"), " ").trim()
-                            if (candidate.length > cardText.length && candidate.length <= 2500) {
-                                card = parent
-                                cardText = candidate
-                            }
-                        }
-                        val title = sequenceOf(
-                            anchor.text().trim(),
-                            card?.select("h1,h2,h3,h4,.job-title,.title")?.firstOrNull()?.text()?.trim().orEmpty()
-                        ).firstOrNull { it.length in 4..180 &&
-                            !Regex("""(?i)^(details?|view|apply(?: now)?|read more)$""").matches(it) }
-                            ?: cardText.take(180)
-
-                        var deadline = allJobsDeadlineLabel.find(cardText)?.groupValues?.getOrNull(1).orEmpty()
-                        if (deadline.isBlank()) {
-                            val daysLeft = Regex("""(?i)(\d{1,3})\s+days?\s+left""")
-                                .find(cardText)?.groupValues?.getOrNull(1)?.toIntOrNull()
-                            if (daysLeft != null) {
-                                deadline = SimpleDateFormat("dd MMM yyyy", Locale.US).format(
-                                    java.util.Calendar.getInstance().apply {
-                                        add(java.util.Calendar.DAY_OF_YEAR, daysLeft)
-                                    }.time
-                                )
-                            }
-                        }
-
-                        var details = cardText
-                        if (deadline.isBlank()) {
-                            val detailDoc = org.jsoup.Jsoup.connect(detailUrl)
-                                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
-                                .timeout(7000).maxBodySize(2 * 1024 * 1024).get()
-                            details = detailDoc.text().replace(Regex("\\s+"), " ").take(2500)
-                            deadline = Regex("""(?i)Application End Date\s*:?\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)""")
-                                .find(details)?.groupValues?.getOrNull(1).orEmpty()
-                            if (deadline.isBlank()) {
-                                deadline = allJobsDeadlineLabel.find(details)?.groupValues?.getOrNull(1).orEmpty()
-                            }
-                        }
-
-                        val published = Regex("""\d{4}-\d{2}-\d{2}""")
-                            .find(cardText)?.value.orEmpty()
-                        add("AllJobs by Teletalk", title, published, deadline, details, detailUrl)
-                    } catch (e: Exception) {
-                        android.util.Log.w("AliJobTracker", "Could not read AllJobs item: $detailUrl", e)
-                    }
-                }
-
-                // Stop when the portal's pagination has no next page.
-                val hasNext = doc.select("a[rel=next], .pagination a, nav a")
-                    .any { link ->
-                        val text = link.text().trim().lowercase(Locale.ROOT)
-                        val href = link.absUrl("href")
-                        (text == "next" || text == "›" || text == "»" ||
-                            (href.contains("page=") && (href.substringAfter("page=").substringBefore("&").toIntOrNull() ?: 0) > page))
-                    }
-                if (!hasNext) break
-            }
-        } catch (e: Exception) {
-            android.util.Log.w("AliJobTracker", "AllJobs live jobs listing unavailable", e)
-        }
-
         // Teletalk VAS live-application register. Parse every table and infer
         // dates/status/link from each row instead of relying on one table's fixed
         // header order. This is the primary Teletalk source.
@@ -4877,6 +4786,97 @@ private fun showHome() {
             }
         } catch (e: Exception) {
             android.util.Log.e("AliJobTracker", "Teletalk VAS primary source failed", e)
+        }
+
+        // AllJobs by Teletalk: collect the complete Government Jobs live listing,
+        // following pagination instead of scraping only the portal homepage.
+        val allJobsDeadlineLabel = Regex("""(?i)(?:application\s+end\s+date|শেষ\s+তারিখ|আবেদনের\s+শেষ\s+তারিখ)\s*:?\s*(\d{1,2}[./ -](?:\d{1,2}|[A-Za-z]{3,9})[./ ,-]\d{2,4}|\d{4}-\d{2}-\d{2})""")
+        try {
+            val base = "https://alljobs.teletalk.com.bd/jobs?orgid=1&keyword=&posted=YES"
+            val maxPages = 12
+            for (page in 1..maxPages) {
+                val pageUrl = if (page == 1) base else "$base&page=$page"
+                val doc = org.jsoup.Jsoup.connect(pageUrl)
+                    .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                    .timeout(6500)
+                    .maxBodySize(4 * 1024 * 1024)
+                    .get()
+
+                val jobLinks = doc.select("a[href*='/jobs/government/']")
+                    .map { it to it.absUrl("href").substringBefore("?") }
+                    .filter { (_, href) -> Regex("""/jobs/government/\d+/?$""").containsMatchIn(href) }
+                    .distinctBy { it.second }
+
+                if (jobLinks.isEmpty()) {
+                    if (page == 1) android.util.Log.w("AliJobTracker", "AllJobs live listing returned no job detail links")
+                    break
+                }
+
+                for ((anchor, detailUrl) in jobLinks) {
+                    try {
+                        var card: org.jsoup.nodes.Element? = anchor
+                        var cardText = anchor.text()
+                        repeat(6) {
+                            val parent = card?.parent() ?: return@repeat
+                            val candidate = parent.text().replace(Regex("\\s+"), " ").trim()
+                            if (candidate.length > cardText.length && candidate.length <= 2500) {
+                                card = parent
+                                cardText = candidate
+                            }
+                        }
+                        val title = sequenceOf(
+                            anchor.text().trim(),
+                            card?.select("h1,h2,h3,h4,.job-title,.title")?.firstOrNull()?.text()?.trim().orEmpty()
+                        ).firstOrNull { it.length in 4..180 &&
+                            !Regex("""(?i)^(details?|view|apply(?: now)?|read more)$""").matches(it) }
+                            ?: cardText.take(180)
+
+                        var deadline = allJobsDeadlineLabel.find(cardText)?.groupValues?.getOrNull(1).orEmpty()
+                        if (deadline.isBlank()) {
+                            val daysLeft = Regex("""(?i)(\d{1,3})\s+days?\s+left""")
+                                .find(cardText)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                            if (daysLeft != null) {
+                                deadline = SimpleDateFormat("dd MMM yyyy", Locale.US).format(
+                                    java.util.Calendar.getInstance().apply {
+                                        add(java.util.Calendar.DAY_OF_YEAR, daysLeft)
+                                    }.time
+                                )
+                            }
+                        }
+
+                        var details = cardText
+                        if (deadline.isBlank()) {
+                            val detailDoc = org.jsoup.Jsoup.connect(detailUrl)
+                                .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                                .timeout(7000).maxBodySize(2 * 1024 * 1024).get()
+                            details = detailDoc.text().replace(Regex("\\s+"), " ").take(2500)
+                            deadline = Regex("""(?i)Application End Date\s*:?\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)""")
+                                .find(details)?.groupValues?.getOrNull(1).orEmpty()
+                            if (deadline.isBlank()) {
+                                deadline = allJobsDeadlineLabel.find(details)?.groupValues?.getOrNull(1).orEmpty()
+                            }
+                        }
+
+                        val published = Regex("""\d{4}-\d{2}-\d{2}""")
+                            .find(cardText)?.value.orEmpty()
+                        add("AllJobs by Teletalk", title, published, deadline, details, detailUrl)
+                    } catch (e: Exception) {
+                        android.util.Log.w("AliJobTracker", "Could not read AllJobs item: $detailUrl", e)
+                    }
+                }
+
+                // Stop when the portal's pagination has no next page.
+                val hasNext = doc.select("a[rel=next], .pagination a, nav a")
+                    .any { link ->
+                        val text = link.text().trim().lowercase(Locale.ROOT)
+                        val href = link.absUrl("href")
+                        (text == "next" || text == "›" || text == "»" ||
+                            (href.contains("page=") && (href.substringAfter("page=").substringBefore("&").toIntOrNull() ?: 0) > page))
+                    }
+                if (!hasNext) break
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("AliJobTracker", "AllJobs live jobs listing unavailable", e)
         }
 
         // Verified official portals. Each is isolated: one failed website cannot stop
