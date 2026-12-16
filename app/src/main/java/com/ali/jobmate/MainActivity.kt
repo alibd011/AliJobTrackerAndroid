@@ -1443,7 +1443,7 @@ val languageSwitch = TextView(this).apply {
     }
 }
 header.addView(languageSwitch, LinearLayout.LayoutParams(-2, -2).apply {
-    marginStart = drawerDp(8)
+    marginStart = (8 * resources.displayMetrics.density).toInt()
 })
 
 root.addView(header)
