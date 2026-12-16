@@ -2148,7 +2148,7 @@ private fun showHome() {
                 .addOnFailureListener { toast("Google পরিচয় যাচাই হয়নি। আবার চেষ্টা করুন।") }
         } catch (e: ApiException) {
             if (e.statusCode == 12501) toast("Google যাচাই বাতিল হয়েছে।")
-            else toast("Google যাচাই ব্যর্থ (" + e.statusCode + ").")
+            else toast(appText("Google যাচাই ব্যর্থ (") + e.statusCode + ").")
         } catch (e: Exception) {
             toast(e.message ?: "Google যাচাই ব্যর্থ হয়েছে।")
         }
@@ -5557,7 +5557,7 @@ private fun showHome() {
 
         webView?.evaluateJavascript(script) { result ->
             val count = result?.trim('"')?.toIntOrNull() ?: 0
-            if (count > 0) toast("Auto Fill: $count টি field পূরণ হয়েছে। সব তথ্য যাচাই করুন।")
+            if (count > 0) toast(appText("Auto Fill:") + " $count" + appText("টি field পূরণ হয়েছে। সব তথ্য যাচাই করুন।"))
         }
         webView?.evaluateJavascript(
             """
@@ -6100,6 +6100,53 @@ private fun showHome() {
     private fun appText(value: String): String {
         if ((prefs.getString("app_language", "bn") ?: "bn") != "en") return value
         val translations = mapOf(
+            "ক্লাউড sync হয়নি। তথ্য এই ফোনে এনক্রিপ্টেডভাবে আছে।" to "Cloud sync failed. Your data is still encrypted on this phone.",
+            "প্রোফাইল ক্লাউডে সেভ হয়নি। ফোনে এনক্রিপ্টেড কপি আছে।" to "Profile was not saved to the cloud. An encrypted copy remains on this phone.",
+            "পাসওয়ার্ড রিসেট লিংক পেতে ইমেইল ঠিকানা লিখুন।" to "Enter your email address to receive a password reset link.",
+            "পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।" to "Password reset link sent by email.",
+            "রিসেট লিংক পাঠানো যায়নি। ইমেইল ঠিকানা যাচাই করুন।" to "Could not send the reset link. Check the email address.",
+            "এখনো ইমেইল যাচাই হয়নি। ইনবক্স দেখুন।" to "Email is not verified yet. Check your inbox.",
+            "ইমেইল যাচাইয়ের অবস্থা দেখা যায়নি। আবার চেষ্টা করুন।" to "Could not check email verification status. Try again.",
+            "যাচাইকরণ ইমেইল আবার পাঠানো হয়েছে।" to "Verification email sent again.",
+            "যাচাইকরণ ইমেইল আবার পাঠানো যায়নি।" to "Could not resend the verification email.",
+            "যাচাইকরণ ইমেইল পাঠানো যায়নি। আবার চেষ্টা করুন।" to "Could not send the verification email. Try again.",
+            "আগে লগইন করুন।" to "Please log in first.",
+            "এই অ্যাকাউন্টের ইমেইল পাওয়া যায়নি।" to "No email address was found for this account.",
+            "এই লগইন পদ্ধতির জন্য পুনরায় যাচাই সমর্থিত নয়।" to "Reauthentication is not supported for this sign-in method.",
+            "Google পুনরায় যাচাইয়ের সেটআপ পাওয়া যায়নি।" to "Google reauthentication is not configured.",
+            "Google ID token পাওয়া যায়নি।" to "Google ID token was not returned.",
+            "আবার লগইন করুন।" to "Please log in again.",
+            "Google পরিচয় যাচাই হয়নি। আবার চেষ্টা করুন।" to "Google identity verification failed. Try again.",
+            "Google যাচাই বাতিল হয়েছে।" to "Google verification was cancelled.",
+            "Google যাচাই ব্যর্থ (" to "Google verification failed (",
+            "আপনার অ্যাকাউন্ট মুছে ফেলা হয়েছে।" to "Your account has been deleted.",
+            "অ্যাকাউন্ট মুছতে আবার লগইন করে চেষ্টা করুন।" to "Log in again and retry to delete your account.",
+            "ক্লাউড ডেটা মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।" to "Could not delete cloud data. Try again.",
+            "PIN সঠিক নয়। আবার চেষ্টা করুন।" to "Incorrect PIN. Try again.",
+            "লাল চিহ্নিত ঘরগুলো পূরণ করুন" to "Complete the fields marked in red.",
+            "Roll ও Registration শুধু সংখ্যা দিয়ে লিখুন" to "Enter numbers only for Roll and Registration.",
+            "এই সার্কুলারটি Saved তালিকায় আছে।" to "This circular is already in your Saved list.",
+            "সার্কুলার Saved হয়েছে।" to "Circular saved.",
+            "অফিসিয়াল লিংক পাওয়া যায়নি।" to "Official link was not found.",
+            "নতুন নোটিশ খোঁজা শুরু হয়েছে। কাজ শেষ হলে Last Check আপডেট হবে।" to "A new notice check has started. Last Check will update when it finishes.",
+            "নোটিশ লিংক খোলা যাচ্ছে না।" to "Could not open the notice link.",
+            "অফিসিয়াল লিংক খোলা যাচ্ছে না।" to "Could not open the official link.",
+            "Auto Fill:" to "Auto Fill:",
+            "টি field পূরণ হয়েছে। সব তথ্য যাচাই করুন।" to " field(s) filled. Review all information.",
+            "পরিচয় নিশ্চিত করুন" to "Verify your identity.",
+            "Ali Jobmate লক" to "Ali Jobmate Lock",
+            "আপনার ইনবক্সে পাঠানো লিংক দিয়ে ইমেইল যাচাই করুন। এরপর “যাচাই করেছি” চাপুন।" to "Verify your email using the link sent to your inbox. Then tap “I have verified”.",
+            "আপনি কি এই অ্যাকাউন্ট থেকে লগআউট করতে চান?" to "Do you want to log out of this account?",
+            "আপনার Firestore ডেটা ও Firebase অ্যাকাউন্ট মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না।" to "Your Firestore data and Firebase account will be deleted. This action cannot be undone.",
+            "অ্যাকাউন্ট মুছতে আপনার বর্তমান পাসওয়ার্ড দিন।" to "Enter your current password to delete the account.",
+            "একটি PIN সেট করুন। PIN ভুলে গেলে অ্যাপের ডেটা মুছে পুনরায় সেটআপ করতে হবে।" to "Set a PIN. If you forget it, app data must be cleared and setup completed again.",
+            "অ্যাপ ব্যবহার করতে আপনার PIN লিখুন।" to "Enter your PIN to use the app.",
+            "প্রোফাইলে সংরক্ষিত জন্মতারিখ দিয়ে সার্কুলারের বয়স গণনার নির্দিষ্ট তারিখ অনুযায়ী বয়স হিসাব করুন।" to "Calculate your age on the circular's cutoff date using the date of birth saved in your profile.",
+            "অ্যাপের প্রদর্শন ও নোটিফিকেশন পছন্দ নিয়ন্ত্রণ করুন।" to "Manage app display and notification preferences.",
+            "আপনার আবেদন, ফি, প্রবেশপত্র ও পরীক্ষার আসন্ন তারিখ এক জায়গায় দেখুন।" to "See upcoming application, fee, admit card and exam dates in one place.",
+            "লগইন / অ্যাকাউন্ট তৈরি" to "Login / Create Account",
+            "যেমন: ১১২" to "Example: 112",
+            "পেমেন্টের তারিখ (dd-MM-yyyy)" to "Payment date (dd-MM-yyyy)",
             "চাকরি খুঁজুন • আবেদন করুন • আপডেট পান" to "Find jobs • Apply • Get updates",
             "প্রোফাইলে জন্মতারিখ যোগ করুন" to "Add your date of birth to your profile",
             "প্রোফাইলে জন্মতারিখ দেওয়া নেই" to "Date of birth is not set in your profile",
