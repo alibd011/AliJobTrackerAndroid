@@ -4229,32 +4229,33 @@ private fun showHome() {
         })
 
         renderFromCache()
+        // Start local website collection immediately. Do not make the scraper wait
+        // for the Firestore round-trip: Firestore can be slow or temporarily offline.
+        status.text = "সেভ করা সার্কুলার দেখানো হচ্ছে • নতুন সার্কুলার খোঁজা হচ্ছে..."
+        Thread {
+            val fresh = fetchLatestJobCirculars()
+            if (fresh.length() > 0) publishCircularsToFirebase(fresh)
+            runOnUiThread {
+                if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
+                val cached = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+                if (fresh.length() > 0) {
+                    prefs.edit().putString("job_circulars_cache", mergeCircularArrays(cached, fresh).toString())
+                        .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
+                }
+                renderFromCache()
+                status.text = if (fresh.length() > 0) {
+                    val current = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+                    val count = (0 until current.length()).count { current.optJSONObject(it)?.let { obj -> isApplicationDeadlineActive(obj.optString("applyDeadline")) } == true }
+                    "আপডেট হয়েছে • চলমান " + count + "টি সার্কুলার"
+                } else if (cached.length() > 0) "সেভ করা সার্কুলার দেখানো হচ্ছে • নতুন উৎসে আপডেট পাওয়া যায়নি"
+                else "সার্কুলার লোড হয়নি। ইন্টারনেট বা অফিসিয়াল উৎস পরীক্ষা করুন।"
+            }
+        }.start()
+        // Load shared circulars independently and merge them into the same cache.
         loadSharedCirculars {
             runOnUiThread {
-                if (currentPage == "Job Circulars" && status.isAttachedToWindow) {
-                    renderFromCache()
-                    status.text = "Firebase থেকে শেয়ার করা সার্কুলার দেখানো হচ্ছে"
-                }
+                if (currentPage == "Job Circulars" && status.isAttachedToWindow) renderFromCache()
             }
-            Thread {
-                val fresh = fetchLatestJobCirculars()
-                if (fresh.length() > 0) publishCircularsToFirebase(fresh)
-                runOnUiThread {
-                    if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
-                    val cached = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
-                    if (fresh.length() > 0) {
-                        prefs.edit().putString("job_circulars_cache", mergeCircularArrays(cached, fresh).toString())
-                            .putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
-                    }
-                    renderFromCache()
-                    status.text = if (fresh.length() > 0) {
-                        val current = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
-                        val count = (0 until current.length()).count { current.optJSONObject(it)?.let { obj -> isApplicationDeadlineActive(obj.optString("applyDeadline")) } == true }
-                        "আপডেট হয়েছে • চলমান " + count + "টি সার্কুলার"
-                    } else if (cached.length() > 0) "Firebase/Cache-এর সার্কুলার দেখানো হচ্ছে"
-                    else "সার্কুলার লোড হয়নি। ইন্টারনেট পরীক্ষা করুন।"
-                }
-            }.start()
         }
     }
 
@@ -4441,7 +4442,7 @@ private fun showHome() {
                         (text == "next" || text == "›" || text == "»" ||
                             (href.contains("page=") && (href.substringAfter("page=").substringBefore("&").toIntOrNull() ?: 0) > page))
                     }
-                if (!hasNext && page > 1) break
+                if (!hasNext) break
             }
         } catch (e: Exception) {
             android.util.Log.w("AliJobTracker", "AllJobs live jobs listing unavailable", e)
