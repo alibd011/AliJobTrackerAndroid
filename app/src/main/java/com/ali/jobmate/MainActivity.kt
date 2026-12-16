@@ -3521,6 +3521,15 @@ private fun showHome() {
         val qualification = styledSpinner(qualificationOptions, record.optString("qualificationTitle"), Color.rgb(241, 246, 255))
         qualificationTitle.visibility = View.GONE
         qualification.visibility = View.GONE
+        val customQualificationTitle = addTitle("Other Degree Name")
+        val customQualification = editField("Write your degree name").apply {
+            setText(record.optString("qualificationTitle").takeIf { it !in honoursDegrees && it !in mastersDegrees }.orEmpty())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            if (Build.VERSION.SDK_INT >= 24) imeHintLocales = android.os.LocaleList(Locale.ENGLISH)
+        }
+        panel.addView(customQualification)
+        customQualificationTitle.visibility = View.GONE
+        customQualification.visibility = View.GONE
 
         addTitle("Institute")
         val institute = editField("School / College / University name").apply {
@@ -3553,7 +3562,13 @@ private fun showHome() {
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
             qualification.adapter = adapter
             val saved = record.optString("qualificationTitle")
-            qualification.setSelection(options.indexOf(saved).let { if (it >= 0) it else 0 })
+            val savedIndex = options.indexOf(saved)
+            qualification.setSelection(if (savedIndex >= 0) savedIndex else options.indexOf("Other").takeIf { it >= 0 } ?: 0)
+        }
+        fun updateCustomQualification() {
+            val showCustom = qualification.selectedItem?.toString() == "Other"
+            customQualificationTitle.visibility = if (showCustom) View.VISIBLE else View.GONE
+            customQualification.visibility = if (showCustom) View.VISIBLE else View.GONE
         }
         fun updateBoardInput(value: String) {
             val schoolExam = isSchoolExam(value)
@@ -3569,6 +3584,13 @@ private fun showHome() {
             qualification.visibility = if (isHonours || isMasters) View.VISIBLE else View.GONE
             if (isHonours) setQualificationOptions(honoursDegrees)
             else if (isMasters) setQualificationOptions(mastersDegrees)
+            updateCustomQualification()
+        }
+        qualification.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateCustomQualification()
+            }
         }
 
         val groupOptions = listOf("Select Group", "Science", "Arts", "Commerce")
@@ -3663,7 +3685,9 @@ private fun showHome() {
                 val missingBoard = selectedBoardValue.isBlank()
                 val needsGroup = selectedDegree.startsWith("SSC") || selectedDegree.startsWith("HSC")
                 val missingGroup = needsGroup && selectedGroup == groupOptions.first()
-                val missingQualification = isHigherDegree && selectedQualification == "Select Degree"
+                val customDegreeName = customQualification.text.toString().trim()
+                val usesCustomQualification = isHigherDegree && selectedQualification == "Other"
+                val missingQualification = isHigherDegree && (selectedQualification == "Select Degree" || (usesCustomQualification && customDegreeName.isBlank()))
                 val missingYear = selectedYear == years.first()
                 val missingResult = result.text.toString().trim().isBlank()
 
@@ -3672,7 +3696,8 @@ private fun showHome() {
                 if (isSchoolExam(selectedDegree)) mark(board, missingBoard)
                 else mark(boardOther, missingBoard)
                 if (needsGroup) mark(group, missingGroup)
-                if (isHigherDegree) mark(qualification, missingQualification)
+                if (isHigherDegree) mark(qualification, selectedQualification == "Select Degree")
+                if (usesCustomQualification) mark(customQualification, customDegreeName.isBlank())
                 mark(year, missingYear)
                 mark(result, missingResult)
                 mark(roll, false)
@@ -3691,7 +3716,9 @@ private fun showHome() {
                 }
 
                 record.put("degree", selectedDegree)
-                record.put("qualificationTitle", if (isHigherDegree) selectedQualification else "")
+                record.put("qualificationTitle", if (isHigherDegree) {
+                    if (usesCustomQualification) customDegreeName else selectedQualification
+                } else "")
                 record.put("institute", institute.text.toString().trim())
                 record.put("board", selectedBoardValue)
                 val savedSubjectOrGroup = when {
