@@ -4934,7 +4934,7 @@ private fun showHome() {
                     .take(3)
 
                 for ((detailUrl, anchorText, _) in detailCandidates) {
-                    if (collected.size > sourceCountBeforeDetailScan || detailUrl == pageUrl) break
+                    if (detailUrl == pageUrl) continue
                     try {
                         val detailDoc = org.jsoup.Jsoup.connect(detailUrl)
                             .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
