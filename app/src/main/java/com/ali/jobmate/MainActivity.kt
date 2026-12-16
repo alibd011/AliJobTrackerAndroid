@@ -1149,7 +1149,7 @@ val menuButton = TextView(this).apply {
         // already live in the dashboard and bottom navigation.
         val menuItems = if (loggedIn) {
             listOf(
-                Triple("sync", "Data Sync & Backup", ""),
+                Triple("sync", "Data Sync", ""),
                 Triple("storage", "Storage Management", ""),
                 Triple("bell", "Notification Settings", ""),
                 Triple("appearance", "Appearance & Dark Mode", ""),
@@ -1278,7 +1278,7 @@ val menuButton = TextView(this).apply {
                 when (item.second) {
                     "Login" -> showEmailLogin()
                     "Create Account" -> showCreateAccount()
-                    "Data Sync & Backup" -> syncCloudData { toast("Data sync completed") }
+                    "Data Sync" -> syncCloudData { toast("Data sync completed") }
                     "Storage Management" -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:$packageName")))
                     "Notification Settings" -> {
@@ -1288,7 +1288,12 @@ val menuButton = TextView(this).apply {
                         startActivity(intent)
                     }
                     "Appearance & Dark Mode", "Privacy & Security" -> showPage("Settings")
-                    "Help & Support", "About Ali Jobmate" -> showPage("About")
+                    "Help & Support" -> {
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+                            .putExtra(Intent.EXTRA_SUBJECT, "Ali Jobmate Help & Support")
+                        startActivity(Intent.createChooser(intent, "Contact support"))
+                    }
+                    "About Ali Jobmate" -> showPage("About")
                     "Send Feedback" -> {
                         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
                             .putExtra(Intent.EXTRA_SUBJECT, "Ali Jobmate Feedback")
