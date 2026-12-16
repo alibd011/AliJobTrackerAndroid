@@ -604,7 +604,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
         if (!canAskAgain && Build.VERSION.SDK_INT >= 33) {
             AlertDialog.Builder(this)
                 .setTitle(appText("Notifications are disabled"))
-                .setMessage("To receive exam, application deadline and job notice alerts, allow notifications for Ali Jobmate in Android Settings.")
+                .setMessage(appText("To receive exam, application deadline and job notice alerts, allow notifications for Ali Jobmate in Android Settings."))
                 .setNegativeButton("Later", null)
                 .setPositiveButton("Open Settings") { _, _ ->
                     try {
@@ -621,7 +621,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
                 }
                 .show()
         } else {
-            toast("Notifications are off. Allow permission to receive job reminders.")
+            toast(appText("Notifications are off. Allow permission to receive job reminders."))
         }
     }
     // --------------------------------------------------
@@ -928,7 +928,7 @@ private fun showEmailVerificationDialog() {
                     toast("ইমেইল যাচাইয়ের অবস্থা দেখা যায়নি। আবার চেষ্টা করুন।")
                 }
         }
-        .setNeutralButton("Resend email") { _, _ ->
+        .setNeutralButton(appText("Resend email")) { _, _ ->
             user.sendEmailVerification()
                 .addOnSuccessListener {
                     toast("যাচাইকরণ ইমেইল আবার পাঠানো হয়েছে।")
@@ -2978,9 +2978,9 @@ private fun showHome() {
         val editProfileButton = button("✎ Edit Profile Details") {
             profileBox.visibility = View.VISIBLE
             profileDetailsDialog = AlertDialog.Builder(this@MainActivity)
-                .setTitle("Edit Profile Details")
+                .setTitle(appText("Edit Profile Details"))
                 .setView(ScrollView(this@MainActivity).apply { addView(profileBox) })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(appText("Cancel"), null)
                 .create()
             profileDetailsDialog?.show()
             profileDetailsDialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(90, 105, 125))
@@ -3242,10 +3242,10 @@ private fun showHome() {
             }
             AlertDialog.Builder(this)
                 .setTitle("Delete Profile Details")
-                .setMessage("This permanently clears your personal details, education/result verification, profile photo and signature. Your login account and job application data will not be deleted. Enter your password to continue.")
+                .setMessage(appText("This permanently clears your personal details, education/result verification, profile photo and signature. Your login account and job application data will not be deleted. Enter your password to continue."))
                 .setView(passwordBox)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Delete Profile") { _, _ ->
+                .setPositiveButton(appText("Delete Profile")) { _, _ ->
                     val passwordValue = passwordInput.text.toString()
                     if (passwordValue.isBlank()) {
                         toast("Enter your password to confirm.")
@@ -3286,10 +3286,10 @@ private fun showHome() {
 
         content.addView(button("Logout") {
             AlertDialog.Builder(this)
-                .setTitle("Logout")
-                .setMessage("Are you sure you want to logout?")
+                .setTitle(appText("Logout"))
+                .setMessage(appText("Are you sure you want to logout?"))
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Logout") { _, _ ->
+                .setPositiveButton(appText("Logout")) { _, _ ->
                     auth.signOut()
                     showLogin()
                 }
@@ -3482,10 +3482,10 @@ private fun showHome() {
         panel.addView(registration)
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle(if (editIndex >= 0) "Edit Education Details" else "Add Education Details")
+            .setTitle(appText(if (editIndex >= 0) "Edit Education Details" else "Add Education Details"))
             .setView(ScrollView(this).apply { addView(panel) })
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save", null)
+            .setPositiveButton(appText("Save"), null)
             .create()
 
         dialog.setOnShowListener {
@@ -3706,7 +3706,7 @@ private fun showHome() {
                 }
                 card.addView(button("ফি ও পেমেন্ট পরিচালনা") {
                     val amount = editField("যেমন: ১১২").apply { setText(job.optString("feeAmount")) }
-                    val transaction = editField("Transaction ID").apply { setText(job.optString("transactionId")) }
+                    val transaction = editField(appText("Transaction ID")).apply { setText(job.optString("transactionId")) }
                     val paymentDate = editField("পেমেন্টের তারিখ (dd-MM-yyyy)").apply { setText(job.optString("paymentDate")) }
                     val statuses = arrayOf("Not set", "Unpaid", "Paid", "Pending")
                     val statusLabels = arrayOf("নির্ধারিত নয়", "বাকি", "পরিশোধিত", "অপেক্ষমাণ")
@@ -3846,9 +3846,9 @@ private fun showHome() {
                 card.addView(label("▦  Exam: ${examDate.ifBlank { "Not announced" }}", 13f, muted, false).apply { setPadding(0, 3, 0, 10) })
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val edit = button("✎ Edit") { showAddJob(i) }.apply { setTextColor(Color.rgb(15, 91, 220)); background = rounded(Color.rgb(235, 243, 255), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 0.85f).apply { marginEnd = 4 } }
-                val website = button("↗ Website") { val link = job.optString("url"); if (link.startsWith("https://")) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) else toast("Invalid official website URL") }.apply { setTextColor(Color.rgb(28, 115, 76)); background = rounded(Color.rgb(230, 247, 237), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 1.15f).apply { marginEnd = 4 } }
+                val website = button("↗ Website") { val link = job.optString("url"); if (link.startsWith("https://")) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) else toast(appText("Invalid official website URL")) }.apply { setTextColor(Color.rgb(28, 115, 76)); background = rounded(Color.rgb(230, 247, 237), 10); textSize = 12f; minHeight = (42 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(0, -2, 1.15f).apply { marginEnd = 4 } }
                 val delete = button("Delete") {
-                    AlertDialog.Builder(this).setTitle("Delete application?").setMessage("This application will be removed from this device.").setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
+                    AlertDialog.Builder(this).setTitle(appText("Delete application?")).setMessage(appText("This application will be removed from this device.")).setNegativeButton("Cancel", null).setPositiveButton(appText("Delete")) { _, _ ->
                         val updated = JSONArray()
                         for (j in 0 until array.length()) if (j != i) updated.put(array.optJSONObject(j))
                         saveApplications(updated)
@@ -4931,7 +4931,7 @@ private fun showHome() {
                     val uri = manager.getRingtoneUri(position)
                     val title = cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX)
                     if (uri != null && uri.toString() != defaultUri?.toString()) {
-                        soundItems.add((title ?: "Notification sound") to uri.toString())
+                        soundItems.add(appText(title ?: "Notification sound") to uri.toString())
                     }
                     position++
                 }
@@ -4981,7 +4981,7 @@ private fun showHome() {
             addView(note)
         }
         AlertDialog.Builder(this)
-            .setTitle("Notification Settings")
+            .setTitle(appText("Notification Settings"))
             .setView(layout)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
@@ -5003,7 +5003,7 @@ private fun showHome() {
                         }
                     }
                 }
-                toast("Notification settings saved.")
+                toast(appText("Notification settings saved."))
             }
             .show()
     }
@@ -5172,7 +5172,7 @@ private fun showHome() {
                     setSelection(text.length)
                 }
                 AlertDialog.Builder(this)
-                    .setTitle("Update Exam Date")
+                    .setTitle(appText("Update Exam Date"))
                     .setView(input)
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Save") { _, _ ->
@@ -5230,7 +5230,7 @@ private fun showHome() {
             card.addView(button("Update Result Status") {
                 val selected = resultOptions.indexOf(currentStatus).coerceAtLeast(0)
                 AlertDialog.Builder(this)
-                    .setTitle("Update Result Status")
+                    .setTitle(appText("Update Result Status"))
                     .setSingleChoiceItems(resultOptions, selected) { dialog, which ->
                         val updated = applications()
                         val target = updated.optJSONObject(i)
@@ -5625,7 +5625,7 @@ private fun showHome() {
         addLabeledField(panel, "Height (pixels)", heightField)
         AlertDialog.Builder(this)
             .setTitle(if (kind == "Photo") appText("Custom Photo Size") else appText("Custom Signature Size"))
-            .setMessage("Enter the exact output dimensions in pixels.")
+            .setMessage(appText("Enter the exact output dimensions in pixels."))
             .setView(panel)
             .setPositiveButton("Choose Image") { _, _ ->
                 val w = widthField.text.toString().toIntOrNull()
@@ -5685,7 +5685,7 @@ private fun showHome() {
             setPadding(px(16), px(14), px(16), px(12))
         }
         editor.addView(TextView(this).apply {
-            text = if (isSignature) "Adjust your signature inside the frame" else "Adjust your photo inside the square frame"
+            text = appText(if (isSignature) "Adjust your signature inside the frame" else "Adjust your photo inside the square frame")
             textSize = 13f
             setTextColor(ink)
             gravity = Gravity.CENTER
@@ -5718,10 +5718,10 @@ private fun showHome() {
         }
         editor.addView(zoomRow)
         val dialog = AlertDialog.Builder(this)
-            .setTitle(if (isSignature) "Signature Crop Editor" else "Profile Photo Crop Editor")
+            .setTitle(appText(if (isSignature) "Signature Crop Editor" else "Profile Photo Crop Editor"))
             .setView(editor)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Preview Crop", null)
+            .setPositiveButton(appText("Preview Crop"), null)
             .create()
         dialog.setOnDismissListener {
             if (!source.isRecycled) source.recycle()
@@ -5754,10 +5754,10 @@ private fun showHome() {
                         topMargin = px(12)
                     })
                     AlertDialog.Builder(this)
-                        .setTitle("Confirm Image")
+                        .setTitle(appText("Confirm Image"))
                         .setView(previewBox)
-                        .setNegativeButton("Back to Edit") { _, _ -> cropped.recycle() }
-                        .setPositiveButton("Save Image") { _, _ ->
+                        .setNegativeButton(appText("Back to Edit")) { _, _ -> cropped.recycle() }
+                        .setPositiveButton(appText("Save Image")) { _, _ ->
                             try {
                                 saveProfileImageBitmap(cropped, isSignature)
                                 dialog.dismiss()
@@ -5933,15 +5933,15 @@ private fun showHome() {
             if (resized !== original) resized.recycle()
             original.recycle()
             AlertDialog.Builder(this)
-                .setTitle("Resize Complete")
+                .setTitle(appText("Resize Complete"))
                 .setMessage("${appText(if (pendingResizeLabel == "Photo") "Photo saved successfully." else "Signature saved successfully.")}\n${appText("Size")}: ${pendingResizeWidth} × ${pendingResizeHeight} px\n${appText("Saved in your device Gallery.")}")
-                .setPositiveButton("Open Image") { _, _ ->
+                .setPositiveButton(appText("Open Image")) { _, _ ->
                     startActivity(Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(Uri.parse(savedUri), "image/*")
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     })
                 }
-                .setNegativeButton("Done", null)
+                .setNegativeButton(appText("Done"), null)
                 .show()
         } catch (e: Exception) {
             toast(e.message ?: "Image resize failed.")
@@ -6015,9 +6015,9 @@ private fun showHome() {
             }
 
             AlertDialog.Builder(this)
-                .setTitle("CV Preview")
+                .setTitle(appText("CV Preview"))
                 .setMessage(cv)
-                .setPositiveButton("Share") { _, _ ->
+                .setPositiveButton(appText("Share")) { _, _ ->
                     val intent = Intent(Intent.ACTION_SEND)
                     intent.type = "text/plain"
                     intent.putExtra(Intent.EXTRA_TEXT, cv)
@@ -6025,7 +6025,7 @@ private fun showHome() {
                         Intent.createChooser(intent, "Share CV")
                     )
                 }
-                .setNegativeButton("Close", null)
+                .setNegativeButton(appText("Close"), null)
                 .show()
         })
     }
@@ -6436,6 +6436,28 @@ private fun showHome() {
             "Fee tracker" to "ফি ট্র্যাকার",
             "Reminder settings" to "রিমাইন্ডার সেটিংস",
             "Quick Access" to "দ্রুত ব্যবহার",
+            "Resend email" to "ইমেইল আবার পাঠান",
+            "Edit Education Details" to "শিক্ষাগত তথ্য সম্পাদনা",
+            "Add Education Details" to "শিক্ষাগত তথ্য যোগ করুন",
+            "Notification sound" to "নোটিফিকেশনের শব্দ",
+            "Adjust your signature inside the frame" to "ফ্রেমের ভেতরে আপনার স্বাক্ষর ঠিক করুন",
+            "Adjust your photo inside the square frame" to "বর্গাকার ফ্রেমের ভেতরে আপনার ছবি ঠিক করুন",
+            "Edit Profile Details" to "প্রোফাইলের তথ্য সম্পাদনা",
+            "This permanently clears your personal details, education/result verification, profile photo and signature. Your login account and job application data will not be deleted. Enter your password to continue." to "এতে আপনার ব্যক্তিগত তথ্য, শিক্ষাগত/ফলাফল যাচাইয়ের তথ্য, প্রোফাইল ছবি ও স্বাক্ষর স্থায়ীভাবে মুছে যাবে। আপনার লগইন অ্যাকাউন্ট ও চাকরির আবেদনের তথ্য মুছবে না। চালিয়ে যেতে পাসওয়ার্ড দিন।",
+            "Are you sure you want to logout?" to "আপনি কি নিশ্চিতভাবে লগআউট করতে চান?",
+            "Delete application?" to "আবেদনটি মুছে ফেলবেন?",
+            "This application will be removed from this device." to "এই আবেদনটি এই ডিভাইস থেকে সরিয়ে ফেলা হবে।",
+            "Enter the exact output dimensions in pixels." to "পিক্সেলে ছবির নির্দিষ্ট আকার লিখুন।",
+            "Resize Complete" to "রিসাইজ সম্পন্ন",
+            "CV Preview" to "CV প্রিভিউ",
+            "Resend email" to "ইমেইল আবার পাঠান",
+            "Transaction ID" to "ট্রানজেকশন আইডি",
+            "Invalid official website URL" to "অফিশিয়াল ওয়েবসাইটের URL সঠিক নয়",
+            "Update Exam Date" to "পরীক্ষার তারিখ আপডেট",
+            "Update Result Status" to "ফলাফলের অবস্থা আপডেট",
+            "Confirm Image" to "ছবি নিশ্চিত করুন",
+            "Signature Crop Editor" to "স্বাক্ষর ক্রপ এডিটর",
+            "Profile Photo Crop Editor" to "প্রোফাইল ছবি ক্রপ এডিটর",
             "Photo Resize" to "ছবি রিসাইজ",
             "Signature Resize" to "স্বাক্ষর রিসাইজ",
             "Custom Photo Size" to "ছবির নিজস্ব মাপ",
