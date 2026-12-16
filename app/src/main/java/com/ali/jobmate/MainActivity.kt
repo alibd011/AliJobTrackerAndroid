@@ -501,6 +501,8 @@ override fun onCreate(savedInstanceState: Bundle?) {
     }
     // Subscribe immediately so the shared catalogue is cached as soon as the app opens.
     startSharedCircularListener()
+    // Collect official websites in the background while the cached Firebase feed loads.
+    refreshCircularCacheIfDue(force = true)
 
     createNotificationChannel()
 
@@ -4960,9 +4962,10 @@ private fun showHome() {
                 // Keep locally collected private posts while refreshing shared records.
                 val merged = mergeCircularArrays(shared, local)
                 prefs.edit().putString("job_circulars_cache", merged.toString()).apply()
-                if (currentPage == "Job Circulars") {
+                if (currentPage == "Job Circulars" || currentPage == "Home") {
+                    val pageToRefresh = currentPage
                     runOnUiThread {
-                        if (currentPage == "Job Circulars") showPage("Job Circulars")
+                        if (currentPage == pageToRefresh) showPage(pageToRefresh)
                     }
                 }
             }
@@ -5062,6 +5065,8 @@ private fun showHome() {
         Thread {
             val fresh = fetchLatestJobCirculars()
             if (fresh.length() > 0) {
+                // Every signed-in user who discovers an eligible official circular contributes it.
+                publishCircularsToFirebase(fresh)
                 val previous = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
                 val merged = mergeCircularArrays(previous, fresh)
                 prefs.edit().putString("job_circulars_cache", merged.toString())
