@@ -5078,7 +5078,7 @@ private fun showHome() {
                 android.util.Log.w("AliJobTracker", "Circular refresh returned 0 items; keeping saved cache")
             }
             runOnUiThread {
-                if (currentPage == "Job Circulars") showPage("Job Circulars")
+                if (currentPage == "Job Circulars" || currentPage == "Home") showPage(currentPage)
             }
         }.start()
     }
