@@ -4268,7 +4268,7 @@ private fun showHome() {
         headerText.addView(label("চাকরি", 23f, ink, true))
         headerText.addView(label("আপনার পছন্দের চাকরি খুঁজুন", 12f, muted, false))
         header.addView(headerText, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(TextView(this).apply {
+        val filterButton = TextView(this).apply {
             text = "☷"
             textSize = 22f
             gravity = Gravity.CENTER
@@ -4278,16 +4278,8 @@ private fun showHome() {
             isClickable = true
             isFocusable = true
             contentDescription = appText("Filter jobs")
-            setOnClickListener {
-                val choices = arrayOf(appText("সর্বশেষ আগে"), appText("শেষ তারিখ আগে"))
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle(appText("চাকরি সাজান"))
-                    .setItems(choices) { _, which ->
-                        sortByDeadline = which == 1
-                        renderFromCache()
-                    }.show()
-            }
-        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        }
+        header.addView(filterButton, LinearLayout.LayoutParams(dp(44), dp(44)))
         content.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(14)
         })
@@ -4477,6 +4469,15 @@ private fun showHome() {
         content.addView(status)
         content.addView(cards)
         renderFromCache()
+        filterButton.setOnClickListener {
+            val choices = arrayOf(appText("সর্বশেষ আগে"), appText("শেষ তারিখ আগে"))
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(appText("চাকরি সাজান"))
+                .setItems(choices) { _, which ->
+                    sortByDeadline = which == 1
+                    renderFromCache()
+                }.show()
+        }
 
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
