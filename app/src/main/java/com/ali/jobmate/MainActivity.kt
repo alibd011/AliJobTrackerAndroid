@@ -3265,7 +3265,7 @@ private fun showHome() {
         profileHero.addView(heroRow)
         profileSectionCard.addView(profileHero)
         // Education verification remains available inside the Experience popup,
-        // keeping the main profile page limited to the four confirmed section buttons.
+        // keeping the main profile page limited to the five confirmed section buttons.
 
         fun profileShortcut(icon: String, title: String, subtitle: String, tint: Int, action: () -> Unit): LinearLayout {
             val tile = LinearLayout(this).apply {
@@ -3320,7 +3320,10 @@ private fun showHome() {
                         "Experience" -> openProfileEditor("Experience")
                     }
                 }
-                row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                row.addView(tile, LinearLayout.LayoutParams(
+                    if (rowItems.size == 1) -1 else 0, -2,
+                    if (rowItems.size == 1) 0f else 1f
+                ).apply {
                     if (index == 0) rightMargin = px(7) else leftMargin = px(7)
                 })
             }
@@ -7171,6 +7174,7 @@ private fun showHome() {
 
     private fun addLabeledField(container: LinearLayout, title: String, field: EditText) {
         val fieldLabel = label(title, 13f, Color.rgb(55, 76, 105), true)
+        fieldLabel.tag = title
         fieldLabel.setPadding(2, 5, 2, 6)
         container.addView(fieldLabel, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = (2 * resources.displayMetrics.density).toInt()
