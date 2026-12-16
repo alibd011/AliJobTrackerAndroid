@@ -1809,7 +1809,9 @@ private fun showHome() {
         if (shown >= 3) break
         val item = circulars.optJSONObject(i) ?: continue
         val deadline = item.optString("applyDeadline").trim()
-        if (!isApplicationDeadlineActive(deadline)) continue
+        if (!isApplicationDeadlineActive(item.optString("applyDeadline"))) continue
+        val openingDate = item.optString("applyStartDate")
+        val notStarted = openingDate.isNotBlank() && (parseCircularDate(openingDate)?.after(Date()) == true)
         val title = listOf("title", "jobTitle", "postTitle", "designation", "post", "position", "name")
             .map { item.optString(it).trim() }
             .firstOrNull { it.isNotBlank() }
@@ -1829,8 +1831,8 @@ private fun showHome() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        meta.addView(label("চলমান", 11f, Color.rgb(35, 133, 87), true), LinearLayout.LayoutParams(0, -2, 1f))
-        meta.addView(label("শেষ তারিখ: $deadline", 10f, muted, false).apply {
+        meta.addView(label(if (notStarted) "আবেদন শুরুর অপেক্ষায়" else "চলমান", 11f, Color.rgb(35, 133, 87), true), LinearLayout.LayoutParams(0, -2, 1f))
+        meta.addView(label((if (notStarted) "শুরু: $openingDate • " else "") + "শেষ: $deadline", 10f, muted, false).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.END
@@ -4262,7 +4264,7 @@ private fun showHome() {
             val filtered = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
                 .filter { item ->
                     val deadline = item.optString("applyDeadline")
-                    if (!isApplicationDeadlineActive(deadline)) return@filter false
+                    if (!JobCircularFilters.isApplicationDeadlineActive(deadline)) return@filter false
                     val type = JobCircularFilters.categoryOf(item)
                     val categoryMatch = when (selectedCategory) {
                         "সব চাকরি" -> true
@@ -4318,7 +4320,9 @@ private fun showHome() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                meta.addView(label("চলমান", 11f, Color.rgb(38, 133, 91), true),
+                val openingDate = item.optString("applyStartDate")
+                val notStarted = openingDate.isNotBlank() && (parseCircularDate(openingDate)?.after(Date()) == true)
+                meta.addView(label(if (notStarted) "আবেদন শুরুর অপেক্ষায়" else "চলমান", 11f, Color.rgb(38, 133, 91), true),
                     LinearLayout.LayoutParams(0, -2, 1f))
                 meta.addView(label("শেষ তারিখ: $deadline", 10f, muted, false).apply {
                     maxLines = 1
@@ -4476,6 +4480,15 @@ private fun showHome() {
         val allowedDomains = setOf(
             "teletalk.com.bd",
             "alljobs.teletalk.com.bd",
+            "bdjobs.com",
+            "chakri.com",
+            "skill.jobs",
+            "jobs.com.bd",
+            "brac.net",
+            "aci-bd.com",
+            "grameenphone.com",
+            "robi.com.bd",
+            "squaregroup.com",
             "jobsbangladesh.gov.bd",
             "bpsc.gov.bd",
             "notices.bpsc.gov.bd",
@@ -4503,7 +4516,7 @@ private fun showHome() {
         }
 
         fun add(source: String, title: String, publishedDate: String, applyDeadline: String,
-                details: String, url: String) {
+                details: String, url: String, applyStartDate: String = "") {
             val titleAlreadyBangla = title.any { it.code in 0x0980..0x09FF }
             val banglaTitle = if (titleAlreadyBangla) title.trim() else {
                 Regex("""[\u0980-\u09FF][^.!?।\n]{3,180}""")
@@ -4529,8 +4542,11 @@ private fun showHome() {
             }
             val cleanPublished = publishedDate.trim()
             val cleanDeadline = applyDeadline.trim()
-            if (cleanTitle.length < 4 || !isOfficialUrl(cleanUrl) ||
-                parseCircularDate(cleanDeadline) == null) return
+            val deadlineDate = parseCircularDate(cleanDeadline)
+            val startDate = parseCircularDate(applyStartDate)
+            val deadlineIsOpen = deadlineDate != null && isApplicationDeadlineActive(cleanDeadline)
+            val announcedBeforeOpening = startDate != null && startDate.after(Date()) && deadlineDate != null && deadlineDate.after(startDate)
+            if (cleanTitle.length < 4 || !isOfficialUrl(cleanUrl) || (!deadlineIsOpen && !announcedBeforeOpening)) return
 
             val normalizedUrl = cleanUrl.substringBefore("#").trimEnd('/')
             val vacancyKey = cleanTitle.lowercase(Locale.ROOT)
@@ -4544,6 +4560,8 @@ private fun showHome() {
                 put("title", cleanTitle.take(180))
                 put("publishedDate", cleanPublished)
                 put("applyDeadline", cleanDeadline)
+                if (applyStartDate.isNotBlank()) put("applyStartDate", applyStartDate.trim())
+                put("applicationStatus", if (announcedBeforeOpening) "upcoming" else "live")
                 put("details", details.trim().take(500))
                 put("url", cleanUrl)
             })
@@ -4700,6 +4718,10 @@ private fun showHome() {
         // the remaining sources or erase the last successful cache.
         val officialSources = listOf(
             Triple("AllJobs by Teletalk", "https://alljobs.teletalk.com.bd/", setOf("alljobs.teletalk.com.bd", "teletalk.com.bd")),
+            Triple("Bdjobs", "https://www.bdjobs.com/", setOf("bdjobs.com")),
+            Triple("Chakri.com", "https://chakri.com/", setOf("chakri.com")),
+            Triple("Skill Jobs", "https://skill.jobs/", setOf("skill.jobs")),
+            Triple("Jobs.com.bd", "https://jobs.com.bd/", setOf("jobs.com.bd")),
             Triple("Teletalk Jobs", "https://jobs.teletalk.com.bd/", setOf("teletalk.com.bd")),
             Triple("BPSC Notices", "https://notices.bpsc.gov.bd/", setOf("bpsc.gov.bd")),
             Triple("BPSC Circulars", "https://circulars.bpsc.gov.bd/", setOf("bpsc.gov.bd")),
@@ -4714,12 +4736,20 @@ private fun showHome() {
             Triple("City Bank Careers", "https://www.citybankplc.com/life-at-city-evp/propositions/city-careers", setOf("citybankplc.com")),
             Triple("Eastern Bank Careers", "https://ebl.bdjobs.com/", setOf("ebl.bdjobs.com")),
             Triple("BRAC Bank Careers", "https://bracbank.com/en/career", setOf("bracbank.com")),
+            Triple("BRAC Careers", "https://careers.brac.net/", setOf("brac.net")),
+            Triple("ACI Careers", "https://www.aci-bd.com/", setOf("aci-bd.com")),
+            Triple("Grameenphone Careers", "https://www.grameenphone.com/", setOf("grameenphone.com")),
+            Triple("Robi Careers", "https://www.robi.com.bd/", setOf("robi.com.bd")),
+            Triple("Square Group Careers", "https://www.squaregroup.com/", setOf("squaregroup.com")),
             Triple("United Commercial Bank Careers", "https://www.ucb.com.bd/career/opportunity-details", setOf("ucb.com.bd"))
         )
 
         val datePattern = """(?:\d{1,2}[-/. ]+[A-Za-z]{3,9}[-/. ]+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|[০-৯]{1,4}[-/. ]+[০-৯]{1,2}[-/. ]+[০-৯]{2,4}|[০-৯]{1,2}\s+[\p{L}]{2,20}\s+[০-৯]{4})"""
         val deadlineLabel = Regex(
             """(?i)(?:last\s*date(?:\s*of\s*application)?|application\s*deadline|apply\s*(?:before|by|till|until)|closing\s*date|deadline|আবেদনের\s*শেষ\s*তারিখ|আবেদনের\s*শেষ|শেষ\s*তারিখ|আবেদনের\s*সময়সীমা)\s*[:：\-]?\s*($datePattern)"""
+        )
+        val startDateLabel = Regex(
+            """(?i)(?:application\s*(?:start|opening)\s*date|apply\s*from|starting\s*date|আবেদন\s*শুরুর\s*তারিখ|আবেদন\s*শুরু|আবেদন\s*গ্রহণ\s*শুরু)\s*[:：\-]?\s*($datePattern)"""
         )
         val jobWords = Regex(
             """(?i)(job|career|recruit|vacan|circular|application|নিয়োগ|নিয়োগ|চাকরি|সার্কুলার|আবেদন|পদে)"""
@@ -4761,7 +4791,9 @@ private fun showHome() {
 
                     if (!jobWords.containsMatchIn(context)) continue
                     val deadline = deadlineLabel.find(context)?.groupValues?.getOrNull(1).orEmpty()
-                    if (deadline.isBlank() || !isApplicationDeadlineActive(deadline)) continue
+                    val applyStart = startDateLabel.find(context)?.groupValues?.getOrNull(1).orEmpty()
+                    val futureOpening = parseCircularDate(applyStart)?.after(Date()) == true
+                    if (deadline.isBlank() || (!isApplicationDeadlineActive(deadline) && !futureOpening)) continue
 
                     val genericLinkLabel = Regex(
                         """(?i)^(details?|view|download|apply(?: now)?|read more|click here|বিস্তারিত|ডাউনলোড|আবেদন)$"""
@@ -4780,7 +4812,7 @@ private fun showHome() {
                     if (title.isBlank()) continue
                     val published = Regex(datePattern).findAll(context)
                         .map { it.value }.firstOrNull { it != deadline }.orEmpty()
-                    add(sourceName, title, published, deadline, context, circularLink)
+                    add(sourceName, title, published, deadline, context, circularLink, applyStart)
                 }
 
                 // Some portals publish circulars as table rows with a separate
@@ -4789,14 +4821,16 @@ private fun showHome() {
                     val context = row.text().replace(Regex("\\s+"), " ").trim()
                     if (!jobWords.containsMatchIn(context)) continue
                     val deadline = deadlineLabel.find(context)?.groupValues?.getOrNull(1).orEmpty()
-                    if (deadline.isBlank() || !isApplicationDeadlineActive(deadline)) continue
+                    val applyStart = startDateLabel.find(context)?.groupValues?.getOrNull(1).orEmpty()
+                    val futureOpening = parseCircularDate(applyStart)?.after(Date()) == true
+                    if (deadline.isBlank() || (!isApplicationDeadlineActive(deadline) && !futureOpening)) continue
                     val link = row.select("a[href]").firstOrNull()?.absUrl("href").orEmpty()
                     if (link.isBlank()) continue
                     val title = row.select("th,td").firstOrNull()?.text()?.takeIf { it.length >= 4 }
                         ?: context.take(180)
                     val published = Regex(datePattern).findAll(context)
                         .map { it.value }.firstOrNull { it != deadline }.orEmpty()
-                    add(sourceName, title, published, deadline, context, link)
+                    add(sourceName, title, published, deadline, context, link, applyStart)
                 }
             } catch (e: Exception) {
                 android.util.Log.w("AliJobTracker", "Official source unavailable: $sourceName", e)
@@ -4926,6 +4960,8 @@ private fun showHome() {
         val deadline = item.optString("applyDeadline").ifBlank { "উল্লেখ নেই" }
         val url = item.optString("url").trim()
         val active = isApplicationDeadlineActive(deadline)
+        val startDate = item.optString("applyStartDate")
+        val applicationStarted = startDate.isBlank() || (parseCircularDate(startDate)?.let { !it.after(Date()) } ?: true)
         heading("Circular Details")
         val card = verticalCard().apply {
             setPadding(16, 16, 16, 14)
@@ -4933,10 +4969,11 @@ private fun showHome() {
         }
         card.addView(label(title, 19f, ink, true))
         if (organization.isNotBlank()) card.addView(label("প্রতিষ্ঠান: $organization", 13f, muted, false))
-        card.addView(label(if (active) "অবস্থা: চলমান" else "অবস্থা: মেয়াদ শেষ", 12f,
+        card.addView(label(when { !active -> "অবস্থা: মেয়াদ শেষ"; !applicationStarted -> "অবস্থা: আবেদন শিগগির শুরু হবে"; else -> "অবস্থা: আবেদন চলছে" }, 12f,
             if (active) Color.rgb(25, 125, 83) else Color.rgb(175, 75, 75), true))
         card.addView(label("ধরন: " + JobCircularFilters.categoryOf(item), 12f, muted, false))
         card.addView(label("প্রকাশের তারিখ: " + item.optString("publishedDate").ifBlank { "উল্লেখ নেই" }, 12f, muted, false))
+        if (startDate.isNotBlank()) card.addView(label("আবেদন শুরুর তারিখ: $startDate", 12f, muted, false))
         card.addView(label("আবেদনের শেষ তারিখ: $deadline", 12f, muted, false))
         card.addView(label("বিজ্ঞপ্তির বিস্তারিত", 14f, navy, true).apply { setPadding(0, 12, 0, 4) })
         card.addView(label(item.optString("details").ifBlank { "অফিসিয়াল বিজ্ঞপ্তিতে বিস্তারিত দেখুন।" }, 13f, ink, false))
@@ -4944,11 +4981,12 @@ private fun showHome() {
         content.addView(button("বয়স ও যোগ্যতা যাচাই") {
             showAgeCheck(item.optString("ageCalculationDate").ifBlank { deadline })
         })
-        content.addView(button(if (active) "Apply Now ↗" else "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗") {
+        content.addView(button(if (active && applicationStarted) "Apply Now ↗" else if (active) "আবেদন শুরু হলে Apply করুন" else "অফিসিয়াল বিজ্ঞপ্তি খুলুন ↗") {
+            if (!applicationStarted && active) { toast("আবেদন শুরুর তারিখ এখনো আসেনি।"); return@button }
             if (url.startsWith("https://") || url.startsWith("http://")) {
                 openApplicationUrl(url)
             } else toast("অফিসিয়াল লিংক পাওয়া যায়নি।")
-        }.apply { isEnabled = url.startsWith("https://") || url.startsWith("http://") })
+        }.apply { isEnabled = (active && applicationStarted || !active) && (url.startsWith("https://") || url.startsWith("http://")) })
         content.addView(button("ফিরে যান") { showPage(previousPageForDetails) })
     }
 
