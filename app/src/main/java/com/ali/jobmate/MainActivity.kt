@@ -1376,6 +1376,13 @@ val menuButton = ImageView(this).apply {
         }
     }
 }
+header.setPadding(headerDp(14), headerDp(9), headerDp(14), headerDp(9))
+header.setBackgroundColor(white)
+
+header.addView(menuButton, LinearLayout.LayoutParams(
+    headerDp(36), headerDp(36)
+).apply { marginEnd = headerDp(5) })
+
 val titleBox = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
@@ -1384,33 +1391,26 @@ val brandLogo = ImageView(this).apply {
     setImageResource(R.drawable.ic_launcher)
     scaleType = ImageView.ScaleType.FIT_CENTER
 }
-titleBox.addView(brandLogo, LinearLayout.LayoutParams(
-    headerDp(30), headerDp(30)
-))
+titleBox.addView(brandLogo, LinearLayout.LayoutParams(headerDp(30), headerDp(30)))
 val brandText = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.CENTER_VERTICAL
     setPadding(headerDp(6), 0, 0, 0)
 }
-brandText.addView(label("Ali Jobmate", 17f, white, true))
-brandText.addView(label("Find • Apply • Track", 9f, Color.LTGRAY, false))
+brandText.addView(label("Ali Jobmate", 16f, ink, true))
 titleBox.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
 header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
-header.addView(menuButton, LinearLayout.LayoutParams(
-    headerDp(34), headerDp(34)
-).apply { marginStart = headerDp(3) })
 
-// One-tap language switch stays at the far right of the top menu bar.
-// The button always shows the language the user can switch TO.
+// Language stays immediately to the left of the notification bell.
 val languageSwitch = TextView(this).apply {
     text = if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "English" else "বাংলা"
-    textSize = 10f
+    textSize = 11f
     typeface = Typeface.DEFAULT_BOLD
-    setTextColor(white)
+    setTextColor(Color.rgb(49, 94, 170))
     gravity = Gravity.CENTER
-    minWidth = headerDp(38)
-    setPadding(headerDp(6), headerDp(6), headerDp(6), headerDp(6))
-    background = rounded(Color.rgb(104, 82, 207), 10)
+    minWidth = headerDp(48)
+    setPadding(headerDp(7), headerDp(7), headerDp(7), headerDp(7))
+    background = rounded(Color.rgb(238, 244, 255), 10)
     isClickable = true
     isFocusable = true
     contentDescription = appText("Change language")
@@ -1425,25 +1425,23 @@ val languageSwitch = TextView(this).apply {
         recreate()
     }
 }
-header.addView(languageSwitch, LinearLayout.LayoutParams(-2, headerDp(32)).apply {
-    marginStart = headerDp(4)
+header.addView(languageSwitch, LinearLayout.LayoutParams(-2, headerDp(34)).apply {
+    marginStart = headerDp(5)
 })
 
 val notificationButton = ImageView(this).apply {
-    setImageDrawable(drawerIconDrawable("bell", white))
+    setImageDrawable(drawerIconDrawable("bell", Color.rgb(49, 94, 170)))
     scaleType = ImageView.ScaleType.FIT_CENTER
     contentDescription = appText("Notifications")
     setPadding(headerDp(8), headerDp(8), headerDp(8), headerDp(8))
-    background = rounded(Color.rgb(104, 82, 207), 11)
+    background = rounded(Color.rgb(255, 240, 239), 11)
     isClickable = true
     isFocusable = true
     setOnClickListener { showPage("Notices") }
 }
 header.addView(notificationButton, LinearLayout.LayoutParams(
-    headerDp(34), headerDp(34)
-).apply {
-    marginStart = headerDp(5)
-})
+    headerDp(38), headerDp(38)
+).apply { marginStart = headerDp(5) })
 
 root.addView(header)
 
@@ -1682,11 +1680,11 @@ private fun showAgeCheck(preselectedDate: String? = null) {
 }
 
 private fun showHome() {
+    content.removeAllViews()
     val p = profile()
     val density = resources.displayMetrics.density
     fun dp(value: Int) = (value * density).toInt()
 
-    // Time-based greeting and saved profile identity.
     val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val greeting = when {
         hour in 5..11 -> "Good Morning 👋"
@@ -1694,280 +1692,193 @@ private fun showHome() {
         hour in 17..20 -> "Good Evening 👋"
         else -> "Good Night 👋"
     }
-    val welcome = verticalCard().apply {
-        layoutParams = LinearLayout.LayoutParams(-1, dp(112))
-        setPadding(dp(18), dp(12), dp(18), dp(12))
-        gravity = Gravity.CENTER_VERTICAL
-        background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.rgb(16, 27, 53), Color.rgb(29, 51, 85))
-        ).apply { cornerRadius = dp(22).toFloat() }
+    val greetingCard = verticalCard().apply {
+        setPadding(dp(16), dp(13), dp(16), dp(13))
+        background = rounded(Color.rgb(238, 244, 255), 16)
     }
-    val welcomeRow = LinearLayout(this).apply {
+    greetingCard.addView(label(greeting, 21f, ink, true).apply {
+        maxLines = 1
+        includeFontPadding = false
+    })
+    val name = p.optString("name").trim()
+    if (name.isNotBlank()) greetingCard.addView(label(name, 14f, muted, true))
+    greetingCard.addView(label("Find • Apply • Track", 11f, muted, false))
+    content.addView(greetingCard)
+
+    val circulars = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+
+    val searchCard = verticalCard().apply {
+        setPadding(dp(15), dp(14), dp(15), dp(14))
+        background = rounded(Color.rgb(238, 244, 255), 16)
+    }
+    val searchTitle = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    val welcomeText = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
+    searchTitle.addView(ImageView(this).apply {
+        setImageDrawable(drawerIconDrawable("jobs", navy))
+        scaleType = ImageView.ScaleType.FIT_CENTER
+    }, LinearLayout.LayoutParams(dp(25), dp(25)))
+    searchTitle.addView(label("চাকরির সার্কুলার খুঁজুন", 16f, ink, true).apply {
+        setPadding(dp(8), 0, 0, 0)
+    })
+    searchCard.addView(searchTitle)
+    searchCard.addView(label("সরকারি, বেসরকারি ও অন্যান্য নিয়োগ বিজ্ঞপ্তি", 12f, muted, false).apply {
+        setPadding(0, dp(4), 0, dp(8))
+    })
+    val searchButton = TextView(this).apply {
+        text = appText("চাকরির সার্কুলার দেখুন  →")
+        textSize = 13f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = rounded(Color.rgb(49, 94, 170), 10)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { showPage("Job Circulars") }
+    }
+    searchCard.addView(searchButton, LinearLayout.LayoutParams(-1, dp(42)))
+    content.addView(searchCard)
+
+    val quickHeading = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    val greetingView = label("Welcome 👋", 19f, white, true).apply {
-        maxLines = 1
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        includeFontPadding = false
-    }
-    welcomeText.addView(greetingView, LinearLayout.LayoutParams(-1, dp(26)))
-    welcomeText.addView(label("Find • Apply • Track", 12f, Color.rgb(190, 205, 231), false).apply {
-        maxLines = 1
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        includeFontPadding = false
-    }, LinearLayout.LayoutParams(-1, dp(19)))
-    Handler(Looper.getMainLooper()).postDelayed({
-        if (currentPage == "Home" && greetingView.isAttachedToWindow) {
-            greetingView.animate().alpha(0f).setDuration(250).withEndAction {
-                greetingView.text = appText(greeting)
-                greetingView.animate().alpha(1f).setDuration(350).start()
-            }.start()
-        }
-    }, 2500)
-    val name = p.optString("name").trim()
-    if (name.isNotBlank()) welcomeText.addView(label(name, 13f, white, true).apply {
-        maxLines = 1
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        includeFontPadding = false
-    }, LinearLayout.LayoutParams(-1, dp(19)))
-    welcomeRow.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
+    quickHeading.addView(label("Quick Access", 17f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+    content.addView(quickHeading)
 
-    val avatarSize = dp(54)
-    val avatar = FrameLayout(this).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.rgb(38, 59, 96))
-            setStroke(dp(2), white)
-        }
-        clipToOutline = true
-    }
-    avatar.addView(TextView(this).apply {
-        text = "👤"
-        textSize = 29f
-        gravity = Gravity.CENTER
-    }, FrameLayout.LayoutParams(-1, -1))
-    profileImageBitmap(false)?.let { bitmap ->
-        avatar.addView(ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setImageBitmap(bitmap)
-            clipToOutline = true
-        }, FrameLayout.LayoutParams(-1, -1))
-    }
-    welcomeRow.addView(avatar, LinearLayout.LayoutParams(avatarSize, avatarSize))
-    welcome.addView(welcomeRow)
-    content.addView(welcome)
-
-    // Live counts use only data already stored by the app; no sample figures.
-    val circulars = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
-    val activeCircularCount = (0 until circulars.length()).count { i ->
-        circulars.optJSONObject(i)?.let { isApplicationDeadlineActive(it.optString("applyDeadline")) } == true
-    }
-    val appArray = applications()
-    var upcomingExamCount = 0
-    for (i in 0 until appArray.length()) {
-        val app = appArray.optJSONObject(i) ?: continue
-        val examDate = app.optString("examDate")
-        val parsedExamDate = parseCircularDate(examDate)
-        if (parsedExamDate != null && parsedExamDate.time >= System.currentTimeMillis()) upcomingExamCount++
-    }
-    val savedCount = try { JSONArray(prefs.getString("saved_jobs", "[]")).length() } catch (_: Exception) { 0 }
-
-    val overview = verticalCard().apply {
-        setPadding(dp(14), dp(14), dp(14), dp(8))
-        background = rounded(Color.rgb(28, 44, 75), 18)
-    }
-    overview.addView(label(appText("YOUR JOB SEARCH OVERVIEW"), 11f, Color.rgb(200, 215, 243), true))
-    val metrics = listOf(
-        Triple(activeCircularCount.toString(), "Live Circulars", Color.rgb(255,255,255)),
-        Triple(savedCount.toString(), "Saved Jobs", Color.rgb(255,255,255)),
-        Triple(appArray.length().toString(), "My Applications", Color.rgb(255,255,255)),
-        Triple(upcomingExamCount.toString(), "Upcoming Exams", Color.rgb(255,255,255))
-    )
-    for (rowIndex in 0..1) {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (col in 0..1) {
-            val metric = metrics[rowIndex * 2 + col]
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(8), dp(10), dp(6), dp(10))
-                addView(label(metric.first, 25f, metric.third, true))
-                addView(label(appText(metric.second), 11f, Color.rgb(200, 215, 243), false))
-                isClickable = true
-                setOnClickListener {
-                    when (rowIndex * 2 + col) {
-                        0 -> showPage("Job Circulars")
-                        1 -> { savedInitialTab = "saved"; showPage("Saved") }
-                        2 -> { savedInitialTab = "applied"; showPage("Saved") }
-                        3 -> showPage("Exam Schedule")
-                    }
-                }
-            }
-            row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        overview.addView(row)
-    }
-    content.addView(overview)
-
-    heading("Quick Access")
     val shortcuts = listOf(
-        Triple("💼", "Job Circulars", "Job Circulars"),
-        Triple("🔖", "Saved", "Saved"),
-        Triple("📄", "Applications", "Saved"),
-        Triple("🔔", "Notices", "Notices"),
-        Triple("🧮", "Age Check", "Profile"),
-        Triple("🗓️", "Calendar", "Calendar"),
-        Triple("📚", "Exam Prep", "Exam Schedule"),
-        Triple("👤", "Profile", "Profile")
+        Triple("jobs", "Job Circular", "Job Circulars"),
+        Triple("saved", "Saved", "Saved"),
+        Triple("calculator", "Age Check", "Age Check"),
+        Triple("bell", "Notices", "Notices")
     )
-    shortcuts.chunked(4).forEach { group ->
+    shortcuts.chunked(2).forEach { group ->
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         group.forEach { item ->
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(3), dp(10), dp(3), dp(10))
-                background = rounded(Color.WHITE, 14).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(13), dp(12), dp(10), dp(12))
+                background = rounded(Color.WHITE, 13).apply {
                     setStroke(dp(1), Color.rgb(225, 233, 245))
                 }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    if (item.second == "Age Check") {
-                        showAgeCheck()
-                    } else if (item.second == "Applications") {
-                        savedInitialTab = "applied"
-                        showPage("Saved")
-                    } else {
-                        if (item.second == "Saved") savedInitialTab = "saved"
-                        showPage(item.third)
+                    when (item.third) {
+                        "Age Check" -> showAgeCheck()
+                        "Saved" -> { savedInitialTab = "saved"; showPage("Saved") }
+                        else -> showPage(item.third)
                     }
                 }
-                addView(centerLabel(item.first, 25f, ink, false))
-                addView(centerLabel(appText(if (item.second == "Job Circulars") "Job Circular" else item.second), 10f, ink, true))
+                addView(ImageView(this@MainActivity).apply {
+                    setImageDrawable(drawerIconDrawable(item.first, navy))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dp(25), dp(25)))
+                addView(label(item.second, 12f, ink, true).apply {
+                    setPadding(0, dp(7), 0, 0)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
             }
-            row.addView(tile, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
+            row.addView(tile, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
                 if (item != group.first()) marginStart = dp(5)
                 if (item != group.last()) marginEnd = dp(5)
             })
         }
-        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     val latestHeader = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    latestHeader.addView(label("Latest Job Circulars", 19f, navy, true),
-        LinearLayout.LayoutParams(0, -2, 1f))
-    latestHeader.addView(label("See All  ›", 12f, teal, true).apply {
-        setPadding(dp(8), dp(8), dp(2), dp(8))
+    latestHeader.addView(label("Latest Job Circulars", 17f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+    latestHeader.addView(label("See All  ›", 12f, navy, true).apply {
+        setPadding(dp(8), dp(8), 0, dp(8))
         isClickable = true
         setOnClickListener { showPage("Job Circulars") }
     })
     content.addView(latestHeader)
+
     val latestContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     var shown = 0
     for (i in circulars.length() - 1 downTo 0) {
         if (shown >= 3) break
         val item = circulars.optJSONObject(i) ?: continue
-        val deadline = item.optString("applyDeadline")
+        val deadline = item.optString("applyDeadline").trim()
         if (!isApplicationDeadlineActive(deadline)) continue
-        val card = verticalCard().apply {
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(Color.WHITE, 14).apply {
-                setStroke(dp(1), Color.rgb(221, 231, 245))
-            }
-        }
-        val line = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        // Different circular sources use different title keys. Read the first
-        // non-empty title so the Home card never collapses to a button-only row.
-        val circularTitle = listOf("title", "jobTitle", "postTitle", "designation", "post", "position", "name")
+        val title = listOf("title", "jobTitle", "postTitle", "designation", "post", "position", "name")
             .map { item.optString(it).trim() }
             .firstOrNull { it.isNotBlank() }
             ?: "চাকরির শিরোনাম পাওয়া যায়নি"
-        line.addView(label(circularTitle, 14f, ink, false).apply {
+
+        val card = verticalCard().apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.WHITE, 13).apply {
+                setStroke(dp(1), Color.rgb(225, 233, 245))
+            }
+        }
+        card.addView(label(title, 14f, ink, true).apply {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        val applyButton = button("Details & Apply ↗") {
-            openCircularDetails(item, "Home")
-        }.apply {
-            textSize = 10f
-            isSingleLine = true
-            maxLines = 1
-            includeFontPadding = false
-            gravity = Gravity.CENTER
-            setPadding(dp(2), 0, dp(2), 0)
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = dp(42)
-            setTextColor(Color.rgb(39, 91, 139))
-            background = rounded(Color.rgb(225, 239, 255), 11)
+        })
+        val meta = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        line.addView(applyButton, LinearLayout.LayoutParams(dp(108), dp(42)))
-        card.addView(line)
-        card.addView(label("অবস্থা: চলমান  •  শেষ তারিখ: $deadline", 11f, teal, true).apply {
+        meta.addView(label("চলমান", 11f, Color.rgb(35, 133, 87), true), LinearLayout.LayoutParams(0, -2, 1f))
+        meta.addView(label("শেষ তারিখ: $deadline", 10f, muted, false).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(0, dp(5), 0, 0)
+            gravity = Gravity.END
         })
+        card.addView(meta)
+        val applyButton = TextView(this).apply {
+            text = appText("Details & Apply ↗")
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(49, 94, 170))
+            background = rounded(Color.rgb(238, 244, 255), 9)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openCircularDetails(item, "Home") }
+        }
+        card.addView(applyButton, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(7) })
         latestContainer.addView(card)
         shown++
     }
     if (shown == 0) {
         latestContainer.addView(label(
-            "এখনো কোনো চলমান সার্কুলার লোড হয়নি। Jobs থেকে Refresh Circulars করুন।",
-            13f, muted, false
-        ))
+            "এখনো কোনো চলমান সার্কুলার পাওয়া যায়নি।",
+            12f, muted, false
+        ).apply { setPadding(0, dp(5), 0, dp(8)) })
     }
     content.addView(latestContainer)
 
-    heading("Upcoming Reminders")
-    val reminderCard = verticalCard().apply {
+    val noticeCard = verticalCard().apply {
         setPadding(dp(13), dp(12), dp(13), dp(12))
-        background = rounded(Color.rgb(255, 248, 232), 14)
+        background = rounded(Color.rgb(246, 248, 251), 13)
         isClickable = true
-        setOnClickListener { showPage("Calendar") }
+        isFocusable = true
+        setOnClickListener { showPage("Notices") }
     }
-    val reminderItems = mutableListOf<String>()
-    val reminderFields = listOf(
-        Triple("reminderDeadlineEnabled", "applicationDeadline", "আবেদনের শেষ তারিখ"),
-        Triple("reminderFeeEnabled", "paymentDeadline", "ফি জমার শেষ তারিখ"),
-        Triple("reminderAdmitEnabled", "admitCardDate", "প্রবেশপত্র"),
-        Triple("reminderExamEnabled", "examDate", "পরীক্ষা")
-    )
-    for (i in 0 until appArray.length()) {
-        val job = appArray.optJSONObject(i) ?: continue
-        val title = job.optString("post").ifBlank { job.optString("title") }.ifBlank { "চাকরির আবেদন" }
-        reminderFields.forEach { (enabledKey, dateKey, labelText) ->
-            val date = job.optString(dateKey).trim()
-            val parsedDate = parseCircularDate(date)
-            if (job.optBoolean(enabledKey, false) && parsedDate != null &&
-                parsedDate.time >= System.currentTimeMillis()) {
-                reminderItems.add("$labelText • $title • $date")
-            }
-        }
+    val noticeHeading = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
     }
-    if (reminderItems.isEmpty()) {
-        reminderCard.addView(label("এখনো কোনো রিমাইন্ডার সেট করা হয়নি।", 13f, ink, true))
-    } else {
-        reminderItems.take(4).forEach { item ->
-            reminderCard.addView(label("• $item", 12f, ink, false))
-        }
-    }
-    reminderCard.addView(label("সব রিমাইন্ডার দেখতে ট্যাপ করুন", 11f, muted, false))
-    content.addView(reminderCard)
+    noticeHeading.addView(label("গুরুত্বপূর্ণ নোটিশ", 15f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+    noticeHeading.addView(label("সব দেখুন  →", 11f, navy, true))
+    noticeCard.addView(noticeHeading)
+    noticeCard.addView(label("আপনার সংরক্ষিত চাকরির নতুন নোটিশ এখানে দেখা যাবে।", 11f, muted, false).apply {
+        setPadding(0, dp(4), 0, 0)
+    })
+    content.addView(noticeCard)
 }
-
 
     private fun checkForAppUpdate(showNoUpdateMessage: Boolean) {
         Thread {
