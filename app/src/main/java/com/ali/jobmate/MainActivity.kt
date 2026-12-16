@@ -1164,8 +1164,8 @@ val menuButton = TextView(this).apply {
             )
         } else {
             listOf(
-                Triple("profile", "Login", ""),
-                Triple("profile", "Create Account", ""),
+                Triple("login", "Login", ""),
+                Triple("user-plus", "Create Account", ""),
                 Triple("bell", "Notification Settings", ""),
                 Triple("appearance", "Appearance & Dark Mode", ""),
                 Triple("language", "Language / ভাষা", ""),
@@ -1201,7 +1201,7 @@ val menuButton = TextView(this).apply {
             if (bitmap != null) setImageBitmap(bitmap)
             else setImageResource(android.R.drawable.ic_menu_myplaces)
         }
-        drawerTop.addView(avatar, LinearLayout.LayoutParams(drawerDp(64), drawerDp(64)))
+        drawerTop.addView(avatar, LinearLayout.LayoutParams(drawerDp(52), drawerDp(52)))
         val accountInfo = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1211,20 +1211,20 @@ val menuButton = TextView(this).apply {
         val displayName = user?.displayName?.takeIf { it.isNotBlank() }
             ?: profile().optString("name").takeIf { it.isNotBlank() }
             ?: if (loggedIn) "Ali Jobmate User" else "Welcome to Ali Jobmate"
-        accountInfo.addView(label(displayName, 17f, Color.WHITE, true).apply {
+        accountInfo.addView(label(displayName, 15f, Color.WHITE, true).apply {
             maxLines = 1
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
             androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                this, 10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+                this, 9, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP
             )
         })
-        accountInfo.addView(label(user?.email ?: "Sign in to sync your account", 11f, Color.rgb(239, 231, 255), false).apply {
+        accountInfo.addView(label(user?.email ?: "Sign in to sync your account", 10f, Color.rgb(239, 231, 255), false).apply {
             maxLines = 1
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
             androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                this, 8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+                this, 8, 10, 1, android.util.TypedValue.COMPLEX_UNIT_SP
             )
         })
         drawerTop.addView(accountInfo, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1261,29 +1261,14 @@ val menuButton = TextView(this).apply {
                 isFocusable = true
                 descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             }
-            val iconRes = when (item.first) {
-                "sync" -> android.R.drawable.ic_popup_sync
-                "storage" -> android.R.drawable.ic_menu_save
-                "bell" -> android.R.drawable.ic_dialog_info
-                "appearance" -> android.R.drawable.ic_menu_view
-                "language" -> android.R.drawable.ic_menu_set_as
-                "privacy" -> android.R.drawable.ic_lock_lock
-                "help" -> android.R.drawable.ic_menu_help
-                "feedback" -> android.R.drawable.ic_menu_send
-                "rate" -> android.R.drawable.btn_star_big_on
-                "profile" -> android.R.drawable.ic_menu_myplaces
-                "info" -> android.R.drawable.ic_menu_info_details
-                else -> android.R.drawable.ic_lock_power_off
-            }
+            val iconTint = if (item.second == "Logout") Color.rgb(210, 82, 96) else Color.rgb(91, 76, 196)
             val menuIcon = ImageView(this@MainActivity).apply {
-                setImageResource(iconRes)
-                setColorFilter(if (item.second == "Logout") Color.rgb(202, 104, 104) else Color.rgb(36, 107, 193))
+                setImageDrawable(drawerIconDrawable(item.first, iconTint))
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(2, 2, 2, 2)
                 isClickable = false
                 isFocusable = false
             }
-            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(24), drawerDp(24)))
+            menuRow.addView(menuIcon, LinearLayout.LayoutParams(drawerDp(22), drawerDp(22)))
             menuRow.addView(label(
                 item.second, 14f,
                 if (item.second == "Logout") Color.rgb(185, 82, 82) else Color.rgb(35, 55, 82), true
@@ -1354,13 +1339,11 @@ val menuButton = TextView(this).apply {
             isFocusable = true
         }
         val updateIcon = ImageView(this@MainActivity).apply {
-            setImageResource(android.R.drawable.ic_popup_sync)
-            setColorFilter(Color.rgb(83, 137, 205))
+            setImageDrawable(drawerIconDrawable("update", Color.rgb(83, 137, 205)))
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(2, 2, 2, 2)
             isClickable = false
         }
-        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(24), drawerDp(24)))
+        updateRow.addView(updateIcon, LinearLayout.LayoutParams(drawerDp(22), drawerDp(22)))
         updateRow.addView(label("Apps Update Now", 14f, Color.rgb(48, 75, 112), true).apply {
             setPadding(drawerDp(12), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -6599,6 +6582,97 @@ private fun showHome() {
             banglaTranslations[value] ?: value
         }
     }
+
+
+    // Consistent 24dp Lucide-style outline icons for the navigation drawer.
+    private fun drawerIconDrawable(name: String, tint: Int): android.graphics.drawable.Drawable =
+        object : android.graphics.drawable.Drawable() {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = tint
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = 1.8f
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+            }
+            private val path = android.graphics.Path()
+            override fun draw(canvas: android.graphics.Canvas) {
+                val b = bounds
+                if (b.width() <= 0 || b.height() <= 0) return
+                val save = canvas.save()
+                canvas.translate(b.left.toFloat(), b.top.toFloat())
+                canvas.scale(b.width() / 24f, b.height() / 24f)
+                fun line(vararg xy: Float) {
+                    path.reset()
+                    path.moveTo(xy[0], xy[1])
+                    var i = 2
+                    while (i < xy.size) { path.lineTo(xy[i], xy[i + 1]); i += 2 }
+                    canvas.drawPath(path, paint)
+                }
+                fun circle(x: Float, y: Float, r: Float) = canvas.drawCircle(x, y, r, paint)
+                fun arc(l: Float, t: Float, r: Float, btm: Float, start: Float, sweep: Float) =
+                    canvas.drawArc(l, t, r, btm, start, sweep, false, paint)
+                when (name) {
+                    "sync", "update" -> {
+                        arc(4f, 4f, 20f, 20f, 205f, 135f); line(4f, 4f, 4f, 9f, 9f, 9f)
+                        arc(4f, 4f, 20f, 20f, 25f, 135f); line(20f, 20f, 20f, 15f, 15f, 15f)
+                    }
+                    "storage" -> {
+                        arc(4f, 4f, 20f, 11f, 0f, 360f); line(4f, 7.5f, 4f, 17f)
+                        arc(4f, 13f, 20f, 20f, 0f, 180f); line(20f, 7.5f, 20f, 17f)
+                        arc(4f, 10f, 20f, 17f, 0f, 180f)
+                    }
+                    "bell" -> {
+                        path.reset(); path.moveTo(18f, 9f); path.cubicTo(18f, 5f, 15.5f, 3f, 12f, 3f)
+                        path.cubicTo(8.5f, 3f, 6f, 5f, 6f, 9f); path.cubicTo(6f, 15f, 4f, 16f, 4f, 18f)
+                        path.lineTo(20f, 18f); path.cubicTo(20f, 16f, 18f, 15f, 18f, 9f); canvas.drawPath(path, paint)
+                        arc(9f, 18f, 15f, 22f, 0f, 180f)
+                    }
+                    "appearance" -> {
+                        circle(12f, 12f, 4f)
+                        line(12f, 2f, 12f, 5f); line(12f, 19f, 12f, 22f)
+                        line(2f, 12f, 5f, 12f); line(19f, 12f, 22f, 12f)
+                        line(4.9f, 4.9f, 7f, 7f); line(17f, 17f, 19.1f, 19.1f)
+                        line(19.1f, 4.9f, 17f, 7f); line(7f, 17f, 4.9f, 19.1f)
+                    }
+                    "language" -> {
+                        circle(12f, 12f, 9f); arc(7f, 3f, 17f, 21f, 90f, 180f)
+                        arc(7f, 3f, 17f, 21f, 270f, 180f); line(3f, 12f, 21f, 12f)
+                        arc(3f, 7f, 21f, 17f, 0f, 180f)
+                    }
+                    "privacy" -> {
+                        path.reset(); path.moveTo(12f, 3f); path.lineTo(20f, 6f); path.lineTo(19f, 13f)
+                        path.cubicTo(18f, 17f, 15f, 20f, 12f, 21f); path.cubicTo(9f, 20f, 6f, 17f, 5f, 13f)
+                        path.lineTo(4f, 6f); path.close(); canvas.drawPath(path, paint)
+                        line(8.5f, 12f, 11f, 14.5f, 15.5f, 9.5f)
+                    }
+                    "help" -> { circle(12f, 12f, 9f); path.reset(); path.moveTo(9.5f, 9f)
+                        path.cubicTo(9.5f, 6f, 14.5f, 6f, 14.5f, 9f); path.cubicTo(14.5f, 11f, 12f, 11f, 12f, 14f)
+                        canvas.drawPath(path, paint); circle(12f, 17.5f, 0.6f) }
+                    "feedback" -> { path.reset(); path.moveTo(21f, 3f); path.lineTo(14f, 21f); path.lineTo(10f, 13f)
+                        path.lineTo(3f, 9f); path.close(); canvas.drawPath(path, paint); line(10f, 13f, 21f, 3f) }
+                    "rate" -> { path.reset(); path.moveTo(12f, 2.5f); path.lineTo(15f, 9f); path.lineTo(22f, 10f)
+                        path.lineTo(17f, 15f); path.lineTo(18.2f, 22f); path.lineTo(12f, 18.5f)
+                        path.lineTo(5.8f, 22f); path.lineTo(7f, 15f); path.lineTo(2f, 10f)
+                        path.lineTo(9f, 9f); path.close(); canvas.drawPath(path, paint) }
+                    "profile", "login" -> { circle(12f, 8f, 3.5f); path.reset(); path.moveTo(4f, 21f)
+                        path.cubicTo(4f, 16f, 8f, 14f, 12f, 14f); path.cubicTo(16f, 14f, 20f, 16f, 20f, 21f)
+                        canvas.drawPath(path, paint) }
+                    "user-plus" -> { circle(9f, 8f, 3.5f); path.reset(); path.moveTo(2f, 21f)
+                        path.cubicTo(2f, 16f, 5f, 14f, 9f, 14f); path.cubicTo(12f, 14f, 14f, 15f, 15f, 17f)
+                        canvas.drawPath(path, paint); line(18f, 7f, 18f, 13f); line(15f, 10f, 21f, 10f) }
+                    "info" -> { circle(12f, 12f, 9f); line(12f, 11f, 12f, 16f); circle(12f, 7.5f, 0.6f) }
+                    "logout" -> { path.reset(); path.moveTo(10f, 4f); path.lineTo(5f, 4f); path.lineTo(5f, 20f)
+                        path.lineTo(10f, 20f); canvas.drawPath(path, paint); line(9f, 12f, 21f, 12f)
+                        line(17f, 8f, 21f, 12f, 17f, 16f) }
+                    else -> { circle(12f, 12f, 9f); line(8f, 12f, 16f, 12f) }
+                }
+                canvas.restoreToCount(save)
+            }
+            override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+            override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter; invalidateSelf() }
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+        }
 
     private fun label(
         text: String,
