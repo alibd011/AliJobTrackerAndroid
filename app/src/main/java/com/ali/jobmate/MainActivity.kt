@@ -3168,7 +3168,7 @@ private fun showHome() {
             val popupHeading = label(dialogTitle, 19f, Color.rgb(27, 43, 66), true)
             popupHeader.addView(popupHeading, LinearLayout.LayoutParams(0, -2, 1f))
             val popupBadge = TextView(this@MainActivity).apply {
-                text = "Popup"
+                text = "Ali Jobmate"
                 textSize = 10f
                 typeface = Typeface.DEFAULT_BOLD
                 letterSpacing = 0.08f
