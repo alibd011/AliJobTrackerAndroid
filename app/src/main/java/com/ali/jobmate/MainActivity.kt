@@ -5090,7 +5090,8 @@ private fun showHome() {
             "teletalk.com.bd", "jobsbangladesh.gov.bd", "bpsc.gov.bd",
             "ntrca.gov.bd", "dpe.gov.bd", "bjsc.gov.bd", "bb.org.bd",
             "bcc.gov.bd", "bankasia-bd.com", "pubalibangla.com",
-            "citybankplc.com", "bracbank.com", "ucb.com.bd"
+            "citybankplc.com", "bracbank.com", "ucb.com.bd",
+            "bdjobs.com", "chakri.com", "skill.jobs", "jobs.com.bd"
         )
         val trustedUrl = try {
             val parsed = URL(url)
