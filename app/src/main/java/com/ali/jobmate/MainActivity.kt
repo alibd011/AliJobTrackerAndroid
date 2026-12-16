@@ -1136,12 +1136,14 @@ val header = LinearLayout(this).apply {
 }
 
 val menuButton = ImageView(this).apply {
-    setImageResource(R.drawable.ic_launcher)
+    setImageDrawable(drawerIconDrawable("menu", white))
     scaleType = ImageView.ScaleType.FIT_CENTER
+    setPadding(9, 9, 9, 9)
+    background = rounded(Color.rgb(104, 82, 207), 14)
     contentDescription = appText("Open menu")
     layoutParams = LinearLayout.LayoutParams(
-        (40 * resources.displayMetrics.density).toInt(),
-        (40 * resources.displayMetrics.density).toInt()
+        (38 * resources.displayMetrics.density).toInt(),
+        (38 * resources.displayMetrics.density).toInt()
     )
 
     setOnClickListener {
@@ -1398,41 +1400,42 @@ val menuButton = ImageView(this).apply {
         }
     }
 }
-header.addView(menuButton)
-
 val titleBox = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER_VERTICAL
 }
-
-titleBox.addView(label(
-    "Ali Jobmate",
-    22f,
-    white,
-    true
+val brandLogo = ImageView(this).apply {
+    setImageResource(R.drawable.ic_launcher)
+    scaleType = ImageView.ScaleType.FIT_CENTER
+}
+titleBox.addView(brandLogo, LinearLayout.LayoutParams(
+    (32 * resources.displayMetrics.density).toInt(),
+    (32 * resources.displayMetrics.density).toInt()
 ))
-
-titleBox.addView(label(
-    "Your Smart Career Companion",
-    12f,
-    Color.LTGRAY,
-    false
-))
-
-header.addView(
-    titleBox,
-    LinearLayout.LayoutParams(0, -2, 1f)
-)
+val brandText = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding((7 * resources.displayMetrics.density).toInt(), 0, 0, 0)
+}
+brandText.addView(label("Ali Jobmate", 18f, white, true))
+brandText.addView(label("Find • Apply • Track", 10f, Color.LTGRAY, false))
+titleBox.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
+header.addView(menuButton, LinearLayout.LayoutParams(
+    (38 * resources.displayMetrics.density).toInt(),
+    (38 * resources.displayMetrics.density).toInt()
+).apply { marginStart = (5 * resources.displayMetrics.density).toInt() })
 
 // One-tap language switch stays at the far right of the top menu bar.
 // The button always shows the language the user can switch TO.
 val languageSwitch = TextView(this).apply {
     text = if ((prefs.getString("app_language", "bn") ?: "bn") == "en") "English  ⌄" else "বাংলা  ⌄"
-    textSize = 13f
+    textSize = 11f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(white)
     gravity = Gravity.CENTER
-    setPadding(12, 9, 12, 9)
-    background = rounded(Color.rgb(104, 82, 207), 18)
+    setPadding(7, 6, 7, 6)
+    background = rounded(Color.rgb(104, 82, 207), 12)
     isClickable = true
     isFocusable = true
     contentDescription = appText("Change language")
@@ -1453,23 +1456,6 @@ val notificationButton = ImageView(this).apply {
     setOnClickListener { showPage("Notices") }
 }
 header.addView(notificationButton, LinearLayout.LayoutParams(
-    (40 * resources.displayMetrics.density).toInt(),
-    (40 * resources.displayMetrics.density).toInt()
-).apply {
-    marginStart = (6 * resources.displayMetrics.density).toInt()
-})
-
-val profileButton = ImageView(this).apply {
-    setImageDrawable(drawerIconDrawable("profile", white))
-    scaleType = ImageView.ScaleType.FIT_CENTER
-    contentDescription = appText("My Profile")
-    setPadding(10, 10, 10, 10)
-    background = rounded(Color.rgb(104, 82, 207), 14)
-    isClickable = true
-    isFocusable = true
-    setOnClickListener { showPage("Profile") }
-}
-header.addView(profileButton, LinearLayout.LayoutParams(
     (40 * resources.displayMetrics.density).toInt(),
     (40 * resources.displayMetrics.density).toInt()
 ).apply {
@@ -2394,9 +2380,13 @@ private fun showHome() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            setBackgroundColor(white)
-            elevation = dp(10).toFloat()
+            setPadding(dp(7), dp(6), dp(7), dp(6))
+            background = GradientDrawable().apply {
+                setColor(white)
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1).coerceAtLeast(1), if (isDarkMode) Color.rgb(66, 67, 91) else Color.rgb(226, 234, 246))
+            }
+            elevation = dp(8).toFloat()
         }
         data class NavItem(val page: String, val icon: String, val title: String, val active: Boolean)
         val pages = listOf(
@@ -2410,20 +2400,22 @@ private fun showHome() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(2), dp(6), dp(2), dp(6))
-                background = if (entry.active) rounded(Color.rgb(241, 237, 255), 14) else rounded(Color.TRANSPARENT, 14)
+                setPadding(dp(3), dp(7), dp(3), dp(7))
+                background = if (entry.active) rounded(
+                    if (isDarkMode) Color.rgb(70, 76, 126) else Color.rgb(23, 61, 112), 16
+                ) else rounded(Color.TRANSPARENT, 16)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { showPage(entry.page) }
             }
             item.addView(TextView(this).apply {
                 text = entry.icon
-                textSize = 21f
+                textSize = 19f
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-                contentDescription = entry.title
+                contentDescription = appText(entry.title)
                 isClickable = false
-            }, LinearLayout.LayoutParams(-1, dp(27)))
+            }, LinearLayout.LayoutParams(-1, dp(24)))
             item.addView(TextView(this).apply {
                 text = appText(entry.title)
                 textSize = 10f
@@ -2431,7 +2423,7 @@ private fun showHome() {
                 includeFontPadding = false
                 gravity = Gravity.CENTER
                 typeface = if (entry.active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setTextColor(if (entry.active) Color.rgb(82, 61, 180) else Color.rgb(112, 119, 139))
+                setTextColor(if (entry.active) Color.WHITE else muted)
                 setPadding(0, dp(3), 0, 0)
                 isClickable = false
             }, LinearLayout.LayoutParams(-1, -2))
