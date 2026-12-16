@@ -542,7 +542,11 @@ override fun onCreate(savedInstanceState: Bundle?) {
         splash.addView(progress, params)
         setContentView(splash)
         Handler(Looper.getMainLooper()).postDelayed({
-            if (!isFinishing) showPage("Home")
+            if (!isFinishing) {
+                val restorePage = prefs.getString("language_restore_page", "Home") ?: "Home"
+                prefs.edit().remove("language_restore_page").apply()
+                showPage(restorePage)
+            }
         }, 850)
     }
 
@@ -3865,7 +3869,7 @@ private fun showHome() {
         }
         listOf("All", "Applied", "Exam", "Result").forEach { name ->
             val tab = TextView(this).apply {
-                text = name; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setPadding(12, 14, 12, 14); minHeight = (50 * resources.displayMetrics.density).toInt(); isClickable = true; isFocusable = true
+                text = appText(name); gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setPadding(12, 14, 12, 14); minHeight = (50 * resources.displayMetrics.density).toInt(); isClickable = true; isFocusable = true
                 setOnClickListener {
                     selectedFilter = name
                     tabs.forEach { (key, view) -> view.setTextColor(if (key == selectedFilter) Color.WHITE else navy); view.background = rounded(if (key == selectedFilter) Color.rgb(15, 103, 242) else Color.rgb(235, 241, 250), 20) }
@@ -4190,7 +4194,7 @@ private fun showHome() {
 
         categoryNames.forEach { name ->
             val chip = TextView(this).apply {
-                text = name
+                text = appText(name)
                 gravity = Gravity.CENTER
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
@@ -6050,7 +6054,7 @@ private fun showHome() {
             .setTitle(appText("Language / ভাষা"))
             .setSingleChoiceItems(options, selected) { dialog, which ->
                 val language = if (which == 1) "en" else "bn"
-                prefs.edit().putString("app_language", language).apply()
+                prefs.edit().putString("app_language", language).putString("language_restore_page", currentPage).apply()
                 dialog.dismiss()
                 menuDialog?.dismiss()
                 recreate()
@@ -6062,7 +6066,6 @@ private fun showHome() {
 
     // Presentation-only translations. Layout, colors, navigation, and stored data remain unchanged.
     private fun appText(value: String): String {
-        if ((prefs.getString("app_language", "bn") ?: "bn") != "en") return value
         val translations = mapOf(
             "ক্লাউড sync হয়নি। তথ্য এই ফোনে এনক্রিপ্টেডভাবে আছে।" to "Cloud sync failed. Your data is still encrypted on this phone.",
             "প্রোফাইল ক্লাউডে সেভ হয়নি। ফোনে এনক্রিপ্টেড কপি আছে।" to "Profile was not saved to the cloud. An encrypted copy remains on this phone.",
@@ -6282,6 +6285,100 @@ private fun showHome() {
             "Data sync completed" to "Data sync completed",
             "Login and verify your email first." to "Please log in and verify your email first.",
             "Could not refresh account data. Check your internet connection." to "Could not refresh account data. Check your internet connection.",
+            "Job Applications" to "চাকরির আবেদনসমূহ",
+            "Manage your applications, exams and results in one place." to "আপনার আবেদন, পরীক্ষা ও ফলাফল এক জায়গায় পরিচালনা করুন।",
+            "↗  Apply Now" to "↗  এখনই আবেদন",
+            "+  Add Application" to "+  আবেদন যোগ করুন",
+            "Search by job" to "চাকরি খুঁজুন",
+            "All" to "সব",
+            "Applied" to "আবেদন করা হয়েছে",
+            "Exam" to "পরীক্ষা",
+            "Result" to "ফলাফল",
+            "Exam Scheduled" to "পরীক্ষার তারিখ নির্ধারিত",
+            "Delete" to "মুছুন",
+            "Delete application?" to "আবেদন মুছে ফেলবেন?",
+            "This application will be removed from this device." to "এই আবেদনটি এই ডিভাইস থেকে মুছে যাবে।",
+            "Cancel" to "বাতিল",
+            "No job applications yet. Tap Add Application to get started." to "এখনো কোনো চাকরির আবেদন নেই। শুরু করতে আবেদন যোগ করুন।",
+            "No applications match this search or filter." to "এই অনুসন্ধান বা ফিল্টারের সঙ্গে কোনো আবেদন মেলেনি।",
+            "Organization / Department" to "প্রতিষ্ঠান / বিভাগ",
+            "Post Name" to "পদের নাম",
+            "Official Application Website" to "আবেদনের অফিসিয়াল ওয়েবসাইট",
+            "Notice / Result Website (Optional)" to "নোটিশ / ফলাফলের ওয়েবসাইট (ঐচ্ছিক)",
+            "Applicant Roll Number" to "আবেদনকারীর রোল নম্বর",
+            "User ID" to "ইউজার আইডি",
+            "Exam date" to "পরীক্ষার তারিখ",
+            "Application deadline (dd-MM-yyyy)" to "আবেদনের শেষ তারিখ (dd-MM-yyyy)",
+            "Fee payment deadline (dd-MM-yyyy)" to "ফি জমার শেষ তারিখ (dd-MM-yyyy)",
+            "Admit card download date (dd-MM-yyyy)" to "প্রবেশপত্র ডাউনলোডের তারিখ (dd-MM-yyyy)",
+            "Applied / Exam / Completed" to "আবেদন / পরীক্ষা / সম্পন্ন",
+            "Awaiting / Passed / Failed / Published" to "অপেক্ষমাণ / উত্তীর্ণ / অকৃতকার্য / প্রকাশিত",
+            "New Job Application" to "নতুন চাকরির আবেদন",
+            "Edit Job Application" to "চাকরির আবেদন সম্পাদনা",
+            "Application Status" to "আবেদনের অবস্থা",
+            "Result Status" to "ফলাফলের অবস্থা",
+            "Save Application" to "আবেদন সংরক্ষণ",
+            "Update Application" to "আবেদন আপডেট",
+            "Organization, post and website are required" to "প্রতিষ্ঠান, পদের নাম ও ওয়েবসাইট দিতে হবে",
+            "Please enter a secure HTTPS website" to "অনুগ্রহ করে HTTPS ওয়েবসাইট লিখুন",
+            "Notice website must use HTTPS" to "নোটিশের ওয়েবসাইটে HTTPS থাকতে হবে",
+            "Job application saved" to "চাকরির আবেদন সংরক্ষিত হয়েছে",
+            "Application updated" to "আবেদন আপডেট হয়েছে",
+            "Find Your Job 💼" to "আপনার চাকরি খুঁজুন 💼",
+            "Notice Center" to "নোটিশ সেন্টার",
+            "এখনো চেক করা হয়নি" to "Not checked yet",
+            "শেষ চেক: " to "Last checked: ",
+            "নতুন" to "New",
+            "পরীক্ষা" to "Exam",
+            "ফলাফল" to "Results",
+            "আবেদন" to "Application",
+            "অন্যান্য" to "Other",
+            "প্রথমে My Jobs থেকে আবেদন যোগ করুন এবং Notice / Result Link দিন।" to "First add an application in My Jobs and provide its Notice / Result link.",
+            "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। নতুন নোটিশ এলে এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।" to "No notices found in this filter yet. New notices will appear here automatically.",
+            "পরীক্ষা / Admit Card" to "Exam / Admit Card",
+            "ফলাফল / মেধাতালিকা" to "Results / Merit list",
+            "আবেদন সংক্রান্ত" to "Application update",
+            "অন্যান্য গুরুত্বপূর্ণ নোটিশ" to "Other important notice",
+            "প্রকাশ: " to "Published: ",
+            "নোটিশ দেখুন ↗" to "View Notice ↗",
+            "নোটিশ লিংক খোলা যাচ্ছে না।" to "Could not open notice link.",
+            "Notice link is unavailable" to "নোটিশের লিংক পাওয়া যাচ্ছে না",
+            "Read" to "পড়ুন",
+            "পড়া হয়েছে" to "Read",
+            "Details & Apply ↗" to "বিস্তারিত ও আবেদন ↗",
+            "Remove" to "সরান",
+            "Saved & Applications" to "সংরক্ষিত চাকরি ও আবেদন",
+            "Saved Jobs" to "সংরক্ষিত চাকরি",
+            "My Applications" to "আমার আবেদন",
+            "Applications" to "আবেদনসমূহ",
+            "Exam Pending" to "পরীক্ষা বাকি",
+            "ফি পরিশোধ" to "Fee Paid",
+            "আবেদনের শেষ তারিখ: " to "Application deadline: ",
+            "অবস্থা: " to "Status: ",
+            "পরীক্ষা: " to "Exam: ",
+            "আবেদন ফি: " to "Application fee: ",
+            "পেমেন্ট: " to "Payment: ",
+            "পরিশোধিত" to "Paid",
+            "বাকি" to "Unpaid",
+            "অপেক্ষমাণ" to "Pending",
+            "নির্ধারিত নয়" to "Not set",
+            "পরিশোধের তারিখ: " to "Payment date: ",
+            "তারিখ ঘোষণা হয়নি" to "Not announced",
+            "এখনো কোনো সার্কুলার Save করা হয়নি। Jobs থেকে ☆ Save Circular চাপুন।" to "No circulars saved yet. Tap ☆ Save Circular in Jobs.",
+            "এখনো কোনো আবেদন যোগ করা হয়নি। My Applications থেকে Add Application করুন।" to "No applications added yet. Select My Applications and tap Add Application.",
+            "সব" to "All",
+            "সরকারি" to "Government",
+            "আধা সরকারি" to "Semi-government",
+            "স্বায়ত্তশাসিত" to "Autonomous",
+            "ব্যাংক" to "Bank",
+            "বেসরকারি" to "Private",
+            "সার্কুলার লোড হচ্ছে..." to "Loading circulars...",
+            "মোট " to "Total ",
+            "টি • চলমান " to " • Active ",
+            "এখনো সার্কুলার পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে Refresh করুন।" to "No circulars found yet. Check your internet connection and refresh.",
+            "এই Filter-এ কোনো সার্কুলার পাওয়া যায়নি। অন্য Filter দিয়ে দেখুন।" to "No circulars found in this filter. Try another filter.",
+            "শেষ সময় কাছাকাছি" to "Closing soon",
+            "চাকরির বিজ্ঞপ্তি" to "Job circular",
             "বাংলা" to "Bangla", "English" to "English"
         )
         val banglaTranslations = mapOf(
@@ -6531,13 +6628,121 @@ private fun showHome() {
             "Results updated:" to "ফলাফল আপডেট হয়েছে:",
             "Post:" to "পদ:",
             "Roll:" to "রোল:",
+            "চাকরির আবেদনসমূহ" to "Job Applications",
+            "আপনার আবেদন, পরীক্ষা ও ফলাফল এক জায়গায় পরিচালনা করুন।" to "Manage your applications, exams and results in one place.",
+            "↗  এখনই আবেদন" to "↗  Apply Now",
+            "+  আবেদন যোগ করুন" to "+  Add Application",
+            "চাকরি খুঁজুন" to "Search by job",
+            "সব" to "All",
+            "আবেদন করা হয়েছে" to "Applied",
+            "পরীক্ষা" to "Exam",
+            "ফলাফল" to "Result",
+            "পরীক্ষার তারিখ নির্ধারিত" to "Exam Scheduled",
+            "মুছুন" to "Delete",
+            "আবেদন মুছে ফেলবেন?" to "Delete application?",
+            "এই আবেদনটি এই ডিভাইস থেকে মুছে যাবে।" to "This application will be removed from this device.",
+            "বাতিল" to "Cancel",
+            "এখনো কোনো চাকরির আবেদন নেই। শুরু করতে আবেদন যোগ করুন।" to "No job applications yet. Tap Add Application to get started.",
+            "এই অনুসন্ধান বা ফিল্টারের সঙ্গে কোনো আবেদন মেলেনি।" to "No applications match this search or filter.",
+            "প্রতিষ্ঠান / বিভাগ" to "Organization / Department",
+            "পদের নাম" to "Post Name",
+            "আবেদনের অফিসিয়াল ওয়েবসাইট" to "Official Application Website",
+            "নোটিশ / ফলাফলের ওয়েবসাইট (ঐচ্ছিক)" to "Notice / Result Website (Optional)",
+            "আবেদনকারীর রোল নম্বর" to "Applicant Roll Number",
+            "ইউজার আইডি" to "User ID",
+            "পরীক্ষার তারিখ" to "Exam date",
+            "আবেদনের শেষ তারিখ (dd-MM-yyyy)" to "Application deadline (dd-MM-yyyy)",
+            "ফি জমার শেষ তারিখ (dd-MM-yyyy)" to "Fee payment deadline (dd-MM-yyyy)",
+            "প্রবেশপত্র ডাউনলোডের তারিখ (dd-MM-yyyy)" to "Admit card download date (dd-MM-yyyy)",
+            "আবেদন / পরীক্ষা / সম্পন্ন" to "Applied / Exam / Completed",
+            "অপেক্ষমাণ / উত্তীর্ণ / অকৃতকার্য / প্রকাশিত" to "Awaiting / Passed / Failed / Published",
+            "নতুন চাকরির আবেদন" to "New Job Application",
+            "চাকরির আবেদন সম্পাদনা" to "Edit Job Application",
+            "আবেদনের অবস্থা" to "Application Status",
+            "ফলাফলের অবস্থা" to "Result Status",
+            "আবেদন সংরক্ষণ" to "Save Application",
+            "আবেদন আপডেট" to "Update Application",
+            "প্রতিষ্ঠান, পদের নাম ও ওয়েবসাইট দিতে হবে" to "Organization, post and website are required",
+            "অনুগ্রহ করে HTTPS ওয়েবসাইট লিখুন" to "Please enter a secure HTTPS website",
+            "নোটিশের ওয়েবসাইটে HTTPS থাকতে হবে" to "Notice website must use HTTPS",
+            "চাকরির আবেদন সংরক্ষিত হয়েছে" to "Job application saved",
+            "আবেদন আপডেট হয়েছে" to "Application updated",
+            "আপনার চাকরি খুঁজুন 💼" to "Find Your Job 💼",
+            "নোটিশ সেন্টার" to "Notice Center",
+            "Not checked yet" to "এখনো চেক করা হয়নি",
+            "Last checked: " to "শেষ চেক: ",
+            "New" to "নতুন",
+            "Exam" to "পরীক্ষা",
+            "Results" to "ফলাফল",
+            "Application" to "আবেদন",
+            "Other" to "অন্যান্য",
+            "First add an application in My Jobs and provide its Notice / Result link." to "প্রথমে My Jobs থেকে আবেদন যোগ করুন এবং Notice / Result Link দিন।",
+            "No notices found in this filter yet. New notices will appear here automatically." to "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। নতুন নোটিশ এলে এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।",
+            "Exam / Admit Card" to "পরীক্ষা / Admit Card",
+            "Results / Merit list" to "ফলাফল / মেধাতালিকা",
+            "Application update" to "আবেদন সংক্রান্ত",
+            "Other important notice" to "অন্যান্য গুরুত্বপূর্ণ নোটিশ",
+            "Published: " to "প্রকাশ: ",
+            "View Notice ↗" to "নোটিশ দেখুন ↗",
+            "Could not open notice link." to "নোটিশ লিংক খোলা যাচ্ছে না।",
+            "নোটিশের লিংক পাওয়া যাচ্ছে না" to "Notice link is unavailable",
+            "পড়ুন" to "Read",
+            "Read" to "পড়া হয়েছে",
+            "বিস্তারিত ও আবেদন ↗" to "Details & Apply ↗",
+            "সরান" to "Remove",
+            "সংরক্ষিত চাকরি ও আবেদন" to "Saved & Applications",
+            "সংরক্ষিত চাকরি" to "Saved Jobs",
+            "আমার আবেদন" to "My Applications",
+            "আবেদনসমূহ" to "Applications",
+            "পরীক্ষা বাকি" to "Exam Pending",
+            "Fee Paid" to "ফি পরিশোধ",
+            "Application deadline: " to "আবেদনের শেষ তারিখ: ",
+            "Status: " to "অবস্থা: ",
+            "Exam: " to "পরীক্ষা: ",
+            "Application fee: " to "আবেদন ফি: ",
+            "Payment: " to "পেমেন্ট: ",
+            "Paid" to "পরিশোধিত",
+            "Unpaid" to "বাকি",
+            "Pending" to "অপেক্ষমাণ",
+            "Not set" to "নির্ধারিত নয়",
+            "Payment date: " to "পরিশোধের তারিখ: ",
+            "Not announced" to "তারিখ ঘোষণা হয়নি",
+            "No circulars saved yet. Tap ☆ Save Circular in Jobs." to "এখনো কোনো সার্কুলার Save করা হয়নি। Jobs থেকে ☆ Save Circular চাপুন।",
+            "No applications added yet. Select My Applications and tap Add Application." to "এখনো কোনো আবেদন যোগ করা হয়নি। My Applications থেকে Add Application করুন।",
+            "All" to "সব",
+            "Government" to "সরকারি",
+            "Semi-government" to "আধা সরকারি",
+            "Autonomous" to "স্বায়ত্তশাসিত",
+            "Bank" to "ব্যাংক",
+            "Private" to "বেসরকারি",
+            "Loading circulars..." to "সার্কুলার লোড হচ্ছে...",
+            "Total " to "মোট ",
+            " • Active " to "টি • চলমান ",
+            "No circulars found yet. Check your internet connection and refresh." to "এখনো সার্কুলার পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে Refresh করুন।",
+            "No circulars found in this filter. Try another filter." to "এই Filter-এ কোনো সার্কুলার পাওয়া যায়নি। অন্য Filter দিয়ে দেখুন।",
+            "Closing soon" to "শেষ সময় কাছাকাছি",
+            "Job circular" to "চাকরির বিজ্ঞপ্তি",
             "Result:" to "ফলাফল:"
         )
-        return if ((prefs.getString("app_language", "bn") ?: "bn") == "en") {
-            translations[value] ?: value
-        } else {
-            banglaTranslations[value] ?: value
+        val language = prefs.getString("app_language", "bn") ?: "bn"
+        if (language == "en") {
+            when {
+                value.startsWith("শেষ চেক: ") -> return "Last checked: " + value.removePrefix("শেষ চেক: ")
+                value.startsWith("প্রকাশ: ") -> return "Published: " + value.removePrefix("প্রকাশ: ")
+                value.startsWith("আবেদনের শেষ তারিখ: ") -> return "Application deadline: " + value.removePrefix("আবেদনের শেষ তারিখ: ")
+                value.startsWith("অবস্থা: ") -> return "Status: " + value.removePrefix("অবস্থা: ")
+                value.startsWith("পরীক্ষা: ") -> return "Exam: " + value.removePrefix("পরীক্ষা: ")
+                value.startsWith("আবেদন ফি: ") -> return "Application fee: " + value.removePrefix("আবেদন ফি: ")
+                value.startsWith("পরিশোধের তারিখ: ") -> return "Payment date: " + value.removePrefix("পরিশোধের তারিখ: ")
+                value.startsWith("মোট ") && value.contains("টি • চলমান ") ->
+                    return value.replace(Regex("^মোট (\\d+)টি • চলমান (\\d+)টি$"), "Total $1 • Active $2")
+                value.startsWith("▣  ") -> return "Post: " + value.removePrefix("▣  ")
+                value.startsWith("＃  Roll: ") -> return "Roll: " + value.removePrefix("＃  Roll: ")
+                value.startsWith("▦  Exam: ") -> return "Exam: " + value.removePrefix("▦  Exam: ")
+            }
+            return translations[value] ?: value
         }
+        return banglaTranslations[value] ?: value
     }
 
 
