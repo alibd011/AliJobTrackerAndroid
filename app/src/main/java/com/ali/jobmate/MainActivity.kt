@@ -473,9 +473,10 @@ class MainActivity : Activity() {
                 // Do not restore applications or notices from cloud.
                 // These remain local-only by design.
                 editor.putString("profile_sync_uid", user.uid).apply()
-                // Re-save only the allowed profile fields and purge legacy cloud-only
-                // application/notification fields from older app versions.
-                saveCloudData()
+                // The cloud document is authoritative during startup sync.
+                // Do not call saveCloudData() here: SharedPreferences.apply() is
+                // asynchronous, so profile() could still return the previous local
+                // profile and overwrite the freshly downloaded Education/Address data.
                 syncApplicationsFromCloud {
                     syncProfileImagesFromCloud {
                         if (onComplete != null) onComplete() else showPage("Home")
