@@ -3062,6 +3062,14 @@ private fun showHome() {
         profileBox.addView(label("EDUCATION INFORMATION", 14f, navy, true).apply {
             setPadding(0, 8, 0, 6)
         })
+        if (!p.optBoolean("studentVerified", false)) {
+            profileBox.addView(button("Verify Education Result") {
+                showStudentVerification(p)
+            }.apply {
+                setTextColor(Color.rgb(45, 102, 166))
+                background = rounded(Color.rgb(229, 241, 255), 12)
+            })
+        }
         val educationContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val educationArray = p.optJSONArray("education") ?: JSONArray()
         for (i in 0 until educationArray.length()) {
@@ -3269,13 +3277,8 @@ private fun showHome() {
         ).apply { gravity = Gravity.CENTER })
         heroRow.addView(completionColumn, LinearLayout.LayoutParams(0, -2, 1f))
         profileHero.addView(heroRow)
-        if (!p.optBoolean("studentVerified", false)) {
-            profileHero.addView(button("Verify Education Result") {
-                showStudentVerification(p)
-            }, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = px(10)
-            })
-        }
+        // Education verification remains available inside the Experience popup,
+        // keeping the main profile page limited to the four confirmed section buttons.
         content.addView(profileHero)
 
         fun profileShortcut(icon: String, title: String, subtitle: String, tint: Int, action: () -> Unit): LinearLayout {
