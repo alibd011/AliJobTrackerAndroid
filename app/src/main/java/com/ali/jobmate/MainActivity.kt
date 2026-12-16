@@ -701,27 +701,27 @@ private fun showEmailLogin() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(dp(20), dp(24), dp(20), dp(24))
+        setPadding((20 * resources.displayMetrics.density).toInt(), (24 * resources.displayMetrics.density).toInt(), (20 * resources.displayMetrics.density).toInt(), (24 * resources.displayMetrics.density).toInt())
     }
 
     val brand = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(4), dp(2), dp(4), dp(18))
+        setPadding((4 * resources.displayMetrics.density).toInt(), (2 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt(), (18 * resources.displayMetrics.density).toInt())
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-    brand.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)))
+    brand.addView(logo, LinearLayout.LayoutParams((42 * resources.displayMetrics.density).toInt(), (42 * resources.displayMetrics.density).toInt()))
     brand.addView(label("Ali Jobmate", 19f, ink, true).apply {
-        setPadding(dp(10), 0, 0, 0)
+        setPadding((10 * resources.displayMetrics.density).toInt(), 0, 0, 0)
     }, LinearLayout.LayoutParams(0, -2, 1f))
     brand.addView(label(if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "English" else "বাংলা",
         12f, primary, true).apply {
         gravity = Gravity.CENTER
-        setPadding(dp(10), dp(7), dp(10), dp(7))
-        background = rounded(Color.rgb(234, 242, 255), dp(16))
+        setPadding((10 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt())
+        background = rounded(Color.rgb(234, 242, 255), (16 * resources.displayMetrics.density).toInt())
         setOnClickListener {
             val next = if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "en" else "bn"
             prefs.edit().putString("app_language", next).apply()
@@ -731,21 +731,21 @@ private fun showEmailLogin() {
     page.addView(brand)
 
     val card = verticalCard().apply {
-        setPadding(dp(20), dp(22), dp(20), dp(20))
-        background = rounded(Color.WHITE, dp(24))
-        elevation = dp(2).toFloat()
+        setPadding((20 * resources.displayMetrics.density).toInt(), (22 * resources.displayMetrics.density).toInt(), (20 * resources.displayMetrics.density).toInt(), (20 * resources.displayMetrics.density).toInt())
+        background = rounded(Color.WHITE, (24 * resources.displayMetrics.density).toInt())
+        elevation = (2 * resources.displayMetrics.density).toInt().toFloat()
     }
     val mark = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-    card.addView(mark, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+    card.addView(mark, LinearLayout.LayoutParams((58 * resources.displayMetrics.density).toInt(), (58 * resources.displayMetrics.density).toInt()).apply {
         gravity = Gravity.CENTER_HORIZONTAL
-        bottomMargin = dp(10)
+        bottomMargin = (10 * resources.displayMetrics.density).toInt()
     })
     card.addView(centerLabel("স্বাগতম!", 24f, Color.rgb(23, 43, 69), true))
     card.addView(centerLabel("আপনার অ্যাকাউন্টে লগইন করুন", 13f, Color.rgb(104, 120, 140), false).apply {
-        setPadding(0, 0, 0, dp(18))
+        setPadding(0, 0, 0, (18 * resources.displayMetrics.density).toInt())
     })
 
     val email = authField("✉", "ইমেইল ঠিকানা")
@@ -827,30 +827,30 @@ private fun showEmailLogin() {
             }
     }.apply {
         setTextColor(Color.WHITE)
-        background = rounded(primary, dp(12))
-        minHeight = dp(50)
+        background = rounded(primary, (12 * resources.displayMetrics.density).toInt())
+        minHeight = (50 * resources.displayMetrics.density).toInt()
     }
     card.addView(loginAction)
 
     if (FEATURE_GOOGLE_SIGN_IN) {
         card.addView(centerLabel("অথবা", 12f, Color.rgb(137, 149, 165), false).apply {
-            setPadding(0, dp(12), 0, dp(8))
+            setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, (8 * resources.displayMetrics.density).toInt())
         })
         val google = button("Google দিয়ে লগইন") { startGoogleSignIn() }
         google.setTextColor(Color.rgb(52, 70, 92))
-        google.background = rounded(Color.rgb(247, 249, 252), dp(12))
-        google.minHeight = dp(48)
+        google.background = rounded(Color.rgb(247, 249, 252), (12 * resources.displayMetrics.density).toInt())
+        google.minHeight = (48 * resources.displayMetrics.density).toInt()
         card.addView(google)
     }
 
     card.addView(centerLabel("অ্যাকাউন্ট নেই?", 12f, Color.rgb(101, 117, 138), false).apply {
-        setPadding(0, dp(14), 0, dp(2))
+        setPadding(0, (14 * resources.displayMetrics.density).toInt(), 0, (2 * resources.displayMetrics.density).toInt())
     })
     card.addView(centerLabel("নতুন অ্যাকাউন্ট তৈরি করুন", 13f, primary, true).apply {
         setOnClickListener { showCreateAccount() }
     })
     card.addView(centerLabel("ইমেইল যাচাইয়ের মাধ্যমে পূর্ণ সুবিধা ব্যবহার করুন", 11f,
-        Color.rgb(137, 149, 165), false).apply { setPadding(0, dp(12), 0, 0) })
+        Color.rgb(137, 149, 165), false).apply { setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, 0) })
 
     page.addView(card)
     scroll.addView(page)
@@ -909,27 +909,27 @@ private fun showCreateAccount() {
     val page = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(dp(20), dp(24), dp(20), dp(24))
+        setPadding((20 * resources.displayMetrics.density).toInt(), (24 * resources.displayMetrics.density).toInt(), (20 * resources.displayMetrics.density).toInt(), (24 * resources.displayMetrics.density).toInt())
     }
 
     val brand = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(4), dp(2), dp(4), dp(18))
+        setPadding((4 * resources.displayMetrics.density).toInt(), (2 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt(), (18 * resources.displayMetrics.density).toInt())
     }
     val logo = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-    brand.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)))
+    brand.addView(logo, LinearLayout.LayoutParams((42 * resources.displayMetrics.density).toInt(), (42 * resources.displayMetrics.density).toInt()))
     brand.addView(label("Ali Jobmate", 19f, ink, true).apply {
-        setPadding(dp(10), 0, 0, 0)
+        setPadding((10 * resources.displayMetrics.density).toInt(), 0, 0, 0)
     }, LinearLayout.LayoutParams(0, -2, 1f))
     brand.addView(label(if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "English" else "বাংলা",
         12f, primary, true).apply {
         gravity = Gravity.CENTER
-        setPadding(dp(10), dp(7), dp(10), dp(7))
-        background = rounded(Color.rgb(234, 242, 255), dp(16))
+        setPadding((10 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt())
+        background = rounded(Color.rgb(234, 242, 255), (16 * resources.displayMetrics.density).toInt())
         setOnClickListener {
             val next = if ((prefs.getString("app_language", "bn") ?: "bn") == "bn") "en" else "bn"
             prefs.edit().putString("app_language", next).apply()
@@ -939,21 +939,21 @@ private fun showCreateAccount() {
     page.addView(brand)
 
     val card = verticalCard().apply {
-        setPadding(dp(20), dp(22), dp(20), dp(20))
-        background = rounded(Color.WHITE, dp(24))
-        elevation = dp(2).toFloat()
+        setPadding((20 * resources.displayMetrics.density).toInt(), (22 * resources.displayMetrics.density).toInt(), (20 * resources.displayMetrics.density).toInt(), (20 * resources.displayMetrics.density).toInt())
+        background = rounded(Color.WHITE, (24 * resources.displayMetrics.density).toInt())
+        elevation = (2 * resources.displayMetrics.density).toInt().toFloat()
     }
     val mark = ImageView(this).apply {
         setImageResource(R.drawable.ic_launcher)
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-    card.addView(mark, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+    card.addView(mark, LinearLayout.LayoutParams((58 * resources.displayMetrics.density).toInt(), (58 * resources.displayMetrics.density).toInt()).apply {
         gravity = Gravity.CENTER_HORIZONTAL
-        bottomMargin = dp(10)
+        bottomMargin = (10 * resources.displayMetrics.density).toInt()
     })
     card.addView(centerLabel("নতুন অ্যাকাউন্ট", 23f, Color.rgb(23, 43, 69), true))
     card.addView(centerLabel("Ali Jobmate-এ যোগ দিন", 13f, Color.rgb(104, 120, 140), false).apply {
-        setPadding(0, 0, 0, dp(16))
+        setPadding(0, 0, 0, (16 * resources.displayMetrics.density).toInt())
     })
 
     val fullName = authField("👤", "আপনার পূর্ণ নাম")
@@ -1008,18 +1008,18 @@ private fun showCreateAccount() {
             }
     }.apply {
         setTextColor(Color.WHITE)
-        background = rounded(primary, dp(12))
-        minHeight = dp(50)
+        background = rounded(primary, (12 * resources.displayMetrics.density).toInt())
+        minHeight = (50 * resources.displayMetrics.density).toInt()
     }
     card.addView(createAction)
     card.addView(centerLabel("আগে থেকেই অ্যাকাউন্ট আছে?", 12f, Color.rgb(101, 117, 138), false).apply {
-        setPadding(0, dp(14), 0, dp(2))
+        setPadding(0, (14 * resources.displayMetrics.density).toInt(), 0, (2 * resources.displayMetrics.density).toInt())
     })
     card.addView(centerLabel("লগইন করুন", 13f, primary, true).apply {
         setOnClickListener { showEmailLogin() }
     })
     card.addView(centerLabel("ইমেইল যাচাই প্রয়োজন", 11f, Color.rgb(137, 149, 165), false).apply {
-        setPadding(0, dp(12), 0, 0)
+        setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, 0)
     })
 
     page.addView(card)
@@ -1057,12 +1057,12 @@ private fun authField(icon: String, hintText: String): EditText {
         setHorizontallyScrolling(true)
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         includeFontPadding = true
-        minHeight = dp(58)
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = rounded(Color.rgb(247, 249, 255), dp(14))
+        minHeight = (58 * resources.displayMetrics.density).toInt()
+        setPadding((14 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt())
+        background = rounded(Color.rgb(247, 249, 255), (14 * resources.displayMetrics.density).toInt())
         setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
-        val params = LinearLayout.LayoutParams(-1, dp(58))
-        params.bottomMargin = dp(10)
+        val params = LinearLayout.LayoutParams(-1, (58 * resources.displayMetrics.density).toInt())
+        params.bottomMargin = (10 * resources.displayMetrics.density).toInt()
         layoutParams = params
     }
 }
@@ -1539,16 +1539,16 @@ private fun showAgeCheck(preselectedDate: String? = null) {
     }
     header.addView(button("‹ Back") { showPage("Home") })
     header.addView(label("বয়স ও যোগ্যতা যাচাই", 18f, navy, true).apply {
-        setPadding(dp(12), 0, 0, 0)
+        setPadding((12 * resources.displayMetrics.density).toInt(), 0, 0, 0)
     })
     content.addView(header)
     paragraph("প্রোফাইলে সংরক্ষিত জন্মতারিখ দিয়ে সার্কুলারের বয়স গণনার নির্দিষ্ট তারিখ অনুযায়ী বয়স হিসাব করুন।")
 
     val dob = profile().optString("dob").trim()
     val card = verticalCard().apply {
-        setPadding(dp(16), dp(14), dp(16), dp(14))
+        setPadding((16 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt(), (16 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt())
         background = rounded(Color.WHITE, 16).apply {
-            setStroke(dp(1), Color.rgb(221, 231, 245))
+            setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(221, 231, 245))
         }
     }
     card.addView(label("জন্মতারিখ", 12f, muted, true))
@@ -1601,7 +1601,7 @@ private fun showAgeCheck(preselectedDate: String? = null) {
         setSingleLine(true)
     }
     fun addField(title: String, field: EditText) {
-        card.addView(label(title, 12f, muted, true).apply { setPadding(0, dp(10), 0, dp(4)) })
+        card.addView(label(title, 12f, muted, true).apply { setPadding(0, (10 * resources.displayMetrics.density).toInt(), 0, (4 * resources.displayMetrics.density).toInt()) })
         card.addView(field)
     }
     addField("বিজ্ঞপ্তিতে উল্লেখিত বয়স গণনার তারিখ", referenceDate)
@@ -1614,7 +1614,7 @@ private fun showAgeCheck(preselectedDate: String? = null) {
     addField("বিভাগ / বিষয় (ঐচ্ছিক)", requiredSubject)
 
     val result = label("তারিখ ও বয়সের সীমা দিয়ে হিসাব করুন।", 14f, ink, true).apply {
-        setPadding(0, dp(14), 0, dp(4))
+        setPadding(0, (14 * resources.displayMetrics.density).toInt(), 0, (4 * resources.displayMetrics.density).toInt())
     }
     card.addView(button("বয়স হিসাব করুন") {
         val birthDate = JobCircularFilters.parseCircularDate(dob)
@@ -1693,7 +1693,7 @@ private fun showHome() {
         else -> "Good Night 👋"
     }
     val greetingCard = verticalCard().apply {
-        setPadding(dp(16), dp(13), dp(16), dp(13))
+        setPadding((16 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt(), (16 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt())
         background = rounded(Color.rgb(238, 244, 255), 16)
     }
     greetingCard.addView(label(greeting, 21f, ink, true).apply {
@@ -1708,7 +1708,7 @@ private fun showHome() {
     val circulars = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
 
     val searchCard = verticalCard().apply {
-        setPadding(dp(15), dp(14), dp(15), dp(14))
+        setPadding((15 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt(), (15 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt())
         background = rounded(Color.rgb(238, 244, 255), 16)
     }
     val searchTitle = LinearLayout(this).apply {
@@ -1718,13 +1718,13 @@ private fun showHome() {
     searchTitle.addView(ImageView(this).apply {
         setImageDrawable(drawerIconDrawable("jobs", navy))
         scaleType = ImageView.ScaleType.FIT_CENTER
-    }, LinearLayout.LayoutParams(dp(25), dp(25)))
+    }, LinearLayout.LayoutParams((25 * resources.displayMetrics.density).toInt(), (25 * resources.displayMetrics.density).toInt()))
     searchTitle.addView(label("চাকরির সার্কুলার খুঁজুন", 16f, ink, true).apply {
-        setPadding(dp(8), 0, 0, 0)
+        setPadding((8 * resources.displayMetrics.density).toInt(), 0, 0, 0)
     })
     searchCard.addView(searchTitle)
     searchCard.addView(label("সরকারি, বেসরকারি ও অন্যান্য নিয়োগ বিজ্ঞপ্তি", 12f, muted, false).apply {
-        setPadding(0, dp(4), 0, dp(8))
+        setPadding(0, (4 * resources.displayMetrics.density).toInt(), 0, (8 * resources.displayMetrics.density).toInt())
     })
     val searchButton = TextView(this).apply {
         text = appText("চাকরির সার্কুলার দেখুন  →")
@@ -1732,13 +1732,13 @@ private fun showHome() {
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
+        setPadding((12 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt())
         background = rounded(Color.rgb(49, 94, 170), 10)
         isClickable = true
         isFocusable = true
         setOnClickListener { showPage("Job Circulars") }
     }
-    searchCard.addView(searchButton, LinearLayout.LayoutParams(-1, dp(42)))
+    searchCard.addView(searchButton, LinearLayout.LayoutParams(-1, (42 * resources.displayMetrics.density).toInt()))
     content.addView(searchCard)
 
     val quickHeading = LinearLayout(this).apply {
@@ -1760,9 +1760,9 @@ private fun showHome() {
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(13), dp(12), dp(10), dp(12))
+                setPadding((13 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt())
                 background = rounded(Color.WHITE, 13).apply {
-                    setStroke(dp(1), Color.rgb(225, 233, 245))
+                    setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(225, 233, 245))
                 }
                 isClickable = true
                 isFocusable = true
@@ -1776,19 +1776,19 @@ private fun showHome() {
                 addView(ImageView(this@MainActivity).apply {
                     setImageDrawable(drawerIconDrawable(item.first, navy))
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                }, LinearLayout.LayoutParams(dp(25), dp(25)))
+                }, LinearLayout.LayoutParams((25 * resources.displayMetrics.density).toInt(), (25 * resources.displayMetrics.density).toInt()))
                 addView(label(item.second, 12f, ink, true).apply {
-                    setPadding(0, dp(7), 0, 0)
+                    setPadding(0, (7 * resources.displayMetrics.density).toInt(), 0, 0)
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 })
             }
-            row.addView(tile, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
-                if (item != group.first()) marginStart = dp(5)
-                if (item != group.last()) marginEnd = dp(5)
+            row.addView(tile, LinearLayout.LayoutParams(0, (82 * resources.displayMetrics.density).toInt(), 1f).apply {
+                if (item != group.first()) marginStart = (5 * resources.displayMetrics.density).toInt()
+                if (item != group.last()) marginEnd = (5 * resources.displayMetrics.density).toInt()
             })
         }
-        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() })
     }
 
     val latestHeader = LinearLayout(this).apply {
@@ -1797,7 +1797,7 @@ private fun showHome() {
     }
     latestHeader.addView(label("Latest Job Circulars", 17f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
     latestHeader.addView(label("See All  ›", 12f, navy, true).apply {
-        setPadding(dp(8), dp(8), 0, dp(8))
+        setPadding((8 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), 0, (8 * resources.displayMetrics.density).toInt())
         isClickable = true
         setOnClickListener { showPage("Job Circulars") }
     })
@@ -1816,9 +1816,9 @@ private fun showHome() {
             ?: "চাকরির শিরোনাম পাওয়া যায়নি"
 
         val card = verticalCard().apply {
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding((12 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt())
             background = rounded(Color.WHITE, 13).apply {
-                setStroke(dp(1), Color.rgb(225, 233, 245))
+                setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(225, 233, 245))
             }
         }
         card.addView(label(title, 14f, ink, true).apply {
@@ -1843,12 +1843,12 @@ private fun showHome() {
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(49, 94, 170))
             background = rounded(Color.rgb(238, 244, 255), 9)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding((10 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt())
             isClickable = true
             isFocusable = true
             setOnClickListener { openCircularDetails(item, "Home") }
         }
-        card.addView(applyButton, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(7) })
+        card.addView(applyButton, LinearLayout.LayoutParams(-1, (36 * resources.displayMetrics.density).toInt()).apply { topMargin = (7 * resources.displayMetrics.density).toInt() })
         latestContainer.addView(card)
         shown++
     }
@@ -1856,12 +1856,12 @@ private fun showHome() {
         latestContainer.addView(label(
             "এখনো কোনো চলমান সার্কুলার পাওয়া যায়নি।",
             12f, muted, false
-        ).apply { setPadding(0, dp(5), 0, dp(8)) })
+        ).apply { setPadding(0, (5 * resources.displayMetrics.density).toInt(), 0, (8 * resources.displayMetrics.density).toInt()) })
     }
     content.addView(latestContainer)
 
     val noticeCard = verticalCard().apply {
-        setPadding(dp(13), dp(12), dp(13), dp(12))
+        setPadding((13 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt())
         background = rounded(Color.rgb(246, 248, 251), 13)
         isClickable = true
         isFocusable = true
@@ -1875,7 +1875,7 @@ private fun showHome() {
     noticeHeading.addView(label("সব দেখুন  →", 11f, navy, true))
     noticeCard.addView(noticeHeading)
     noticeCard.addView(label("আপনার সংরক্ষিত চাকরির নতুন নোটিশ এখানে দেখা যাবে।", 11f, muted, false).apply {
-        setPadding(0, dp(4), 0, 0)
+        setPadding(0, (4 * resources.displayMetrics.density).toInt(), 0, 0)
     })
     content.addView(noticeCard)
 }
@@ -2274,13 +2274,13 @@ private fun showHome() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(7), dp(6), dp(7), dp(6))
+            setPadding((7 * resources.displayMetrics.density).toInt(), (6 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt(), (6 * resources.displayMetrics.density).toInt())
             background = GradientDrawable().apply {
                 setColor(white)
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1).coerceAtLeast(1), if (isDarkMode) Color.rgb(66, 67, 91) else Color.rgb(226, 234, 246))
+                cornerRadius = (22 * resources.displayMetrics.density).toInt().toFloat()
+                setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), if (isDarkMode) Color.rgb(66, 67, 91) else Color.rgb(226, 234, 246))
             }
-            elevation = dp(8).toFloat()
+            elevation = (8 * resources.displayMetrics.density).toInt().toFloat()
         }
         data class NavItem(val page: String, val icon: String, val title: String, val active: Boolean)
         val pages = listOf(
@@ -2294,7 +2294,7 @@ private fun showHome() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(3), dp(7), dp(3), dp(7))
+                setPadding((3 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt(), (3 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt())
                 background = if (entry.active) rounded(
                     if (isDarkMode) Color.rgb(70, 76, 126) else Color.rgb(23, 61, 112), 16
                 ) else rounded(Color.TRANSPARENT, 16)
@@ -2309,7 +2309,7 @@ private fun showHome() {
                 gravity = Gravity.CENTER
                 contentDescription = appText(entry.title)
                 isClickable = false
-            }, LinearLayout.LayoutParams(-1, dp(24)))
+            }, LinearLayout.LayoutParams(-1, (24 * resources.displayMetrics.density).toInt()))
             item.addView(TextView(this).apply {
                 text = appText(entry.title)
                 textSize = 10f
@@ -2318,12 +2318,12 @@ private fun showHome() {
                 gravity = Gravity.CENTER
                 typeface = if (entry.active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setTextColor(if (entry.active) Color.WHITE else muted)
-                setPadding(0, dp(3), 0, 0)
+                setPadding(0, (3 * resources.displayMetrics.density).toInt(), 0, 0)
                 isClickable = false
             }, LinearLayout.LayoutParams(-1, -2))
             nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                marginStart = dp(2)
-                marginEnd = dp(2)
+                marginStart = (2 * resources.displayMetrics.density).toInt()
+                marginEnd = (2 * resources.displayMetrics.density).toInt()
             })
         }
         return nav
@@ -3788,45 +3788,23 @@ private fun showHome() {
     }
 
     private fun showSaved() {
-        heading("Saved & Applications")
+        heading("সেভ")
+        paragraph("আপনার সংরক্ষিত চাকরি ও আবেদন")
+
         val saved = savedCirculars()
         val apps = applications()
-        val summary = verticalCard().apply {
-            setPadding(10, 10, 10, 10)
-            background = rounded(Color.WHITE, 16)
-        }
-        val summaryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun metric(value: String, title: String, icon: String): LinearLayout {
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(4, 7, 4, 7)
-                background = rounded(Color.rgb(250, 252, 255), 14).apply {
-                    setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(224, 233, 248))
-                }
-                addView(centerLabel(icon, 20f, Color.rgb(105, 145, 130), true))
-                addView(centerLabel(value, 20f, ink, true))
-                addView(centerLabel(title, 9f, muted, false))
+        val search = editField("").apply {
+            hint = appText("Search") + "..."
+            setSingleLine(true)
+            textSize = 14f
+            setPadding((12 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt())
+            background = rounded(Color.WHITE, 14).apply {
+                setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(225, 233, 230))
             }
         }
-        summaryRow.addView(metric(saved.length().toString(), "Saved Jobs", "▮"), LinearLayout.LayoutParams(0, -2, 1f))
-        summaryRow.addView(metric(apps.length().toString(), "Applications", "▤"), LinearLayout.LayoutParams(0, -2, 1f))
-        val examCount = (0 until apps.length()).count { i ->
-            val d = apps.optJSONObject(i)?.optString("examDate").orEmpty()
-            d.isNotBlank() && d != "Not announced"
-        }
-        summaryRow.addView(metric(examCount.toString(), "Exam Pending", "◷"), LinearLayout.LayoutParams(0, -2, 1f))
-        val paidTotal = (0 until apps.length()).sumOf { index ->
-            val job = apps.optJSONObject(index) ?: JSONObject()
-            if (job.optString("feeStatus") == "Paid") {
-                JobCircularFilters.normalizeCircularDate(job.optString("feeAmount"))
-                    .filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
-            } else 0.0
-        }
-        summaryRow.addView(metric("৳" + String.format(Locale.US, "%.0f", paidTotal), "ফি পরিশোধ", "৳"),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        summary.addView(summaryRow)
-        content.addView(summary)
+        content.addView(search, LinearLayout.LayoutParams(-1, (48 * resources.displayMetrics.density).toInt()).apply {
+            bottomMargin = (12 * resources.displayMetrics.density).toInt()
+        })
 
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -3855,6 +3833,14 @@ private fun showHome() {
             appliedTab.textSize = 12f
             styleTab(appliedTab, selected == "applied")
             addApplicationButton.visibility = if (selected == "applied") View.VISIBLE else View.GONE
+            val query = search.text.toString().trim().lowercase(Locale.getDefault())
+            listOf(savedList, appList).forEach { list ->
+                for (index in 0 until list.childCount) {
+                    val child = list.getChildAt(index)
+                    val searchable = child.tag?.toString().orEmpty()
+                    child.visibility = if (query.isBlank() || searchable.isBlank() || searchable.contains(query)) View.VISIBLE else View.GONE
+                }
+            }
         }
         savedTab.setOnClickListener { selected = "saved"; render() }
         appliedTab.setOnClickListener { selected = "applied"; render() }
@@ -3869,9 +3855,23 @@ private fun showHome() {
         } else {
             for (i in saved.length() - 1 downTo 0) {
                 val item = saved.optJSONObject(i) ?: continue
-                val card = verticalCard().apply { setPadding(11, 11, 11, 11); background = rounded(Color.WHITE, 15) }
+                val card = verticalCard().apply {
+                    setPadding((14 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt())
+                    background = rounded(Color.WHITE, 16).apply {
+                        setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(235, 240, 237))
+                    }
+                    tag = listOf(item.optString("title"), item.optString("organization"), item.optString("source"), item.optString("applyDeadline"))
+                        .joinToString(" ").lowercase(Locale.getDefault())
+                }
+                val org = item.optString("organization").ifBlank { item.optString("source") }
                 card.addView(label(item.optString("title", "Job Circular"), 15f, ink, true))
-                card.addView(label("আবেদনের শেষ তারিখ: " + item.optString("applyDeadline", "উল্লেখ নেই"), 12f, muted, false))
+                if (org.isNotBlank()) card.addView(label(org, 12f, muted, false))
+                val deadline = item.optString("applyDeadline", "উল্লেখ নেই")
+                card.addView(label("শেষ তারিখ: " + deadline, 12f, muted, false))
+                card.addView(label("চলমান", 10f, Color.rgb(45, 125, 86), true).apply {
+                    setPadding((8 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt())
+                    background = rounded(Color.rgb(232, 245, 237), 20)
+                })
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 actions.addView(button("Details & Apply ↗") {
                     val link = item.optString("url")
@@ -3898,7 +3898,14 @@ private fun showHome() {
         } else {
             for (i in apps.length() - 1 downTo 0) {
                 val job = apps.optJSONObject(i) ?: continue
-                val card = verticalCard().apply { setPadding(13, 13, 13, 13); background = rounded(Color.WHITE, 15) }
+                val card = verticalCard().apply {
+                    setPadding((14 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt(), (14 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt())
+                    background = rounded(Color.WHITE, 16).apply {
+                        setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(235, 240, 237))
+                    }
+                    tag = listOf(job.optString("post"), job.optString("organization"), job.optString("status"), job.optString("resultStatus"))
+                        .joinToString(" ").lowercase(Locale.getDefault())
+                }
                 card.addView(label(job.optString("post", "Job Application"), 15f, ink, true))
                 card.addView(label(job.optString("organization", "Organization"), 12f, muted, false))
                 val status = job.optString("resultStatus", "Awaiting").takeIf { it != "Awaiting" }
@@ -3960,6 +3967,11 @@ private fun showHome() {
             textSize = 13f
         }
         content.addView(addApplicationButton)
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render()
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
         render()
     }
 
@@ -4274,14 +4286,14 @@ private fun showHome() {
             gravity = Gravity.CENTER
             setTextColor(navy)
             background = rounded(Color.rgb(241, 243, 250), 12)
-            setPadding(dp(12), dp(7), dp(12), dp(7))
+            setPadding((12 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt())
             isClickable = true
             isFocusable = true
             contentDescription = appText("Filter jobs")
         }
-        header.addView(filterButton, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.addView(filterButton, LinearLayout.LayoutParams((44 * resources.displayMetrics.density).toInt(), (44 * resources.displayMetrics.density).toInt()))
         content.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(14)
+            bottomMargin = (14 * resources.displayMetrics.density).toInt()
         })
 
         val search = editField("").apply {
@@ -4289,21 +4301,21 @@ private fun showHome() {
             setSingleLine(true)
             textSize = 14f
             background = null
-            setPadding(dp(8), 0, dp(8), 0)
+            setPadding((8 * resources.displayMetrics.density).toInt(), 0, (8 * resources.displayMetrics.density).toInt(), 0)
         }
         val searchBox = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rounded(Color.WHITE, 14).apply {
-                setStroke(dp(1), Color.rgb(226, 231, 240))
+                setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(226, 231, 240))
             }
-            setPadding(dp(10), dp(2), dp(12), dp(2))
+            setPadding((10 * resources.displayMetrics.density).toInt(), (2 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (2 * resources.displayMetrics.density).toInt())
         }
         searchBox.addView(centerLabel("⌕", 24f, muted, true),
-            LinearLayout.LayoutParams(dp(34), dp(48)))
-        searchBox.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
+            LinearLayout.LayoutParams((34 * resources.displayMetrics.density).toInt(), (48 * resources.displayMetrics.density).toInt()))
+        searchBox.addView(search, LinearLayout.LayoutParams(0, (48 * resources.displayMetrics.density).toInt(), 1f))
         content.addView(searchBox, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(14)
+            bottomMargin = (14 * resources.displayMetrics.density).toInt()
         })
 
         val categories = listOf("সব চাকরি", "সরকারি", "বেসরকারি", "ব্যাংক")
@@ -4371,7 +4383,7 @@ private fun showHome() {
                     if (items.length() == 0) "এখনো কোনো চলমান সার্কুলার পাওয়া যায়নি।"
                     else "এই অনুসন্ধান বা ক্যাটাগরিতে কোনো চাকরি পাওয়া যায়নি।",
                     13f, muted, false
-                ).apply { setPadding(dp(8), dp(22), dp(8), dp(22)) })
+                ).apply { setPadding((8 * resources.displayMetrics.density).toInt(), (22 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (22 * resources.displayMetrics.density).toInt()) })
                 return
             }
 
@@ -4379,11 +4391,11 @@ private fun showHome() {
                 val title = item.optString("title", "চাকরির বিজ্ঞপ্তি")
                 val deadline = item.optString("applyDeadline", "উল্লেখ নেই")
                 val card = verticalCard().apply {
-                    setPadding(dp(13), dp(12), dp(13), dp(12))
+                    setPadding((13 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt(), (12 * resources.displayMetrics.density).toInt())
                     background = rounded(Color.WHITE, 15).apply {
-                        setStroke(dp(1), Color.rgb(232, 234, 241))
+                        setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(232, 234, 241))
                     }
-                    elevation = dp(1).toFloat()
+                    elevation = (1 * resources.displayMetrics.density).toInt().toFloat()
                 }
                 card.addView(label(title, 14f, ink, true).apply {
                     maxLines = 2
@@ -4404,11 +4416,11 @@ private fun showHome() {
                     openCircularDetails(item, "Job Circulars")
                 }.apply {
                     textSize = 11f
-                    minHeight = dp(38)
+                    minHeight = (38 * resources.displayMetrics.density).toInt()
                     setTextColor(Color.rgb(70, 85, 151))
                     background = rounded(Color.rgb(241, 243, 250), 10)
-                    layoutParams = LinearLayout.LayoutParams(-1, dp(38)).apply {
-                        topMargin = dp(8)
+                    layoutParams = LinearLayout.LayoutParams(-1, (38 * resources.displayMetrics.density).toInt()).apply {
+                        topMargin = (8 * resources.displayMetrics.density).toInt()
                     }
                 }
                 card.addView(apply)
@@ -4422,7 +4434,7 @@ private fun showHome() {
                 gravity = Gravity.CENTER
                 textSize = 11f
                 typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(13), dp(9), dp(13), dp(9))
+                setPadding((13 * resources.displayMetrics.density).toInt(), (9 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt(), (9 * resources.displayMetrics.density).toInt())
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -4435,12 +4447,12 @@ private fun showHome() {
             }
             categoryViews[category] = chip
             categoryRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply {
-                marginEnd = dp(7)
+                marginEnd = (7 * resources.displayMetrics.density).toInt()
             })
             styleCategory(chip, category == selectedCategory)
         }
         content.addView(categoryScroll, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(18)
+            bottomMargin = (18 * resources.displayMetrics.density).toInt()
         })
 
         val listHeader = LinearLayout(this).apply {
@@ -4454,7 +4466,7 @@ private fun showHome() {
             textSize = 11f
             setTextColor(navy)
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
+            setPadding((8 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (7 * resources.displayMetrics.density).toInt())
             background = rounded(Color.rgb(244, 245, 249), 9)
             isClickable = true
             setOnClickListener {
@@ -4464,7 +4476,7 @@ private fun showHome() {
             }
         })
         content.addView(listHeader, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(8)
+            bottomMargin = (8 * resources.displayMetrics.density).toInt()
         })
         content.addView(status)
         content.addView(cards)
@@ -5106,13 +5118,13 @@ private fun showHome() {
                     maxLines = 1
                     includeFontPadding = false
                     gravity = Gravity.CENTER
-                    setPadding(dp(2), 0, dp(2), 0)
+                    setPadding((2 * resources.displayMetrics.density).toInt(), 0, (2 * resources.displayMetrics.density).toInt(), 0)
                     minWidth = 0
                     minimumWidth = 0
-                    minHeight = dp(42)
+                    minHeight = (42 * resources.displayMetrics.density).toInt()
                     setTextColor(Color.rgb(39, 91, 139))
                     background = rounded(Color.rgb(225, 239, 255), 10)
-                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(6) })
+                }, LinearLayout.LayoutParams(0, (42 * resources.displayMetrics.density).toInt(), 1f).apply { marginEnd = (6 * resources.displayMetrics.density).toInt() })
                 actions.addView(button(if (obj.optString("read") == "true") "পড়া হয়েছে" else "Mark as Read") {
                     for (i in 0 until array.length()) {
                         val current = array.optJSONObject(i) ?: continue
@@ -5200,16 +5212,16 @@ private fun showHome() {
             text = appText("Default: follow your phone's sound mode. If enabled, alerts use the phone's alarm volume. Android may still restrict sound; Do Not Disturb access may be needed.")
             textSize = 12f
             setTextColor(muted)
-            setPadding(dp(4), dp(4), dp(4), dp(8))
+            setPadding((4 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt())
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(4))
+            setPadding((20 * resources.displayMetrics.density).toInt(), (8 * resources.displayMetrics.density).toInt(), (20 * resources.displayMetrics.density).toInt(), (4 * resources.displayMetrics.density).toInt())
             addView(TextView(this@MainActivity).apply {
                 text = appText("Choose notification sound")
                 textSize = 14f
                 setTextColor(ink)
-                setPadding(0, dp(4), 0, dp(4))
+                setPadding(0, (4 * resources.displayMetrics.density).toInt(), 0, (4 * resources.displayMetrics.density).toInt())
             })
             addView(soundSpinner)
             addView(vibration)
