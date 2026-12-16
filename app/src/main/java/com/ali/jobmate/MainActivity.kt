@@ -5048,7 +5048,7 @@ private fun showHome() {
         val search = EditText(this).apply {
             hint = appText("নোটিশ বা পদের নাম খুঁজুন")
             textSize = 13f
-            singleLine = true
+            isSingleLine = true
             setTextColor(ink)
             setHintTextColor(muted)
             setPadding(dp(14), dp(10), dp(14), dp(10))
