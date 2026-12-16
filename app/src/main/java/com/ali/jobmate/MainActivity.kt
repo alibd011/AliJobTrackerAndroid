@@ -1113,7 +1113,7 @@ val header = LinearLayout(this).apply {
 }
 
 val menuButton = ImageView(this).apply {
-    setImageDrawable(drawerIconDrawable("menu", white))
+    setImageDrawable(drawerIconDrawable("menu", navy))
     scaleType = ImageView.ScaleType.FIT_CENTER
     setPadding(headerDp(5), headerDp(5), headerDp(5), headerDp(5))
     background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
@@ -1750,7 +1750,7 @@ private fun showHome() {
 
     val shortcuts = listOf(
         Triple("jobs", "Job Circular", "Job Circulars"),
-        Triple("saved", "Saved", "Saved"),
+        Triple("saved", "Saved Jobs", "Saved"),
         Triple("calculator", "Age Check", "Age Check"),
         Triple("bell", "Notices", "Notices")
     )
