@@ -3528,7 +3528,7 @@ private fun showHome() {
             "Dinajpur", "Jashore", "Mymensingh", "Rajshahi", "Sylhet",
             "Madrasah", "Technical"
         )
-        val boardTitle = addTitle("Board")
+        val boardTitle = addTitle("Board Name")
         val board = styledSpinner(boardOptions, record.optString("board"), Color.rgb(235, 249, 241))
         val boardOtherTitle = addTitle("Board / University")
         val boardOther = editField("Board / University").apply {
