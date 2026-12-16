@@ -194,7 +194,7 @@ class MainActivity : Activity() {
                 .addOnFailureListener { toast("ক্লাউড sync হয়নি। তথ্য এই ফোনে এনক্রিপ্টেডভাবে আছে।") }
         }
         NoticeWorker.checkNow(this)
-        refreshCircularCacheIfDue(force = true)
+        refreshCircularCacheIfDue(force = false)
     }
 
     private fun syncApplicationsFromCloud(onComplete: (() -> Unit)? = null) {
@@ -4418,7 +4418,7 @@ private fun showHome() {
                                 .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
                                 .timeout(7000).maxBodySize(2 * 1024 * 1024).get()
                             details = detailDoc.text().replace(Regex("\\s+"), " ").take(2500)
-                            deadline = Regex("""(?i)Application End Date\s*:?\\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)""")
+                            deadline = Regex("""(?i)Application End Date\s*:?\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}\s*[AP]M)?)""")
                                 .find(details)?.groupValues?.getOrNull(1).orEmpty()
                             if (deadline.isBlank()) {
                                 deadline = allJobsDeadlineLabel.find(details)?.groupValues?.getOrNull(1).orEmpty()
@@ -4664,8 +4664,9 @@ private fun showHome() {
         Thread {
             val fresh = fetchLatestJobCirculars()
             if (fresh.length() > 0) {
-                prefs.edit()
-                    .putString("job_circulars_cache", fresh.toString())
+                val previous = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
+                val merged = mergeCircularArrays(previous, fresh)
+                prefs.edit().putString("job_circulars_cache", merged.toString())
                     .putLong("last_circular_sync_time", System.currentTimeMillis())
                     .apply()
             } else {

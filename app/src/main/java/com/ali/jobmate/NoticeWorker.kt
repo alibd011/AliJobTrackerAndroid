@@ -55,7 +55,7 @@ class NoticeWorker(
         private const val TAG = "AliJobTracker"
 
         fun currentChannelId(context: Context): String {
-            val prefs = context.getSharedPreferences("ali_job_tracker", Context.MODE_PRIVATE)
+            val prefs = AppSecurePreferences.get(context)
             val sound = prefs.getString("notice_sound_uri", "") ?: ""
             val vibration = prefs.getBoolean("notice_vibration_enabled", true)
             val alarmMode = prefs.getBoolean("notice_silent_override", false)
@@ -68,7 +68,7 @@ class NoticeWorker(
 
         fun createNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-            val prefs = context.getSharedPreferences("ali_job_tracker", Context.MODE_PRIVATE)
+            val prefs = AppSecurePreferences.get(context)
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val soundString = prefs.getString("notice_sound_uri", null)
             val defaultSound = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
@@ -127,10 +127,7 @@ class NoticeWorker(
     }
 
     private val prefs by lazy {
-        applicationContext.getSharedPreferences(
-            "ali_job_tracker",
-            Context.MODE_PRIVATE
-        )
+        AppSecurePreferences.get(applicationContext)
     }
 
     private fun hasValidatedInternet(): Boolean {
@@ -1568,7 +1565,7 @@ class NoticeWorker(
                 }
 
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                val prefs = applicationContext.getSharedPreferences("ali_job_tracker", Context.MODE_PRIVATE)
+                val prefs = AppSecurePreferences.get(applicationContext)
                 val soundString = prefs.getString("notice_sound_uri", null)
                 val soundUri = soundString?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
                     ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
