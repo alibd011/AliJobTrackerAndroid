@@ -62,12 +62,7 @@ internal object JobCircularFilters {
     fun isCircularVisible(item: JSONObject): Boolean {
         val deadline = item.optString("applyDeadline")
         if (!isApplicationDeadlineActive(deadline)) return false
-        val start = parseCircularDate(item.optString("applyStartDate")) ?: return true
-        val todayStart = java.util.Calendar.getInstance().apply {
-            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-        }.time
-        return !start.after(todayStart)
+        return true
     }
 
     fun isApplicationDeadlineActive(rawDate: String): Boolean {
