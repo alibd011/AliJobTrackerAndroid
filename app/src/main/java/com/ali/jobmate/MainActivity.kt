@@ -1145,28 +1145,29 @@ val menuButton = TextView(this).apply {
         val loggedIn = user != null && user.isEmailVerified
         val drawerDensity = resources.displayMetrics.density
         fun drawerDp(value: Int) = (value * drawerDensity).toInt()
+        // The drawer is reserved for account and app management; main destinations
+        // already live in the dashboard and bottom navigation.
         val menuItems = if (loggedIn) {
             listOf(
-                Triple("home", "Home", ""),
-                Triple("jobs", "My Jobs", ""),
-                Triple("briefcase", "Job Circulars", ""),
-                Triple("bell", "Notifications", ""),
-                Triple("calendar", "Calendar", ""),
-                Triple("builder", "Job Builder", ""),
-                Triple("profile", "My Profile", ""),
-                Triple("settings", "Settings", ""),
-                Triple("globe", "Teletalk Auto Fill", ""),
-                Triple("info", "About", ""),
+                Triple("sync", "Data Sync & Backup", ""),
+                Triple("storage", "Storage Management", ""),
+                Triple("bell", "Notification Settings", ""),
+                Triple("appearance", "Appearance & Dark Mode", ""),
+                Triple("privacy", "Privacy & Security", ""),
+                Triple("help", "Help & Support", ""),
+                Triple("feedback", "Send Feedback", ""),
+                Triple("rate", "Rate App", ""),
+                Triple("info", "About Ali Jobmate", ""),
                 Triple("logout", "Logout", "")
             )
         } else {
             listOf(
-                Triple("home", "Home", ""),
-                Triple("briefcase", "Job Circulars", ""),
                 Triple("profile", "Login", ""),
                 Triple("profile", "Create Account", ""),
-                Triple("settings", "Settings", ""),
-                Triple("info", "About", "")
+                Triple("bell", "Notification Settings", ""),
+                Triple("appearance", "Appearance & Dark Mode", ""),
+                Triple("help", "Help & Support", ""),
+                Triple("info", "About Ali Jobmate", "")
             )
         }
 
@@ -1176,30 +1177,51 @@ val menuButton = TextView(this).apply {
         }
         val drawerHeader = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 26, 14, 18)
+            setPadding(drawerDp(18), drawerDp(24), drawerDp(14), drawerDp(18))
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(235, 244, 255), Color.rgb(218, 234, 255))
-            )
+                intArrayOf(Color.rgb(112, 65, 245), Color.rgb(83, 45, 205))
+            ).apply { cornerRadii = floatArrayOf(0f,0f,0f,0f,drawerDp(28).toFloat(),drawerDp(28).toFloat(),drawerDp(28).toFloat(),drawerDp(28).toFloat()) }
         }
         val drawerTop = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        drawerTop.addView(label("Ali Jobmate", 19f, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val avatar = ImageView(this@MainActivity).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            clipToOutline = true
+            val bitmap = profileImageBitmap(false)
+            if (bitmap != null) setImageBitmap(bitmap)
+            else setImageResource(android.R.drawable.ic_menu_myplaces)
+        }
+        drawerTop.addView(avatar, LinearLayout.LayoutParams(drawerDp(64), drawerDp(64)))
+        val accountInfo = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(drawerDp(12), 0, 0, 0)
+        }
+        val displayName = user?.displayName?.takeIf { it.isNotBlank() }
+            ?: profile().optString("name").takeIf { it.isNotBlank() }
+            ?: if (loggedIn) "Ali Jobmate User" else "Welcome to Ali Jobmate"
+        accountInfo.addView(label(displayName, 17f, Color.WHITE, true))
+        accountInfo.addView(label(user?.email ?: "Sign in to sync your account", 11f, Color.rgb(239, 231, 255), false))
+        drawerTop.addView(accountInfo, LinearLayout.LayoutParams(0, -2, 1f))
         val closeButton = TextView(this@MainActivity).apply {
             text = "×"
             textSize = 28f
             gravity = Gravity.CENTER
-            setTextColor(navy)
-            setPadding(8, 0, 4, 4)
-            setOnClickListener {
-                menuDialog?.dismiss()
-                showPage("Home")
-            }
+            setTextColor(Color.WHITE)
+            setOnClickListener { menuDialog?.dismiss() }
         }
-        drawerTop.addView(closeButton, LinearLayout.LayoutParams(42, 42))
+        drawerTop.addView(closeButton, LinearLayout.LayoutParams(drawerDp(36), drawerDp(42)))
         drawerHeader.addView(drawerTop)
+        drawerHeader.addView(label("Ali Jobmate • Find Your Job", 12f, Color.rgb(239, 231, 255), true).apply {
+            setPadding(drawerDp(76), drawerDp(8), 0, 0)
+        })
         drawer.addView(drawerHeader, LinearLayout.LayoutParams(-1, -2))
 
         val menuScroll = ScrollView(this@MainActivity)
@@ -1222,16 +1244,15 @@ val menuButton = TextView(this).apply {
                 descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             }
             val iconRes = when (item.first) {
-                "home" -> android.R.drawable.ic_menu_view
-                "jobs" -> android.R.drawable.ic_menu_agenda
-                "briefcase" -> android.R.drawable.ic_menu_search
-                "bell" -> android.R.drawable.ic_menu_recent_history
-                "calendar" -> android.R.drawable.ic_menu_my_calendar
-                "builder" -> android.R.drawable.ic_menu_edit
+                "sync" -> android.R.drawable.ic_popup_sync
+                "storage" -> android.R.drawable.ic_menu_save
+                "bell" -> android.R.drawable.ic_dialog_info
+                "appearance" -> android.R.drawable.ic_menu_view
+                "privacy" -> android.R.drawable.ic_lock_lock
+                "help" -> android.R.drawable.ic_menu_help
+                "feedback" -> android.R.drawable.ic_menu_send
+                "rate" -> android.R.drawable.btn_star_big_on
                 "profile" -> android.R.drawable.ic_menu_myplaces
-                "globe" -> android.R.drawable.ic_menu_compass
-                "settings" -> android.R.drawable.ic_menu_preferences
-                "sparkles" -> android.R.drawable.ic_menu_search
                 "info" -> android.R.drawable.ic_menu_info_details
                 else -> android.R.drawable.ic_lock_power_off
             }
@@ -1255,17 +1276,31 @@ val menuButton = TextView(this).apply {
             val selectMenuItem = {
                 menuDialog?.dismiss()
                 when (item.second) {
-                    "Home" -> showPage("Home")
                     "Login" -> showEmailLogin()
                     "Create Account" -> showCreateAccount()
-                    "My Jobs" -> showPage("Jobs")
-                    "Job Circulars" -> showPage("Job Circulars")
-                    "Notifications" -> showPage("Notices")
-                    "Calendar" -> showPage("Calendar")
-                    "Job Builder" -> showPage("Job Builder")
-                    "My Profile" -> showPage("Profile")
-                    "Settings" -> showPage("Settings")
-                    "Teletalk Auto Fill" -> showTeletalk()
+                    "Data Sync & Backup" -> syncCloudData { toast("Data sync completed") }
+                    "Storage Management" -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")))
+                    "Notification Settings" -> {
+                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        startActivity(intent)
+                    }
+                    "Appearance & Dark Mode", "Privacy & Security" -> showPage("Settings")
+                    "Help & Support", "About Ali Jobmate" -> showPage("About")
+                    "Send Feedback" -> {
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+                            .putExtra(Intent.EXTRA_SUBJECT, "Ali Jobmate Feedback")
+                            .putExtra(Intent.EXTRA_TEXT, "App version: ${packageManager.getPackageInfo(packageName, 0).versionName}")
+                        startActivity(Intent.createChooser(intent, "Send feedback"))
+                    }
+                    "Rate App" -> {
+                        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
+                        try { startActivity(market) } catch (_: Exception) {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
+                        }
+                    }
                     "About" -> showPage("About")
                     "Logout" -> {
                         // Clear the previous account's cached data, but retain local photo/signature URI permissions.
