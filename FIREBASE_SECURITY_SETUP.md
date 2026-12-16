@@ -63,3 +63,15 @@ The `public_job_circulars` collection is readable by signed-in users, but create
 5. Sign out and sign back in to Ali Jobmate so Firebase refreshes the ID token. The app can then publish shared circulars using the admin-only rule.
 
 The script preserves any existing custom claims and changes only `admin` to `true`. Protect the service-account file like a password. To remove publisher access, use a trusted Admin SDK environment to set `admin: false` (or remove that claim); never do this from Android client code.
+
+ 
+## Government and bank circular catalogue (200 items)
+
+The Android app publishes only non-private circulars (government, autonomous/semi-government and bank categories) to the public_job_circulars collection. Signed-in users read this shared Firebase catalogue; the local cache is retained as an offline fallback. Records are deduplicated by official URL and capped at 200 active circulars.
+
+To automatically remove expired records and enforce the 200-document cap even when the publisher phone is offline, configure these GitHub Actions repository secrets:
+
+- FIREBASE_SERVICE_ACCOUNT_JSON: the full Firebase Admin service-account JSON contents (store only as a GitHub Actions secret; never commit it).
+- FIREBASE_PROJECT_ID: the Firebase project ID.
+
+The scheduled workflow at .github/workflows/cleanup-firebase-circulars.yml runs every six hours and can also be started manually. It deletes circulars whose application deadline has passed and then retains only the newest 200 active records. It uses the Admin SDK from GitHub Actions; it does not require Firebase Blaze Cloud Functions. Keep the service-account key private and rotate it if it is ever exposed.
