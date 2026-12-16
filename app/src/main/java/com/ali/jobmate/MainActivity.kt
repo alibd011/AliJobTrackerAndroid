@@ -6358,8 +6358,7 @@ private fun showHome() {
             "এই Filter-এ কোনো সার্কুলার পাওয়া যায়নি। অন্য Filter দিয়ে দেখুন।" to "No circulars found in this filter. Try another filter.",
             "শেষ সময় কাছাকাছি" to "Closing soon",
             "চাকরির বিজ্ঞপ্তি" to "Job circular",
-            "বাংলা" to "Bangla", "English" to "English"
-        )
+            "বাংলা" to "Bangla", "English" to "English",
             "চাকরির আবেদনসমূহ" to "Job Applications",
             "আপনার আবেদন, পরীক্ষা ও ফলাফল এক জায়গায় পরিচালনা করুন।" to "Manage your applications, exams and results in one place.",
             "↗  এখনই আবেদন" to "↗  Apply Now",
@@ -6406,7 +6405,8 @@ private fun showHome() {
             "আবেদনসমূহ" to "Applications",
             "পরীক্ষা বাকি" to "Exam Pending",
             "আমাদের আবেদন" to "My Applications",
-            "আমার আবেদনসমূহ" to "My Applications",
+            "আমার আবেদনসমূহ" to "My Applications"
+        )
         val banglaTranslations = mapOf(
             "JOB SEARCH OVERVIEW" to "চাকরি খোঁজার সারসংক্ষেপ",
             "Latest Job Circulars" to "সর্বশেষ চাকরির বিজ্ঞপ্তি",
