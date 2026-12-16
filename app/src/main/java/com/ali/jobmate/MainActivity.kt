@@ -4736,60 +4736,138 @@ private fun showHome() {
             android.util.Log.w("AliJobTracker", "AllJobs live jobs listing unavailable", e)
         }
 
-        // Teletalk's official VAS live-application register is the source of truth
-        // for every currently open Teletalk application portal. Do not assume fixed
-        // table column positions: Teletalk has served the logo as a separate column
-        // on some page versions and merged it into the organisation cell on others.
+        // Teletalk VAS live-application register. Parse every table and infer
+        // dates/status/link from each row instead of relying on one table's fixed
+        // header order. This is the primary Teletalk source.
         try {
-            val doc = org.jsoup.Jsoup.connect("https://vas.teletalk.com.bd/clientLivejobs.php")
+            val vasUrl = "https://vas.teletalk.com.bd/clientLivejobs.php"
+            val doc = org.jsoup.Jsoup.connect(vasUrl)
                 .userAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
                 .header("Accept-Language", "en-US,en;q=0.9,bn;q=0.8")
-                .timeout(20000)
-                .maxBodySize(4 * 1024 * 1024)
+                .timeout(25000)
+                .maxBodySize(5 * 1024 * 1024)
                 .get()
-            val table = doc.select("table").firstOrNull()
-            val headerCells = table?.select("tr")?.firstOrNull()?.select("th,td")
-                ?.map { it.text().trim().lowercase(Locale.ROOT) }.orEmpty()
-            fun column(vararg names: String): Int = headerCells.indexOfFirst { header ->
-                names.any { header.contains(it) }
-            }
-            val orgColumn = column("organization name", "organization")
-            val shortColumn = column("short name", "short")
-            val startColumn = column("start date", "start")
-            val endColumn = column("end date", "end")
-            var liveRows = 0
-            for (row in doc.select("table tr")) {
-                val cells = row.select("th,td")
-                if (cells.isEmpty()) continue
-                val texts = cells.map { it.text().replace(Regex("\\s+"), " ").trim() }
-                val statusIndex = texts.indexOfFirst {
-                    it.equals("live", ignoreCase = true) ||
-                        it.equals("running", ignoreCase = true) ||
-                        it.equals("চলমান", ignoreCase = true)
-                }
-                if (statusIndex < 0) continue
 
-                fun cellAt(index: Int): String = texts.getOrNull(index).orEmpty()
-                val fallbackOrg = if (cells.size >= 7) 1 else 0
-                val organization = cellAt(if (orgColumn >= 0) orgColumn else fallbackOrg)
-                val shortName = cellAt(if (shortColumn >= 0) shortColumn else fallbackOrg + 1)
-                val startDate = cellAt(if (startColumn >= 0) startColumn else statusIndex - 2)
-                val endDate = cellAt(if (endColumn >= 0) endColumn else statusIndex - 1)
-                val link = row.select("a[href]").map { it.absUrl("href").trim() }
-                    .firstOrNull { it.isNotBlank() }.orEmpty()
-                if (organization.isBlank() || endDate.isBlank() || link.isBlank()) {
-                    android.util.Log.w("AliJobTracker", "Skipping incomplete Teletalk live row: ${texts.joinToString(" | ")}")
-                    continue
+            val dateToken = Regex(
+                """(?i)(?:\d{1,2}[-/. ]+[A-Za-z]{3,9}[-/. ]+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,4}[-/. ]\d{1,2}[-/. ]\d{2,4}|[০-৯]{1,4}[-/. ]+[০-৯]{1,2}[-/. ]+[০-৯]{2,4})"""
+            )
+            var scannedRows = 0
+            var liveRows = 0
+            var acceptedRows = 0
+            var rejectedRows = 0
+            val tables = doc.select("table")
+            android.util.Log.i(
+                "AliJobTracker",
+                "Teletalk VAS response: title=\${doc.title()}, tables=\${tables.size}, url=\${doc.location()}"
+            )
+
+            for (table in tables) {
+                val rows = table.select("tr")
+                val header = rows.firstOrNull()?.select("th,td")
+                    ?.map { it.text().replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT) }
+                    .orEmpty()
+
+                fun headerIndex(vararg terms: String): Int =
+                    header.indexOfFirst { cell -> terms.any { cell.contains(it) } }
+
+                val orgIndex = headerIndex("organization name", "organisation name", "organization", "organisation")
+                val shortIndex = headerIndex("short name", "short")
+                val startIndex = headerIndex("start date", "application start", "start")
+                val endIndex = headerIndex("end date", "application end", "deadline", "end")
+
+                for (row in rows) {
+                    val cells = row.select("th,td")
+                    if (cells.isEmpty()) continue
+                    scannedRows++
+                    val texts = cells.map { it.text().replace(Regex("\\s+"), " ").trim() }
+                    val statusIndex = texts.indexOfFirst { value ->
+                        Regex("""(?i)^(live|running|open|চলমান)$""").matches(value)
+                    }
+                    if (statusIndex < 0) continue
+                    liveRows++
+
+                    val dates = texts.mapNotNull { value ->
+                        val token = dateToken.find(value)?.value ?: return@mapNotNull null
+                        val parsed = parseCircularDate(token) ?: return@mapNotNull null
+                        token to parsed
+                    }.sortedBy { it.second.time }
+
+                    val startDate = texts.getOrNull(startIndex)?.takeIf { parseCircularDate(it) != null }
+                        ?: dates.firstOrNull()?.first.orEmpty()
+                    val endDate = texts.getOrNull(endIndex)?.takeIf { parseCircularDate(it) != null }
+                        ?: dates.lastOrNull()?.first.orEmpty()
+
+                    val link = row.select("a[href]").map { it.absUrl("href").trim() }
+                        .firstOrNull { candidate ->
+                            try {
+                                val host = URL(candidate).host.lowercase(Locale.ROOT)
+                                host != "vas.teletalk.com.bd" &&
+                                    (host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd"))
+                            } catch (_: Exception) { false }
+                        }.orEmpty()
+
+                    fun usableName(value: String): Boolean {
+                        val clean = value.trim()
+                        if (clean.length < 3 || clean.equals("logo", true)) return false
+                        if (parseCircularDate(clean) != null) return false
+                        if (Regex("""(?i)^(live|running|open|status|organization|organisation|short name|start date|end date|weblink|website|চলমান)$""").matches(clean)) return false
+                        return true
+                    }
+
+                    val organization = texts.getOrNull(orgIndex)?.takeIf { usableName(it) }
+                        ?: texts.indices.filter { it < statusIndex }
+                            .map { texts[it] }
+                            .firstOrNull { usableName(it) }
+                            .orEmpty()
+                    val shortName = texts.getOrNull(shortIndex)?.takeIf { usableName(it) }
+                        ?: texts.indices.filter { it < statusIndex }
+                            .map { texts[it] }
+                            .firstOrNull { it != organization && usableName(it) }
+                            .orEmpty()
+
+                    if (organization.isBlank() || endDate.isBlank() || link.isBlank()) {
+                        rejectedRows++
+                        android.util.Log.w(
+                            "AliJobTracker",
+                            "Teletalk VAS row rejected: org='\${organization}', start='\${startDate}', end='\${endDate}', link='\${link}', cells=\${texts.joinToString(" | ")}"
+                        )
+                        continue
+                    }
+
+                    val title = if (shortName.isNotBlank()) "$organization ($shortName)" else organization
+                    val before = collected.size
+                    add(
+                        "Teletalk Live Application",
+                        title,
+                        startDate,
+                        endDate,
+                        "Teletalk official live application portal. Application window: $startDate - $endDate. Status: Live.",
+                        link
+                    )
+                    if (collected.size > before) {
+                        acceptedRows++
+                    } else {
+                        rejectedRows++
+                        android.util.Log.w(
+                            "AliJobTracker",
+                            "Teletalk VAS row not added after validation: title='\${title}', deadline='\${endDate}', link='\${link}'"
+                        )
+                    }
                 }
-                val title = if (shortName.isNotBlank()) "$organization ($shortName)" else organization
-                add("Teletalk Live Application", title, startDate, endDate,
-                    "Teletalk official live application portal. Application window: $startDate - $endDate. Status: Live.",
-                    link)
-                liveRows++
             }
-            android.util.Log.i("AliJobTracker", "Teletalk VAS live register rows found: $liveRows")
+
+            android.util.Log.i(
+                "AliJobTracker",
+                "Teletalk VAS summary: tables=\${tables.size}, scannedRows=\${scannedRows}, liveRows=\${liveRows}, accepted=\${acceptedRows}, rejected=\${rejectedRows}"
+            )
+            if (tables.isEmpty() || liveRows == 0) {
+                android.util.Log.w(
+                    "AliJobTracker",
+                    "Teletalk VAS page returned no parseable Live rows. HTML length=\${doc.html().length}"
+                )
+            }
         } catch (e: Exception) {
-            android.util.Log.w("AliJobTracker", "Teletalk live source unavailable", e)
+            android.util.Log.e("AliJobTracker", "Teletalk VAS primary source failed", e)
         }
 
         // Verified official portals. Each is isolated: one failed website cannot stop
@@ -4971,9 +5049,20 @@ private fun showHome() {
             }
         }
 
-        val sorted = collected.sortedByDescending {
-            parseCircularDate(it.optString("applyDeadline"))?.time ?: 0L
-        }.take(100)
+        // Stable feed priority: Teletalk first, then other government/
+        // autonomous/semi-government vacancies, then banks, then other sources.
+        val sorted = collected.sortedWith(
+            compareBy<JSONObject> { item ->
+                when {
+                    item.optString("source").contains("teletalk", ignoreCase = true) -> 0
+                    JobCircularFilters.categoryOf(item) == "ব্যাংক" -> 2
+                    JobCircularFilters.categoryOf(item) != "বেসরকারি" -> 1
+                    else -> 3
+                }
+            }.thenByDescending { item ->
+                parseCircularDate(item.optString("applyDeadline"))?.time ?: 0L
+            }
+        ).take(100)
         return JSONArray().also { result -> sorted.forEach { result.put(it) } }
     }
 
