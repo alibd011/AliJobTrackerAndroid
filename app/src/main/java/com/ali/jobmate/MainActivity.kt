@@ -3048,7 +3048,7 @@ private fun showHome() {
         addLabeledField(profileBox, "Post Office", permanentPostOffice)
         addLabeledField(profileBox, "Post Code", permanentPostCode)
         addLabeledField(profileBox, "Permanent Address (full, optional)", permanent)
-        profileBox.addView(label("4. EDUCATION & EXPERIENCE", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
+        profileBox.addView(label("4. EDUCATION INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
         addLabeledField(profileBox, "Professional Qualification", professionalQualification)
         addLabeledField(profileBox, "Organization / Employer Name", organizationName)
         addLabeledField(profileBox, "Designation / Job Title", designation)
@@ -3082,45 +3082,56 @@ private fun showHome() {
             setTextColor(Color.rgb(45, 102, 166))
             background = rounded(Color.rgb(229, 241, 255), 12)
         })
+        lateinit var saveProfileButton: Button
         var profileDetailsDialog: AlertDialog? = null
-        fun openProfileEditor(section: String? = null) {
-            // A View can have only one parent. Detach the shared form before placing it
-            // in a fresh dialog to prevent "child already has a parent" crashes.
-            (profileBox.parent as? android.view.ViewGroup)?.removeView(profileBox)
-            val children = (0 until profileBox.childCount).map { profileBox.getChildAt(it) }
-            val originalVisibility = children.map { it.visibility }
-            val headingIndex = { title: String ->
-                children.indexOfFirst { child ->
-                    child is TextView && child.text.toString().trim().equals(title, ignoreCase = true)
+        val popupSections = linkedMapOf<String, LinearLayout>()
+        listOf("Personal Info", "Contact", "Address", "Education", "Experience").forEach { key ->
+            popupSections[key] = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(16), px(16), px(16), px(12))
+                background = rounded(Color.WHITE, 18)
+            }
+        }
+        // Build five genuinely separate popup content trees. Each field is moved once
+        // into its own section root; no visibility slicing or shared form root is used.
+        var activePopupSection = "Personal Info"
+        val originalFormChildren = (0 until profileBox.childCount).map { profileBox.getChildAt(it) }
+        originalFormChildren.forEach { child ->
+            if (child is TextView) {
+                val displayed = child.text.toString().trim()
+                val fieldTitle = child.tag as? String
+                when {
+                    displayed == appText("2. CONTACT INFORMATION") -> activePopupSection = "Contact"
+                    displayed == appText("Present Address Details") -> activePopupSection = "Address"
+                    displayed == appText("4. EDUCATION INFORMATION") -> activePopupSection = "Education"
+                    fieldTitle == "Organization / Employer Name" -> activePopupSection = "Experience"
+                    fieldTitle in setOf("Designation / Job Title", "Employment Period",
+                        "Work Experience Description", "Computer Skills", "Driving License",
+                        "Training / Certifications", "Languages", "Additional Experience Details") ->
+                        activePopupSection = "Experience"
+                    displayed == appText("EDUCATION INFORMATION") -> activePopupSection = "Education"
                 }
             }
-            val personalStart = headingIndex("1. PERSONAL INFORMATION")
-            val contactStart = headingIndex("2. CONTACT INFORMATION")
-            val addressStart = headingIndex("Present Address Details")
-            val experienceStart = headingIndex("4. EDUCATION & EXPERIENCE")
-            val sectionRange = when (section) {
-                "Personal Info" -> (personalStart until (contactStart.takeIf { it >= 0 } ?: children.size))
-                "Contact" -> if (contactStart >= 0) contactStart until (addressStart.takeIf { it >= 0 } ?: children.size) else 0 until children.size
-                "Address" -> if (addressStart >= 0) addressStart until (experienceStart.takeIf { it >= 0 } ?: children.size) else 0 until children.size
-                "Experience" -> if (experienceStart >= 0) experienceStart until children.size else 0 until children.size
-                else -> 0 until children.size
-            }
-            children.forEachIndexed { index, child ->
-                child.visibility = if (
-                    section == null || index in sectionRange ||
-                    (child is Button && child.text.toString().trim() == "Save")
-                ) originalVisibility[index] else View.GONE
-            }
+            (child.parent as? ViewGroup)?.removeView(child)
+            popupSections.getValue(activePopupSection).addView(child)
+        }
+        fun openProfileEditor(section: String) {
+            val sectionRoot = popupSections[section] ?: return
+            (saveProfileButton.parent as? ViewGroup)?.removeView(saveProfileButton)
+            sectionRoot.addView(saveProfileButton)
             val scroll = ScrollView(this@MainActivity).apply {
                 isFillViewport = true
-                addView(profileBox, ViewGroup.LayoutParams(-1, -2))
+                clipToPadding = false
+                setPadding(px(4), px(4), px(4), px(8))
+                addView(sectionRoot, ViewGroup.LayoutParams(-1, -2))
             }
             val dialogTitle = when (section) {
                 "Personal Info" -> "Personal Information"
-                "Contact" -> "Contact Details"
-                "Address" -> "Address Details"
-                "Experience" -> "Education & Experience"
-                else -> "Edit Profile Details"
+                "Contact" -> "Contact Information"
+                "Address" -> "Address Information"
+                "Education" -> "Education"
+                "Experience" -> "Work Experience"
+                else -> "Profile Details"
             }
             profileDetailsDialog = AlertDialog.Builder(this@MainActivity)
                 .setTitle(appText(dialogTitle))
@@ -3128,8 +3139,8 @@ private fun showHome() {
                 .setNegativeButton(appText("Cancel"), null)
                 .create()
             profileDetailsDialog?.setOnDismissListener {
-                (profileBox.parent as? android.view.ViewGroup)?.removeView(profileBox)
-                children.forEachIndexed { index, child -> child.visibility = originalVisibility[index] }
+                (sectionRoot.parent as? ViewGroup)?.removeView(sectionRoot)
+                (saveProfileButton.parent as? ViewGroup)?.removeView(saveProfileButton)
             }
             profileDetailsDialog?.show()
             profileDetailsDialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(90, 105, 125))
@@ -3289,7 +3300,10 @@ private fun showHome() {
             ),
             listOf(
                 Triple("📍", "Address", "Present & permanent address") to Color.rgb(225, 50, 65),
-                Triple("💼", "Experience", "Education & work experience") to Color.rgb(225, 105, 0)
+                Triple("🎓", "Education", "Academic qualifications") to Color.rgb(95, 85, 205)
+            ),
+            listOf(
+                Triple("💼", "Experience", "Employment & work history") to Color.rgb(225, 105, 0)
             )
         )
         shortcutRows.forEach { rowItems ->
@@ -3301,6 +3315,7 @@ private fun showHome() {
                         "Profile" -> openProfileEditor("Personal Info")
                         "Contact" -> openProfileEditor("Contact")
                         "Address" -> openProfileEditor("Address")
+                        "Education" -> openProfileEditor("Education")
                         "Experience" -> openProfileEditor("Experience")
                     }
                 }
@@ -3311,7 +3326,7 @@ private fun showHome() {
             profileSectionCard.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
         }
         content.addView(profileSectionCard, LinearLayout.LayoutParams(-1, -2))
-        val saveProfileButton = button("Save") {
+        saveProfileButton = button("Save") {
             val englishPattern = Regex("^[A-Za-z][A-Za-z .'-]*$")
             val banglaPattern = Regex("^[\\u0980-\\u09FF\\s।.'-]+$")
             val digits = mobile.text.toString().filter { it.isDigit() }
@@ -3439,7 +3454,6 @@ private fun showHome() {
             textSize = 14f
             minHeight = (48 * resources.displayMetrics.density).toInt()
         }
-        profileBox.addView(saveProfileButton)
         content.addView(button("Delete Profile Details") {
             val user = auth.currentUser
             if (user == null || user.isAnonymous || user.email.isNullOrBlank()) {
@@ -4173,7 +4187,8 @@ private fun showHome() {
 
         fun addLabeledField(title: String, field: EditText) {
             val fieldLabel = label(title, 13f, Color.rgb(55, 76, 105), true)
-            fieldLabel.setPadding(2, 5, 2, 6)
+            fieldLabel.tag = title
+        fieldLabel.setPadding(2, 5, 2, 6)
             box.addView(fieldLabel, LinearLayout.LayoutParams(
                 -1, -2
             ).apply {
