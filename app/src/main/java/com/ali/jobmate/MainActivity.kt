@@ -3892,7 +3892,7 @@ private fun showHome() {
         // Existing values must be placed in the editable text, not only used as hints.
         fun savedField(key: String, hintText: String, defaultValue: String = ""): EditText {
             return editField("").apply {
-                hint = hintText
+                hint = appText(hintText)
                 setText(existingJob?.optString(key, defaultValue) ?: defaultValue)
             }
         }
@@ -6083,7 +6083,7 @@ private fun showHome() {
         val options = arrayOf("বাংলা", "English")
         val selected = if (current == "en") 1 else 0
         AlertDialog.Builder(this)
-            .setTitle("Language / ভাষা")
+            .setTitle(appText("Language / ভাষা"))
             .setSingleChoiceItems(options, selected) { dialog, which ->
                 val language = if (which == 1) "en" else "bn"
                 prefs.edit().putString("app_language", language).apply()
@@ -6091,8 +6091,48 @@ private fun showHome() {
                 menuDialog?.dismiss()
                 recreate()
             }
-            .setNegativeButton(if (current == "en") "Cancel" else "বাতিল", null)
+            .setNegativeButton(appText(if (current == "en") "Cancel" else "বাতিল"), null)
             .show()
+    }
+
+
+    // Presentation-only translations. Layout, colors, navigation, and stored data remain unchanged.
+    private fun appText(value: String): String {
+        if ((prefs.getString("app_language", "bn") ?: "bn") != "en") return value
+        val translations = mapOf(
+            "হোম" to "Home", "চাকরি" to "Jobs", "সেভড" to "Saved", "নোটিশ" to "Notices", "প্রোফাইল" to "Profile",
+            "Job Circulars" to "Job Circulars", "Circular Details" to "Circular Details", "My Jobs" to "My Jobs",
+            "Login" to "Login", "Create Account" to "Create Account", "Logout" to "Log out", "Settings" to "Settings",
+            "About" to "About", "About Ali Jobmate" to "About Ali Jobmate", "Cancel" to "Cancel", "বাতিল" to "Cancel",
+            "Save" to "Save", "Edit" to "Edit", "Delete" to "Delete", "Update" to "Update", "Search" to "Search",
+            "Refresh" to "Refresh", "Retry" to "Retry", "Next" to "Next", "Back" to "Back", "Close" to "Close",
+            "Yes" to "Yes", "No" to "No", "OK" to "OK", "Done" to "Done", "Submit" to "Submit",
+            "Find Your Job" to "Find Your Job", "Find • Apply • Track" to "Find • Apply • Track",
+            "Details & Apply ↗" to "Details & Apply ↗", "Applied" to "Applied", "Saved Jobs" to "Saved Jobs",
+            "সব" to "All", "Active" to "Active", "Expired" to "Expired", "New" to "New",
+            "Notifications" to "Notifications", "Notification Settings" to "Notification Settings",
+            "Data Sync" to "Data Sync", "Storage Management" to "Storage Management",
+            "Appearance & Dark Mode" to "Appearance & Dark Mode", "Language / ভাষা" to "Language",
+            "Privacy & Security" to "Privacy & Security", "Help & Support" to "Help & Support",
+            "Send Feedback" to "Send Feedback", "Rate App" to "Rate App",
+            "Welcome to Ali Jobmate" to "Welcome to Ali Jobmate", "Ali Jobmate User" to "Ali Jobmate User",
+            "Sign in to sync your account" to "Sign in to sync your account",
+            "Email" to "Email", "Password" to "Password", "Confirm Password" to "Confirm Password",
+            "Remember me" to "Remember me", "Forgot password?" to "Forgot password?",
+            "Continue with Google" to "Continue with Google", "Create account" to "Create account",
+            "Personal Information" to "Personal Information", "Education" to "Education",
+            "Present Address" to "Present Address", "Permanent Address" to "Permanent Address",
+            "Date of Birth" to "Date of Birth", "Mobile" to "Mobile", "Name" to "Name",
+            "Father's Name" to "Father's Name", "Mother's Name" to "Mother's Name",
+            "Photo" to "Photo", "Signature" to "Signature", "Exam Schedule" to "Exam Schedule",
+            "Result" to "Result", "Results" to "Results", "Calendar" to "Calendar",
+            "Age Calculator" to "Age Calculator", "Job Builder" to "Job Builder",
+            "Data sync completed" to "Data sync completed",
+            "Login and verify your email first." to "Please log in and verify your email first.",
+            "Could not refresh account data. Check your internet connection." to "Could not refresh account data. Check your internet connection.",
+            "বাংলা" to "Bangla", "English" to "English"
+        )
+        return translations[value] ?: value
     }
 
     private fun label(
@@ -6102,7 +6142,7 @@ private fun showHome() {
         bold: Boolean
     ): TextView {
         return TextView(this).apply {
-            this.text = text
+            this.text = appText(text)
             textSize = size
             setTextColor(themeTextColor(color))
             if (bold) {
@@ -6158,7 +6198,7 @@ private fun showHome() {
         action: () -> Unit
     ): Button {
         return Button(this).apply {
-            this.text = text
+            this.text = appText(text)
             textSize = 13f
             isAllCaps = false
             setTextColor(white)
@@ -6203,7 +6243,7 @@ private fun showHome() {
         tileColor: Int
     ): TextView {
         return TextView(this).apply {
-            text = title
+            text = appText(title)
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ink)
@@ -6301,7 +6341,7 @@ private fun showHome() {
     private fun toast(message: String) {
         Toast.makeText(
             this,
-            message,
+            appText(message),
             Toast.LENGTH_LONG
         ).show()
     }
