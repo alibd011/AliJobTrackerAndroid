@@ -4269,7 +4269,7 @@ private fun showHome() {
         renderFromCache()
         // Start local website collection immediately. Do not make the scraper wait
         // for the Firestore round-trip: Firestore can be slow or temporarily offline.
-        status.text = "সেভ করা সার্কুলার দেখানো হচ্ছে • নতুন সার্কুলার খোঁজা হচ্ছে..."
+        status.text = appText("সেভ করা সার্কুলার দেখানো হচ্ছে • নতুন সার্কুলার খোঁজা হচ্ছে...")
         Thread {
             val fresh = fetchLatestJobCirculars()
             if (fresh.length() > 0) publishCircularsToFirebase(fresh)
@@ -4284,9 +4284,9 @@ private fun showHome() {
                 status.text = if (fresh.length() > 0) {
                     val current = try { JSONArray(prefs.getString("job_circulars_cache", "[]")) } catch (_: Exception) { JSONArray() }
                     val count = (0 until current.length()).count { current.optJSONObject(it)?.let { obj -> isApplicationDeadlineActive(obj.optString("applyDeadline")) } == true }
-                    "আপডেট হয়েছে • চলমান " + count + "টি সার্কুলার"
-                } else if (cached.length() > 0) "সেভ করা সার্কুলার দেখানো হচ্ছে • নতুন উৎসে আপডেট পাওয়া যায়নি"
-                else "সার্কুলার লোড হয়নি। ইন্টারনেট বা অফিসিয়াল উৎস পরীক্ষা করুন।"
+                    appText("আপডেট হয়েছে • চলমান " + count + "টি সার্কুলার")
+                } else if (cached.length() > 0) appText("সেভ করা সার্কুলার দেখানো হচ্ছে • নতুন উৎসে আপডেট পাওয়া যায়নি")
+                else appText("সার্কুলার লোড হয়নি। ইন্টারনেট বা অফিসিয়াল উৎস পরীক্ষা করুন।")
             }
         }.start()
         // Load shared circulars independently and merge them into the same cache.
@@ -6728,6 +6728,7 @@ private fun showHome() {
         if (language == "en") {
             if (value == "Details & Apply ↗" || value == "Details & Apply") return value
             if (value == "বিস্তারিত ও আবেদন ↗") return "Details & Apply ↗"
+            if (value == "আপনার চাকরি খুঁজুন 💼" || value == "আপনার চাকরি খুঁজুন") return "Find Your Job 💼"
             if (value.startsWith("অবস্থা: চলমান") && value.contains("•")) {
                 val deadline = value.substringAfter("•").substringAfter("শেষ তারিখ:").trim()
                 return "Status: Ongoing • Last Date: " + deadline
@@ -6736,6 +6737,7 @@ private fun showHome() {
         } else {
             if (value == "Details & Apply ↗" || value == "Details & Apply") return "বিস্তারিত ও আবেদন ↗"
             if (value == "বিস্তারিত ও আবেদন ↗") return value
+            if (value == "Find Your Job 💼" || value == "Find Your Job") return "আপনার চাকরি খুঁজুন 💼"
             if (value.startsWith("Status: Ongoing • Last Date: ")) {
                 return "অবস্থা: চলমান • শেষ তারিখ: " + value.removePrefix("Status: Ongoing • Last Date: ")
             }
