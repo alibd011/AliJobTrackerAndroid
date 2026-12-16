@@ -111,6 +111,7 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
 
     private var currentPage = "Home"
+    private var savedInitialTab = "saved"
     private var menuDialog: Dialog? = null
     private val dashboardNoticeHandler = Handler(Looper.getMainLooper())
     private var dashboardNoticeRunnable: Runnable? = null
@@ -1761,7 +1762,8 @@ private fun showHome() {
                 setOnClickListener {
                     when (rowIndex * 2 + col) {
                         0 -> showPage("Job Circulars")
-                        1, 2 -> showPage("Jobs")
+                        1 -> { savedInitialTab = "saved"; showPage("Saved") }
+                        2 -> { savedInitialTab = "applied"; showPage("Saved") }
                         3 -> showPage("Exam Schedule")
                     }
                 }
@@ -1775,8 +1777,8 @@ private fun showHome() {
     heading("Quick Access")
     val shortcuts = listOf(
         Triple("💼", "Job Circulars", "Job Circulars"),
-        Triple("🔖", "Saved", "Jobs"),
-        Triple("📄", "Applications", "Jobs"),
+        Triple("🔖", "Saved", "Saved"),
+        Triple("📄", "Applications", "Saved"),
         Triple("🔔", "Notices", "Notices"),
         Triple("🧮", "Age Check", "Profile"),
         Triple("🗓️", "Calendar", "Calendar"),
@@ -1796,7 +1798,15 @@ private fun showHome() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    if (item.second == "Age Check") showAgeCheck() else showPage(item.third)
+                    if (item.second == "Age Check") {
+                        showAgeCheck()
+                    } else if (item.second == "Applications") {
+                        savedInitialTab = "applied"
+                        showPage("Saved")
+                    } else {
+                        if (item.second == "Saved") savedInitialTab = "saved"
+                        showPage(item.third)
+                    }
                 }
                 addView(centerLabel(item.first, 25f, ink, false))
                 addView(centerLabel(item.second, 10f, ink, true))
@@ -3649,7 +3659,8 @@ private fun showHome() {
             setTextColor(Color.rgb(76, 91, 105)); background = rounded(Color.rgb(242, 245, 247), 14)
             minHeight = (48 * resources.displayMetrics.density).toInt()
         }
-        var selected = "saved"
+        var selected = savedInitialTab
+        savedInitialTab = "saved"
         fun render() {
             savedList.visibility = if (selected == "saved") View.VISIBLE else View.GONE
             appList.visibility = if (selected == "applied") View.VISIBLE else View.GONE
@@ -4173,15 +4184,14 @@ private fun showHome() {
                     savedCirculars().optJSONObject(it)?.optString("url") == url
                 }
                 actions.addView(button(if (alreadySaved) "✓ Saved" else "☆ Save") {
-                    if (alreadySaved) {
-                        toast("এই সার্কুলারটি Saved তালিকায় আছে।")
-                    } else {
+                    if (!alreadySaved) {
                         val updated = savedCirculars()
                         updated.put(JSONObject(item.toString()).put("savedAt", System.currentTimeMillis()))
                         prefs.edit().putString("saved_jobs", updated.toString()).apply()
                         toast("সার্কুলার Saved হয়েছে।")
-                        renderFromCache()
                     }
+                    // The Save action and Navigation > Saved Jobs open the same list.
+                    showPage("Saved")
                 }.apply {
                     textSize = 11f
                     isSingleLine = true
