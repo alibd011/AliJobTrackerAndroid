@@ -6665,7 +6665,7 @@ private fun showHome() {
             "Results" to "ফলাফল",
             "Application" to "আবেদন",
             "Other" to "অন্যান্য",
-            "First add an application in My Jobs and provide its Notice / Result link." to "প্রথমে My Jobs থেকে আবেদন যোগ করুন এবং Notice / Result Link দিন।",
+            "First add an application in My Jobs and provide its Notice / Result link." to "প্রথমে আমার আবেদনসমূহে আবেদন যোগ করুন এবং নোটিশ / ফলাফলের লিংক দিন।",
             "No notices found in this filter yet. New notices will appear here automatically." to "এই ফিল্টারে এখনো কোনো নোটিশ পাওয়া যায়নি। নতুন নোটিশ এলে এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।",
             "Exam / Admit Card" to "পরীক্ষা / Admit Card",
             "Results / Merit list" to "ফলাফল / মেধাতালিকা",
