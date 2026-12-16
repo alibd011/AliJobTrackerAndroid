@@ -9,7 +9,6 @@ import java.util.Locale
  */
 internal object JobCircularFilters {
     fun categoryOf(item: JSONObject): String {
-        val source = item.optString("source").lowercase(Locale.ROOT)
         val text = (item.optString("title") + " " + item.optString("details"))
             .lowercase(Locale.ROOT)
         return when {
