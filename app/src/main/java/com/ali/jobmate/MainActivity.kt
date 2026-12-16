@@ -6750,6 +6750,23 @@ private fun showHome() {
             "Result:" to "ফলাফল:"
         )
         val language = prefs.getString("app_language", "bn") ?: "bn"
+
+        // Keep the Latest Job Circular labels correct in both languages.
+        // The deadline value is dynamic and must remain unchanged.
+        val circularStatus = Regex("""^অবস্থা:\\s*চলমান\\s*•\\s*শেষ তারিখ:\\s*(.*)$""").matchEntire(value)
+        if (language == "en") {
+            if (value == "Details & Apply ↗" || value == "Details & Apply") return value
+            if (value == "বিস্তারিত ও আবেদন ↗") return "Details & Apply ↗"
+            if (circularStatus != null) return "Status: Ongoing • Last Date: ${circularStatus.groupValues[1]}"
+            if (value.startsWith("Status: Ongoing • Last Date: ")) return value
+        } else {
+            if (value == "Details & Apply ↗" || value == "Details & Apply") return "বিস্তারিত ও আবেদন ↗"
+            if (value == "বিস্তারিত ও আবেদন ↗") return value
+            if (value.startsWith("Status: Ongoing • Last Date: ")) {
+                return "অবস্থা: চলমান • শেষ তারিখ: " + value.removePrefix("Status: Ongoing • Last Date: ")
+            }
+        }
+
         if (language == "en") {
             when {
                 value.startsWith("শেষ চেক: ") -> return "Last checked: " + value.removePrefix("শেষ চেক: ")
