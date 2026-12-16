@@ -3082,7 +3082,7 @@ private fun showHome() {
             setTextColor(Color.rgb(45, 102, 166))
             background = rounded(Color.rgb(229, 241, 255), 12)
         })
-        lateinit var saveProfileButton: Button
+        var saveProfileButton: Button? = null
         var profileDetailsDialog: AlertDialog? = null
         val popupSections = linkedMapOf<String, LinearLayout>()
         listOf("Personal Info", "Contact", "Address", "Education", "Experience").forEach { key ->
@@ -3117,8 +3117,9 @@ private fun showHome() {
         }
         fun openProfileEditor(section: String) {
             val sectionRoot = popupSections[section] ?: return
-            (saveProfileButton.parent as? ViewGroup)?.removeView(saveProfileButton)
-            sectionRoot.addView(saveProfileButton)
+            val saveButton = saveProfileButton ?: return
+            (saveButton.parent as? ViewGroup)?.removeView(saveButton)
+            sectionRoot.addView(saveButton)
             val scroll = ScrollView(this@MainActivity).apply {
                 isFillViewport = true
                 clipToPadding = false
@@ -3140,7 +3141,7 @@ private fun showHome() {
                 .create()
             profileDetailsDialog?.setOnDismissListener {
                 (sectionRoot.parent as? ViewGroup)?.removeView(sectionRoot)
-                (saveProfileButton.parent as? ViewGroup)?.removeView(saveProfileButton)
+                (saveButton.parent as? ViewGroup)?.removeView(saveButton)
             }
             profileDetailsDialog?.show()
             profileDetailsDialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(90, 105, 125))
