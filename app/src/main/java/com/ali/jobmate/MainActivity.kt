@@ -1205,12 +1205,27 @@ val menuButton = TextView(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(drawerDp(12), 0, 0, 0)
+            minimumWidth = 0
         }
         val displayName = user?.displayName?.takeIf { it.isNotBlank() }
             ?: profile().optString("name").takeIf { it.isNotBlank() }
             ?: if (loggedIn) "Ali Jobmate User" else "Welcome to Ali Jobmate"
-        accountInfo.addView(label(displayName, 17f, Color.WHITE, true))
-        accountInfo.addView(label(user?.email ?: "Sign in to sync your account", 11f, Color.rgb(239, 231, 255), false))
+        accountInfo.addView(label(displayName, 17f, Color.WHITE, true).apply {
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                this, 10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+            )
+        })
+        accountInfo.addView(label(user?.email ?: "Sign in to sync your account", 11f, Color.rgb(239, 231, 255), false).apply {
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                this, 8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+            )
+        })
         drawerTop.addView(accountInfo, LinearLayout.LayoutParams(0, -2, 1f))
         val closeButton = TextView(this@MainActivity).apply {
             text = "×"
