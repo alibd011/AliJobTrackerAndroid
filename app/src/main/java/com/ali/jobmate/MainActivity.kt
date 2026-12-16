@@ -3025,14 +3025,14 @@ private fun showHome() {
             profileDetailsDialog?.show()
             profileDetailsDialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(90, 105, 125))
         }.apply {
-            setTextColor(Color.rgb(35, 99, 173))
-            background = rounded(Color.rgb(229, 241, 255), 12)
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(35, 119, 210), 14)
+            setPadding(18, 12, 18, 12)
         }
-        content.addView(editProfileButton)
 
         val profileSummary = verticalCard().apply {
-            setPadding(16, 14, 16, 14)
-            background = rounded(Color.WHITE, 18)
+            setPadding(16, 16, 16, 16)
+            background = rounded(Color.WHITE, 20)
         }
         val summaryFields = listOf(
             "Full Name (English)" to "name",
@@ -3047,14 +3047,23 @@ private fun showHome() {
             "Present Address" to "presentAddress",
             "Permanent Address" to "permanentAddress"
         )
-        // Only core applicant details are counted. Optional fields (NID, job history,
-        // skills, training, spouse, quota, etc.) never reduce the completion percentage.
+        // Required profile fields only; optional identity and work details do not lower completion.
         val completionKeys = listOf(
             "name", "banglaName", "father", "mother", "dob", "gender", "mobile",
             "email", "nationality", "religion", "presentDistrict", "presentUpazila",
             "presentPostOffice", "permanentDistrict", "permanentUpazila", "permanentPostOffice"
         )
-        val profileItemsCompleted = completionKeys.count { p.optString(it).isNotBlank() }
+        val completionLabels = mapOf(
+            "name" to "Full Name (English)", "banglaName" to "Full Name (Bangla)",
+            "father" to "Father's Name", "mother" to "Mother's Name", "dob" to "Date of Birth",
+            "gender" to "Gender", "mobile" to "Mobile Number", "email" to "Email",
+            "nationality" to "Nationality", "religion" to "Religion",
+            "presentDistrict" to "Present District", "presentUpazila" to "Present Upazila",
+            "presentPostOffice" to "Present Post Office", "permanentDistrict" to "Permanent District",
+            "permanentUpazila" to "Permanent Upazila", "permanentPostOffice" to "Permanent Post Office"
+        )
+        val missingProfileItems = completionKeys.filter { p.optString(it).isBlank() }
+            .mapNotNull { completionLabels[it] }.toMutableList()
         val hasProfilePhoto = p.optString("profilePictureUri").isNotBlank() ||
             !prefs.getString("profile_picture_cloud_b64", null).isNullOrBlank()
         val hasProfileSignature = p.optString("signatureUri").isNotBlank() ||
@@ -3064,32 +3073,56 @@ private fun showHome() {
             val education = educationRecords.optJSONObject(index) ?: return@any false
             val degree = education.optString("degree")
             val hasGroupRequirement = degree.startsWith("SSC", true) || degree.startsWith("HSC", true)
-            education.optString("degree").isNotBlank() &&
-                education.optString("institute").isNotBlank() &&
+            degree.isNotBlank() && education.optString("institute").isNotBlank() &&
                 education.optString("board").isNotBlank() &&
                 (!hasGroupRequirement || education.optString("subject").isNotBlank()) &&
-                education.optString("year").isNotBlank() &&
-                education.optString("result").isNotBlank()
+                education.optString("year").isNotBlank() && education.optString("result").isNotBlank()
         }
-        val totalProfileItems = completionKeys.size + 3 // photo, signature, one complete education record
-        val completedFields = profileItemsCompleted +
+        val totalProfileItems = completionKeys.size + 3
+        val completedFields = completionKeys.size - missingProfileItems.size +
             (if (hasProfilePhoto) 1 else 0) +
             (if (hasProfileSignature) 1 else 0) +
             (if (hasCompleteEducation) 1 else 0)
+        if (!hasProfilePhoto) missingProfileItems.add("Profile Photo")
+        if (!hasProfileSignature) missingProfileItems.add("Signature")
+        if (!hasCompleteEducation) missingProfileItems.add("Education Information")
         val completionPercent = (completedFields * 100 / totalProfileItems).coerceIn(0, 100)
-        val completionCard = verticalCard().apply {
-            setPadding(16, 12, 16, 12)
-            background = rounded(Color.WHITE, 16)
+
+        val profileHero = verticalCard().apply {
+            setPadding(18, 18, 18, 18)
+            background = rounded(Color.WHITE, 20)
         }
-        completionCard.addView(label("Profile Completion", 14f, ink, true))
-        completionCard.addView(label("$completionPercent% " + appText("complete"), 20f, navy, true))
-        completionCard.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        profileHero.addView(label("My Profile", 19f, navy, true))
+        profileHero.addView(label("Profile Completion", 13f, muted, true).apply {
+            setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+        })
+        profileHero.addView(label("$completionPercent%", 38f, Color.rgb(35, 119, 210), true).apply {
+            setPadding(0, 0, 0, 0)
+        })
+        profileHero.addView(label(
+            if (missingProfileItems.isEmpty()) "Your profile is complete" else "${missingProfileItems.size} items remaining",
+            13f, muted, false
+        ))
+        profileHero.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = completionPercent
-        }, LinearLayout.LayoutParams(-1, (8 * resources.displayMetrics.density).toInt()).apply {
-            topMargin = (6 * resources.displayMetrics.density).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(35, 137, 226))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(229, 237, 246))
+        }, LinearLayout.LayoutParams(-1, (9 * resources.displayMetrics.density).toInt()).apply {
+            topMargin = (10 * resources.displayMetrics.density).toInt()
+            bottomMargin = (12 * resources.displayMetrics.density).toInt()
         })
-        content.addView(completionCard)
+        if (missingProfileItems.isNotEmpty()) {
+            profileHero.addView(label("Missing Information", 13f, navy, true))
+            val missingText = missingProfileItems.take(5).joinToString("  •  ") { it } +
+                if (missingProfileItems.size > 5) "  •  +${missingProfileItems.size - 5}" else ""
+            profileHero.addView(label(missingText, 12f, muted, false).apply {
+                setPadding(0, (5 * resources.displayMetrics.density).toInt(), 0, (12 * resources.displayMetrics.density).toInt())
+            })
+        }
+        profileHero.addView(editProfileButton, LinearLayout.LayoutParams(-1, -2))
+        content.addView(profileHero)
+
         val hasProfileDetails = summaryFields.any { p.optString(it.second).isNotBlank() }
         if (!hasProfileDetails) {
             profileSummary.addView(label("No profile details added yet. Tap Edit Profile Details to get started.", 13f, muted, false))
@@ -6451,6 +6484,27 @@ private fun showHome() {
             "Permanent Address Details" to "স্থায়ী ঠিকানার বিস্তারিত",
             "✎ Edit Profile Details" to "✎ প্রোফাইলের তথ্য সম্পাদনা",
             "Profile Completion" to "প্রোফাইল সম্পূর্ণতা",
+            "My Profile" to "আমার প্রোফাইল",
+            "Your profile is complete" to "আপনার প্রোফাইল সম্পূর্ণ",
+            "Missing Information" to "যে তথ্যগুলো বাকি",
+            "Full Name (English)" to "পূর্ণ নাম (ইংরেজি)",
+            "Full Name (Bangla)" to "পূর্ণ নাম (বাংলা)",
+            "Father's Name" to "পিতার নাম",
+            "Mother's Name" to "মাতার নাম",
+            "Date of Birth" to "জন্মতারিখ",
+            "Mobile Number" to "মোবাইল নম্বর",
+            "Email" to "ইমেইল",
+            "Nationality" to "জাতীয়তা",
+            "Religion" to "ধর্ম",
+            "Present District" to "বর্তমান জেলা",
+            "Present Upazila" to "বর্তমান উপজেলা",
+            "Present Post Office" to "বর্তমান ডাকঘর",
+            "Permanent District" to "স্থায়ী জেলা",
+            "Permanent Upazila" to "স্থায়ী উপজেলা",
+            "Permanent Post Office" to "স্থায়ী ডাকঘর",
+            "Profile Photo" to "প্রোফাইল ছবি",
+            "Signature" to "স্বাক্ষর",
+            "Education Information" to "শিক্ষাগত যোগ্যতা",
             "No profile details added yet. Tap Edit Profile Details to get started." to "এখনো প্রোফাইলের তথ্য যোগ করা হয়নি। শুরু করতে প্রোফাইলের তথ্য সম্পাদনা চাপুন।",
             "+ Add Education" to "+ শিক্ষাগত যোগ্যতা যোগ করুন",
             "Full Name (English) must contain English letters only" to "পূর্ণ নাম (ইংরেজি)-তে শুধু ইংরেজি অক্ষর থাকতে হবে",
