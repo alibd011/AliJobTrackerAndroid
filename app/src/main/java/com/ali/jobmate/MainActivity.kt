@@ -2937,8 +2937,8 @@ private fun showHome() {
         addLabeledField(profileBox, "Post Code", permanentPostCode)
         addLabeledField(profileBox, "Permanent Address (full, optional)", permanent)
         profileBox.addView(label("4. EDUCATION INFORMATION", 16f, navy, true).apply { setPadding(0, 14, 0, 8) })
-        addLabeledField(profileBox, "Professional Qualification", professionalQualification)
         addLabeledField(profileBox, "Organization / Employer Name", organizationName)
+        addLabeledField(profileBox, "Professional Qualification", professionalQualification)
         addLabeledField(profileBox, "Designation / Job Title", designation)
         addLabeledField(profileBox, "Employment Period", employmentPeriod)
         addLabeledField(profileBox, "Work Experience Description", experienceDescription)
@@ -2994,7 +2994,7 @@ private fun showHome() {
                     displayed == appText("Present Address Details") -> activePopupSection = "Address"
                     displayed == appText("4. EDUCATION INFORMATION") -> { activePopupSection = "Education"; isSectionHeading = true }
                     fieldTitle == "Organization / Employer Name" -> activePopupSection = "Experience"
-                    fieldTitle != null && fieldTitle in setOf("Designation / Job Title", "Employment Period",
+                    fieldTitle != null && fieldTitle in setOf("Professional Qualification", "Designation / Job Title", "Employment Period",
                         "Work Experience Description", "Computer Skills", "Driving License",
                         "Training / Certifications", "Languages", "Additional Experience Details") ->
                         activePopupSection = "Experience"
