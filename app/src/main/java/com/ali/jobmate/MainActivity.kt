@@ -1200,7 +1200,7 @@ val menuButton = TextView(this).apply {
             clipToOutline = true
             val bitmap = profileImageBitmap(false)
             if (bitmap != null) setImageBitmap(bitmap)
-            else setImageResource(android.R.drawable.ic_menu_myplaces)
+            else setImageDrawable(drawerIconDrawable("profile", Color.rgb(73, 54, 165)))
         }
         drawerTop.addView(avatar, LinearLayout.LayoutParams(drawerDp(52), drawerDp(52)))
         val accountInfo = LinearLayout(this@MainActivity).apply {
@@ -6616,7 +6616,7 @@ private fun showHome() {
                 fun arc(l: Float, t: Float, r: Float, btm: Float, start: Float, sweep: Float) =
                     canvas.drawArc(l, t, r, btm, start, sweep, false, paint)
                 when (name) {
-                    "settings" -> { line(4f, 6f, 20f, 6f); line(4f, 12f, 20f, 12f); line(4f, 18f, 20f, 18f); circle(8f, 6f, 2f); circle(15f, 12f, 2f); circle(10f, 18f, 2f) }
+                    "settings" -> { circle(12f, 12f, 8f); circle(12f, 12f, 3f); line(12f, 1.5f, 12f, 4f); line(12f, 20f, 12f, 22.5f); line(1.5f, 12f, 4f, 12f); line(20f, 12f, 22.5f, 12f); line(4.6f, 4.6f, 6.4f, 6.4f); line(17.6f, 17.6f, 19.4f, 19.4f); line(19.4f, 4.6f, 17.6f, 6.4f); line(6.4f, 17.6f, 4.6f, 19.4f) }
                     "home" -> { path.reset(); path.moveTo(3f, 10f); path.lineTo(12f, 3f); path.lineTo(21f, 10f)
                         path.lineTo(19f, 10f); path.lineTo(19f, 21f); path.lineTo(14f, 21f); path.lineTo(14f, 15f)
                         path.lineTo(10f, 15f); path.lineTo(10f, 21f); path.lineTo(5f, 21f); path.lineTo(5f, 10f)
