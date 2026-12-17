@@ -4834,7 +4834,7 @@ private fun showHome() {
                                 parsed.host.equals("teletalk.com.bd", true) ||
                                 parsed.host.lowercase(Locale.ROOT).endsWith(".teletalk.com.bd")) &&
                                 path.contains("job") &&
-                                Regex("""/\d{3,}(?:/|$)""").containsMatchIn(path)
+                                Regex("""(?i)(?:^|/)(?:gjob)?\d{3,}(?:/|$)""").containsMatchIn(path)
                         } catch (_: Exception) { false }
                     }
                     .distinctBy { it.second }
