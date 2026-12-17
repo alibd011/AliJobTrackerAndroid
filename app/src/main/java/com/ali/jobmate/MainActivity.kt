@@ -4503,10 +4503,9 @@ private fun showHome() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
 
-        // Refresh the same Firebase/local cache used by Home; preserve offline fallback.
+        // Collect directly from Teletalk. Circular discovery must not depend on Firebase.
         Thread {
             val fresh = fetchLatestJobCirculars()
-            if (fresh.length() > 0) publishCircularsToFirebase(fresh)
             runOnUiThread {
                 if (currentPage != "Job Circulars" || !status.isAttachedToWindow) return@runOnUiThread
                 val cached = try {
@@ -4535,11 +4534,6 @@ private fun showHome() {
                 }
             }
         }.start()
-        loadSharedCirculars {
-            runOnUiThread {
-                if (currentPage == "Job Circulars" && status.isAttachedToWindow) renderFromCache()
-            }
-        }
     }
 
     private fun normalizeCircularDate(rawDate: String): String =
@@ -4698,13 +4692,27 @@ private fun showHome() {
                     if (cells.isEmpty()) continue
                     scannedRows++
                     val texts = cells.map { it.text().replace(Regex("\\s+"), " ").trim() }
-                    val statusIndex = texts.indexOfFirst { value ->
+                            val statusIndex = texts.indexOfFirst { value ->
                         Regex("""(?i)\b(live|running|open|active)\b|চলমান|আবেদন\s*চলছে""").containsMatchIn(value)
                     }
                     val rowText = row.text().replace(Regex("\\s+"), " ").trim()
                     val hasLiveStatus = statusIndex >= 0 ||
                         Regex("""(?i)\b(live|running|open|active)\b|চলমান|আবেদন\s*চলছে""").containsMatchIn(rowText)
-                    if (!hasLiveStatus) continue
+                    // clientLivejobs.php is already the official LIVE register. Some
+                    // rows render the status as an image/icon, so text-only status
+                    // detection must not discard a valid Teletalk application row.
+                    val hasTeletalkApplyLink = row.select("a[href], [data-href], [data-url]").any { element ->
+                        listOf("href", "data-href", "data-url").any { attribute ->
+                            val raw = element.attr(attribute).trim()
+                            try {
+                                val resolved = if (raw.startsWith("http", true)) URL(raw)
+                                    else URL(URL(element.baseUri()), raw)
+                                val host = resolved.host.lowercase(Locale.ROOT)
+                                host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd")
+                            } catch (_: Exception) { false }
+                        }
+                    }
+                    if (!hasLiveStatus && !hasTeletalkApplyLink) continue
                     liveRows++
 
                     val dates = (texts + rowText).mapNotNull { value ->
@@ -5171,7 +5179,8 @@ private fun showHome() {
     // has a signed-in user. onCreate can run before login, in which case the old
     // startup scrape was local-only and its result was never contributed to Firestore.
     private fun onFirebaseUserReady() {
-        startSharedCircularListener()
+        // Firebase remains responsible for account/profile sync only.
+        // Public circulars are fetched directly from Teletalk.
         refreshCircularCacheIfDue(force = true)
     }
 
@@ -5308,8 +5317,6 @@ private fun showHome() {
             val merged = mergeCircularArrays(previous, fresh)
             prefs.edit().putString("job_circulars_cache", merged.toString()).apply()
             if (fresh.length() > 0) {
-                // Only direct Teletalk records are contributed in temporary Teletalk-only mode.
-                publishCircularsToFirebase(fresh)
                 prefs.edit().putLong("last_circular_sync_time", System.currentTimeMillis()).apply()
             } else {
                 // Retain previously known Teletalk records, but never show cached non-Teletalk jobs.
