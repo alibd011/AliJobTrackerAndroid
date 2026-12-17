@@ -4705,7 +4705,9 @@ private fun showHome() {
                         listOf("href", "data-href", "data-url").any { attribute ->
                             val raw = element.attr(attribute).trim()
                             try {
-                                val host = URL(raw).host.lowercase(Locale.ROOT)
+                                val resolved = if (raw.startsWith("http", true)) URL(raw)
+                                    else URL(URL(element.baseUri()), raw)
+                                val host = resolved.host.lowercase(Locale.ROOT)
                                 host == "teletalk.com.bd" || host.endsWith(".teletalk.com.bd")
                             } catch (_: Exception) { false }
                         }
