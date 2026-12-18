@@ -691,6 +691,38 @@ private fun finishGoogleSignIn(data: Intent?) {
     }
 }
 
+private fun signOutGoogleSession(onComplete: () -> Unit) {
+    try {
+        val optionsBuilder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail()
+        val webClientIdResource = resources.getIdentifier("default_web_client_id", "string", packageName)
+        if (webClientIdResource != 0) {
+            optionsBuilder.requestIdToken(getString(webClientIdResource))
+        }
+        GoogleSignIn.getClient(this, optionsBuilder.build())
+            .signOut()
+            .addOnCompleteListener { onComplete() }
+    } catch (e: Exception) {
+        android.util.Log.w("AliJobmate", "Google session sign-out failed", e)
+        onComplete()
+    }
+}
+
+private fun completeLogout() {
+    // Sign out of Firebase immediately and revoke the cached Google Sign-In session.
+    auth.signOut()
+    prefs.edit().putBoolean("remember_me", false).apply()
+
+    sharedCircularListener?.remove()
+    sharedCircularListener = null
+    menuDialog?.dismiss()
+    menuDialog = null
+
+    // Keep encrypted profile, photo, signature, applications and other user data.
+    showLogin()
+    toast("Logged out successfully")
+}
+
 private fun showLogin() {
     // The old welcome/choice screen is retired. Open the approved clean login layout directly.
     showEmailLogin()
@@ -1314,16 +1346,19 @@ val menuButton = ImageView(this).apply {
                         }
                     }
                     "Logout" -> {
-                        // Clear the previous account's cached data, but retain local photo/signature URI permissions.
-                        prefs.edit()
-                            .putString("profiles", "[]")
-                            .putString("applications", "[]")
-                            .putString("notifications", "[]")
-                            .apply()
-                        auth.signOut()
-                        menuDialog?.dismiss()
-                        showPage("Home")
-                        toast("Logged out successfully")
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Logout")
+                            .setMessage("Are you sure you want to logout?")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Logout") { _, _ ->
+                                // Firebase auth is cleared synchronously; finish clearing
+                                // the Google provider session before returning to Login.
+                                auth.signOut()
+                                signOutGoogleSession {
+                                    runOnUiThread { completeLogout() }
+                                }
+                            }
+                            .show()
                     }
                 }
             }
