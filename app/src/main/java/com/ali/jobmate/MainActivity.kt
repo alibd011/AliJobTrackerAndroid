@@ -693,9 +693,11 @@ private fun finishGoogleSignIn(data: Intent?) {
 
 private fun signOutGoogleSession(onComplete: () -> Unit) {
     try {
+        // Use the same GoogleSignInOptions as the sign-in flow so the
+        // cached provider session is cleared for the exact client configuration.
+        val webClientIdResource = resources.getIdentifier("default_web_client_id", "string", packageName)
         val optionsBuilder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
-        val webClientIdResource = resources.getIdentifier("default_web_client_id", "string", packageName)
         if (webClientIdResource != 0) {
             optionsBuilder.requestIdToken(getString(webClientIdResource))
         }
